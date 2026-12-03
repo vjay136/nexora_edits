@@ -1,0 +1,17 @@
+/.toolchain/
+/.gradle/
+/.kotlin/
+/local.properties
+**/build/
+**/node_modules/
+**/.next/
+.env
+.env.*
+!.env.example
+**/supabase/.temp/
+*.jks
+*.keystore
+*.apk
+*.aab
+/.qa/
+.idea/

@@ -1,0 +1,143 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
+package com.nexora.edits
+
+import android.net.Uri
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MimeTypes
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
+import com.nexora.editing.Clip
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
+
+@Composable
+internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, modifier: Modifier,
+    commit: (Project) -> Unit, undo: () -> Unit, redo: () -> Unit, add: () -> Unit,
+    exported: (Uri) -> Unit, report: (String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var selection by remember { mutableIntStateOf(0) }
+    val clips = project.clips
+    val index = selection.coerceIn(0, (clips.size - 1).coerceAtLeast(0))
+    val clip = clips.getOrNull(index)
+    val player = remember { ExoPlayer.Builder(context).build() }
+    var transformer by remember { mutableStateOf<Transformer?>(null) }
+    var output by remember { mutableStateOf<File?>(null) }
+    var publishing by remember { mutableStateOf(false) }
+    DisposableEffect(player) {
+        onDispose { player.release(); transformer?.cancel(); if (!publishing) output?.delete() }
+    }
+    LaunchedEffect(index, clip) {
+        player.stop()
+        if (clip != null) {
+            player.setVideoEffects(clip.videoEffects())
+            player.volume = if (clip.mute) 0f else 1f
+            player.setMediaItem(clip.mediaItem())
+            player.prepare()
+        } else player.clearMediaItems()
+    }
+    fun update(next: List<Clip>) { commit(project.copy(clips = next)) }
+    fun replace(next: Clip) = update(clips.toMutableList().apply { set(index, next) })
+    fun move(to: Int) {
+        update(clips.toMutableList().apply { add(to, removeAt(index)) })
+        selection = to
+    }
+    fun export() {
+        player.pause()
+        val file = File(context.cacheDir, "render-${UUID.randomUUID()}.mp4")
+        output = file
+        try {
+            val engine = Transformer.Builder(context).setVideoMimeType(MimeTypes.VIDEO_H264)
+                .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                .addListener(object : Transformer.Listener {
+                    override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                        transformer = null
+                        publishing = true
+                        scope.launch {
+                            try { exported(withContext(Dispatchers.IO) { publishVideo(context, project.title, file) }) }
+                            catch (e: Exception) { report(e.message ?: "Could not save video") }
+                            finally { file.delete(); output = null; publishing = false }
+                        }
+                    }
+                    override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+                        transformer = null
+                        file.delete()
+                        output = null
+                        report(exportException.message ?: "Video export failed")
+                    }
+                }).build()
+            transformer = engine
+            engine.start(videoComposition(clips), file.absolutePath)
+        } catch (e: Exception) {
+            transformer?.cancel()
+            transformer = null
+            file.delete()
+            output = null
+            report(e.message ?: "Video export failed")
+        }
+    }
+    Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AndroidView(factory = { PlayerView(it).apply { this.player = player } }, modifier = Modifier.fillMaxWidth().height(220.dp))
+        Heading("Timeline", "${clips.size} clips · ${"%.1f".format(clips.sumOf { it.lengthMs } / 1000.0)} seconds")
+        EditorActions {
+            clips.forEachIndexed { position, _ ->
+                FilterChip(index == position, { selection = position }, { Text("Clip ${position + 1}") })
+            }
+        }
+        EditorActions {
+            OutlinedButton(add, enabled = clips.size < 30) { Text("Add clips") }
+            TextButton(undo, enabled = canUndo) { Text("Undo") }
+            TextButton(redo, enabled = canRedo) { Text("Redo") }
+        }
+        if (clip != null) {
+            var start by remember(index, clip) { mutableFloatStateOf(clip.startMs.toFloat()) }
+            var end by remember(index, clip) { mutableFloatStateOf(clip.endMs.toFloat()) }
+            Text("Trim start  ${"%.2f".format(start / 1000)} s")
+            Slider(start, { start = it.coerceAtMost(end - 1) }, valueRange = 0f..clip.durationMs.toFloat(),
+                onValueChangeFinished = { replace(clip.copy(startMs = start.toLong().coerceIn(0, clip.endMs - 1))) })
+            Text("Trim end  ${"%.2f".format(end / 1000)} s")
+            Slider(end, { end = it.coerceAtLeast(start + 1) }, valueRange = 0f..clip.durationMs.toFloat(),
+                onValueChangeFinished = { replace(clip.copy(endMs = end.toLong().coerceIn(clip.startMs + 1, clip.durationMs))) })
+            EditorActions {
+                TextButton({
+                    val offset = player.currentPosition
+                    if (offset !in 1 until clip.lengthMs) report("Seek inside the selected clip first")
+                    else {
+                        val (left, right) = clip.split(offset)
+                        update(clips.toMutableList().apply { set(index, left); add(index + 1, right) })
+                    }
+                }, enabled = clips.size < 30) { Text("Split at playhead") }
+                TextButton({ update(clips.toMutableList().apply { add(index + 1, clip) }) }, enabled = clips.size < 30) { Text("Duplicate") }
+                TextButton({ update(clips.toMutableList().apply { removeAt(index) }) }) { Text("Remove clip") }
+            }
+            EditorActions {
+                TextButton({ move(index - 1) }, enabled = index > 0) { Text("Move earlier") }
+                TextButton({ move(index + 1) }, enabled = index < clips.lastIndex) { Text("Move later") }
+                FilterChip(clip.mute, { replace(clip.copy(mute = !clip.mute)) }, { Text("Mute audio") })
+                FilterChip(clip.saturation == 0f, { replace(clip.copy(saturation = if (clip.saturation == 0f) 1f else 0f)) }, { Text("Monochrome") })
+            }
+        }
+        if (transformer == null) {
+            Button({ export() }, enabled = clips.isNotEmpty() && !publishing) { Text(if (publishing) "Saving…" else "Export MP4") }
+        } else {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            OutlinedButton({ transformer?.cancel(); transformer = null; output?.delete(); output = null }) { Text("Cancel export") }
+        }
+    }
+}

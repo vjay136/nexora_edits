@@ -1,0 +1,94 @@
+package com.nexora.editing
+
+data class PhotoEdit(
+    val brightness: Float = 0f,
+    val contrast: Float = 1f,
+    val saturation: Float = 1f,
+    val rotation: Int = 0,
+    val flipped: Boolean = false,
+    val crop: Float = 1f,
+    val caption: String = "",
+)
+
+data class Clip(
+    val source: String,
+    val durationMs: Long,
+    val startMs: Long = 0,
+    val endMs: Long = durationMs,
+    val mute: Boolean = false,
+    val saturation: Float = 1f,
+) {
+    init {
+        require(source.isNotBlank() && durationMs > 0 && startMs in 0 until endMs && endMs <= durationMs)
+    }
+
+    val lengthMs get() = endMs - startMs
+
+    fun split(offsetMs: Long): Pair<Clip, Clip> {
+        require(offsetMs in 1 until lengthMs) { "Move the playhead inside the clip" }
+        return copy(endMs = startMs + offsetMs) to copy(startMs = startMs + offsetMs)
+    }
+}
+
+class History<T>(initial: T) {
+    private val past = ArrayDeque<T>()
+    private val future = ArrayDeque<T>()
+    var current = initial
+        private set
+    val canUndo get() = past.isNotEmpty()
+    val canRedo get() = future.isNotEmpty()
+
+    fun commit(value: T): T {
+        if (current == value) return current
+        if (past.size == 50) past.removeFirst()
+        past.addLast(current)
+        future.clear()
+        current = value
+        return current
+    }
+
+    fun undo(): T {
+        if (canUndo) {
+            future.addLast(current)
+            current = past.removeLast()
+        }
+        return current
+    }
+
+    fun redo(): T {
+        if (canRedo) {
+            past.addLast(current)
+            current = future.removeLast()
+        }
+        return current
+    }
+}
+
+sealed interface PhotoCommand {
+    fun apply(edit: PhotoEdit): PhotoEdit
+
+    data class Brightness(val value: Float) : PhotoCommand {
+        init { require(value in -0.5f..0.5f) }
+        override fun apply(edit: PhotoEdit) = edit.copy(brightness = value)
+    }
+
+    data class Contrast(val value: Float) : PhotoCommand {
+        init { require(value in 0.5f..2f) }
+        override fun apply(edit: PhotoEdit) = edit.copy(contrast = value)
+    }
+
+    data class Saturation(val value: Float) : PhotoCommand {
+        init { require(value in 0f..2f) }
+        override fun apply(edit: PhotoEdit) = edit.copy(saturation = value)
+    }
+
+    data class Rotate(val degrees: Int) : PhotoCommand {
+        init { require(degrees in listOf(90, -90, 180)) }
+        override fun apply(edit: PhotoEdit) = edit.copy(rotation = Math.floorMod(edit.rotation + degrees, 360))
+    }
+
+    data class Caption(val value: String) : PhotoCommand {
+        init { require(value.length <= 80 && value.none { it.isISOControl() }) }
+        override fun apply(edit: PhotoEdit) = edit.copy(caption = value)
+    }
+}
