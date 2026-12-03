@@ -57,7 +57,7 @@ internal class Projects(context: Context) {
                 .put("saturation", edit.saturation.toDouble()).put("rotation", edit.rotation)
                 .put("flipped", edit.flipped).put("crop", edit.crop.toDouble()).put("caption", edit.caption)
                 .put("warmth", edit.warmth.toDouble()).put("vignette", edit.vignette.toDouble())
-                .put("straighten", edit.straighten.toDouble())
+                .put("straighten", edit.straighten.toDouble()).put("aspectRatio", edit.aspectRatio.toDouble())
                 .put("layers", JSONArray(edit.layers.map { layer ->
                     JSONObject().put("type", layer.type).put("text", layer.text).put("source", layer.source)
                         .put("x", layer.x.toDouble()).put("y", layer.y.toDouble()).put("scale", layer.scale.toDouble())
@@ -76,7 +76,7 @@ internal class Projects(context: Context) {
                     .put("mute", clip.mute).put("saturation", clip.saturation.toDouble())
                     .put("rotation", clip.rotation).put("title", clip.title)
                     .put("titleAnimation", clip.titleAnimation).put("introMs", clip.introMs)
-                    .put("brightness", clip.brightness.toDouble()).put("contrast", clip.contrast.toDouble())
+                    .put("hasAudio", clip.hasAudio).put("brightness", clip.brightness.toDouble()).put("contrast", clip.contrast.toDouble())
             }))
         return json
     }
@@ -117,7 +117,7 @@ internal class Projects(context: Context) {
                     }
                 }.orEmpty(),
                 edit.optDouble("warmth", 0.0).toFloat(), edit.optDouble("vignette", 0.0).toFloat(),
-                edit.optDouble("straighten", 0.0).toFloat(),
+                edit.optDouble("straighten", 0.0).toFloat(), edit.optDouble("aspectRatio", 0.0).toFloat(),
             ),
             overlay = json.optJSONObject("overlay")?.let {
                 VideoOverlay(it.getString("source"), it.getLong("duration"), it.getDouble("scale").toFloat(), it.getBoolean("left"))
@@ -134,7 +134,8 @@ internal class Projects(context: Context) {
                 Clip(clip.getString("source"), clip.getLong("duration"), clip.getLong("start"),
                     clip.getLong("end"), clip.getBoolean("mute"), clip.getDouble("saturation").toFloat(),
                     clip.optInt("rotation"), clip.optString("title"), clip.optString("titleAnimation", "Still"),
-                    clip.optLong("introMs", 700), clip.optDouble("brightness", 0.0).toFloat(), clip.optDouble("contrast", 0.0).toFloat())
+                    clip.optLong("introMs", 700), clip.optDouble("brightness", 0.0).toFloat(), clip.optDouble("contrast", 0.0).toFloat(),
+                    clip.optBoolean("hasAudio", true))
             },
         )
     }

@@ -1,0 +1,69 @@
+package com.nexora.edits
+
+import android.net.Uri
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.nexora.editing.History
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+@RunWith(AndroidJUnit4::class)
+class VideoControlsTest {
+    @get:Rule val ui = createComposeRule()
+
+    @Test fun timelineControlsAndTitleAnimationPersistToProject() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val source = File.createTempFile("video-controls", ".mp4", context.cacheDir)
+        instrumentation.context.assets.open("timeline.mp4").use { stream ->
+            source.outputStream().use { stream.copyTo(it) }
+        }
+        val clip = readClip(context, Uri.fromFile(source))
+        val history = History(Project(title = "Timeline QA", clips = listOf(clip)))
+        val state = mutableStateOf(history.current)
+        var mediaPickerOpened = false
+        try {
+            ui.setContent {
+                MaterialTheme {
+                    VideoStudio(state.value, history.canUndo, history.canRedo, Modifier.fillMaxWidth(),
+                        { state.value = history.commit(it) }, { state.value = history.undo() },
+                        { state.value = history.redo() }, { mediaPickerOpened = true }, {}, {})
+                }
+            }
+            fun click(label: String) {
+                ui.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
+            }
+            click("Add clips")
+            ui.runOnIdle { assertTrue(mediaPickerOpened) }
+            click("Duplicate")
+            ui.runOnIdle { assertEquals(2, state.value.clips.size) }
+            click("Clip 2")
+            click("Mute audio")
+            click("Monochrome")
+            click("Move earlier")
+            ui.runOnIdle { assertTrue(state.value.clips[0].mute); assertEquals(0f, state.value.clips[0].saturation) }
+            click("Rotate clip 90°")
+            ui.onNode(hasText("Clip title overlay") and hasSetTextAction()).performScrollTo().performTextInput("Intro")
+            click("Save title")
+            click("Fade")
+            ui.runOnIdle {
+                assertEquals("Fade", state.value.clips[0].titleAnimation)
+                assertEquals("Intro", state.value.clips[0].title)
+                assertEquals(90, state.value.clips[0].rotation)
+            }
+            click("Remove clip")
+            ui.runOnIdle { assertEquals(1, state.value.clips.size) }
+            click("Undo")
+            ui.runOnIdle { assertEquals(2, state.value.clips.size) }
+        } finally { source.delete() }
+    }
+}

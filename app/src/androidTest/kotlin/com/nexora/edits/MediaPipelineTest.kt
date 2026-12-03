@@ -75,6 +75,40 @@ class MediaPipelineTest {
         assertEquals(Color.WHITE, source.getPixel(50, 50))
     }
 
+    @Test fun imageAndImportedFontLayersPersistAndRender() {
+        val photo = File.createTempFile("layer", ".png", context.cacheDir)
+        val source = Bitmap.createBitmap(100, 60, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.YELLOW) }
+        source.outputStreamTo(photo)
+        val font = requireNotNull(File("/system/fonts").listFiles()?.firstOrNull {
+            it.name.startsWith("Roboto") && it.extension.equals("ttf", ignoreCase = true)
+        })
+        val edit = PhotoEdit(layers = listOf(
+            PhotoLayer("Image", source = Uri.fromFile(photo).toString(), scale = .8f),
+            PhotoLayer("Text", text = "TEST", font = Uri.fromFile(font).toString(), scale = .7f, color = Color.BLACK),
+        ))
+        val project = Project(title = "Layer QA", photo = Uri.fromFile(photo), adjustments = edit)
+        val storage = Projects(context)
+        try {
+            storage.save(project)
+            val restored = storage.list().single { it.id == project.id }
+            assertEquals(project, restored)
+            val image = renderPhoto(source, restored.adjustments, context)
+            var darkPixels = 0
+            for (x in 0 until image.width) for (y in 0 until image.height) {
+                if (Color.red(image.getPixel(x, y)) < 80) darkPixels++
+            }
+            assertTrue("Custom-font text did not render", darkPixels > 15)
+            val straightened = renderPhoto(source, PhotoEdit(straighten = 12f))
+            assertTrue(straightened.width < source.width)
+            assertTrue(straightened.height < source.height)
+            assertEquals(Color.YELLOW, straightened.getPixel(1, 1))
+        } finally { storage.delete(project); source.recycle(); photo.delete() }
+    }
+
+    private fun Bitmap.outputStreamTo(file: File) {
+        file.outputStream().use { check(compress(Bitmap.CompressFormat.PNG, 100, it)) }
+    }
+
     @Test fun trimmedClipsExportWithExpectedTimingAndMonochromeFrames() = checkTimeline(false)
     @Test fun twoMixedAudioTracksAndPictureInPictureExport() = checkTimeline(true)
 

@@ -28,7 +28,7 @@ export async function videoAction({input,uid,auth,env,rpc,service,publishable,co
       body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000)})
     if (!res.ok) {
       await res.body?.cancel()
-      throw new Failure(res.status===429?429:502,"Replicate rejected the request")
+      throw new Failure(res.status===429?429:502,"Video generation service rejected the request")
     }
     return boundedJSON(res,1048576)
   }
@@ -40,9 +40,9 @@ export async function videoAction({input,uid,auth,env,rpc,service,publishable,co
   const start=input.action==="video-create"
   if (!start && !["video-status","video-cancel"].includes(input.action))throw new Failure(400,"Unknown video request")
   if(start) {
-    if(!enabled)throw new Failure(409,"Paid video generation is disabled")
+    if(!enabled)throw new Failure(409,"Video generation is currently unavailable")
     if(input.confirmCost!==true || typeof input.prompt!=="string" || !input.prompt.trim() || input.prompt.length>1500)
-      throw new Failure(400,"Confirm the billable generation request")
+      throw new Failure(400,"Confirm the video generation request")
     const image=input.image
     if(image && (typeof image!=="string" || !image.startsWith(uid+"/") || !uuid.test(image.slice(uid.length+1,-4)) || !image.endsWith(".jpg")))
       throw new Failure(400,"Invalid input image")
@@ -76,7 +76,7 @@ export async function videoAction({input,uid,auth,env,rpc,service,publishable,co
   const job=await get()
   const basic={id:job.id,status:job.status,prompt:job.prompt}
   if(!job.provider_id || start || ["failed","canceled","aborted"].includes(job.status))return basic
-  if(!key)throw new Failure(409,"Provider key is unavailable")
+  if(!key)throw new Failure(409,"Video service is currently unavailable")
   const current=await provider("predictions/"+job.provider_id)
   let result=current
   if(input.action==="video-cancel" && ["starting","processing"].includes(current.status))

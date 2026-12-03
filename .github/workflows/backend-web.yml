@@ -17,3 +17,5 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
+      - run: node --test tests/dashboard.mjs
+        working-directory: web

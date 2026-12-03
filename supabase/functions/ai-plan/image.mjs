@@ -15,7 +15,7 @@ export async function imageAction({input,uid,auth,env,reserve,publishable,config
     body:JSON.stringify({prompt:input.prompt,steps:input.steps}),signal:AbortSignal.timeout(90000)})
   if (!generated.ok) {
     await generated.body?.cancel()
-    throw new Failure(generated.status===429?429:502,generated.status===429?"Workers AI quota reached":"Image provider rejected the request")
+    throw new Failure(generated.status===429?429:502,generated.status===429?"The image service reached its quota":"Image generation failed")
   }
   const data = await boundedJSON(generated,maxResponse)
   if (data.success!==true || typeof data.result?.image!=="string") throw new Failure(502,"Invalid image response")

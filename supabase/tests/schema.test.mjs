@@ -3,9 +3,7 @@ import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-test('PostgreSQL migration, RLS, ownership, entitlement and storage checks', async () => {
-  const db = new PGlite();
-  try {
+async function initializeStudio(db) {
     await db.exec(`
       create role anon; create role authenticated; create role service_role bypassrls;
       create schema auth; create schema storage;
@@ -26,6 +24,12 @@ test('PostgreSQL migration, RLS, ownership, entitlement and storage checks', asy
     for (const file of (await fs.readdir(migrations)).filter(file => file.endsWith('.sql')).sort()) {
       await db.exec(await fs.readFile(new URL(file,migrations),'utf8'));
     }
+}
+
+test('PostgreSQL migration, RLS, ownership, entitlement and storage checks', async () => {
+  const db = new PGlite();
+  try {
+    await initializeStudio(db);
     const count = async (sql) => Number((await db.query(sql)).rows[0].n);
     assert.equal(await count("select count(*) n from pg_tables where schemaname='public' and not rowsecurity"),0);
     assert.equal(await count("select count(*) n from storage.buckets where not public"),6);
@@ -102,3 +106,27 @@ test('PostgreSQL migration, RLS, ownership, entitlement and storage checks', asy
   }
 });
 
+
+
+test('10,000 pilot accounts receive free entitlements and isolated project lists', async () => {
+  const db = new PGlite();
+  try {
+    await initializeStudio(db);
+    await db.exec(`
+      insert into auth.users(id) select gen_random_uuid() from generate_series(1,10000);
+      insert into public.projects(user_id,title,kind)
+      select id,'Pilot project','photo' from auth.users;
+      analyze public.projects;
+    `);
+    const counts = await db.query(`
+      select count(*)::int as entitled from public.user_entitlements e
+      join public.subscription_plans p on p.id=e.plan_id where p.code='free'
+    `);
+    assert.equal(counts.rows[0].entitled,10000);
+    const owner = (await db.query('select id from auth.users limit 1')).rows[0].id;
+    await db.exec('set role authenticated');
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner]);
+    const visible = (await db.query('select user_id from public.projects')).rows;
+    assert.deepEqual(visible,[{user_id:owner}]);
+  } finally { await db.close(); }
+});

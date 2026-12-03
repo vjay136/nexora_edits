@@ -40,6 +40,8 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
     var plan by remember(saved) { mutableStateOf(emptyList<PhotoCommand>()) }
     var tab by remember { mutableStateOf("Adjust") }
     var png by remember { mutableStateOf(false) }
+    var edge by remember { mutableIntStateOf(4096) }
+    var quality by remember { mutableIntStateOf(94) }
     val proposed = plan.fold(edit) { current, operation -> operation.apply(current) }
     LaunchedEffect(project.photo) {
         runCatching { withContext(Dispatchers.IO) { decodePhoto(context, requireNotNull(project.photo), 1080) } }
@@ -94,6 +96,12 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
                     OutlinedButton({ save(edit.copy(rotation = (edit.rotation + 90) % 360)) }) { Text("Rotate 90°") }
                     OutlinedButton({ save(edit.copy(flipped = !edit.flipped)) }) { Text("Flip horizontally") }
                 }
+                Text("Aspect ratio")
+                EditorActions {
+                    mapOf("Original" to 0f, "Square" to 1f, "4:5" to .8f, "9:16" to 9f/16, "16:9" to 16f/9).forEach { (name, ratio) ->
+                        FilterChip(edit.aspectRatio == ratio, { save(edit.copy(aspectRatio = ratio)) }, { Text(name) })
+                    }
+                }
                 LayerSlider("Straighten", edit.straighten, -15f..15f) { save(edit.copy(straighten = it)) }
                 Text("Center crop  ${(100 * edit.crop).toInt()}%")
                 Slider(edit.crop, { edit = edit.copy(crop = it) }, valueRange = .25f..1f, onValueChangeFinished = { save(edit) })
@@ -105,7 +113,11 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
             }
             "AI" -> {
                 Text("Describe a photo adjustment. Only your instructions are sent.")
-                OutlinedTextField(prompt, { prompt = it.take(1500) }, label = { Text("Editing instructions") })
+                OutlinedTextField(prompt, { prompt = it.take(1500); plan = emptyList() }, enabled = !busy, label = { Text("Editing instructions") })
+                Dictate(!busy, { words ->
+                    prompt = listOf(prompt, words).filter(String::isNotBlank).joinToString(" ").take(1500)
+                    plan = emptyList()
+                }, report)
                 Button({ busy = true; scope.launch {
                     try { plan = cloud.plan(prompt); original = false }
                     catch (e: Exception) { report(e.message ?: "Unable to create a plan") }
@@ -120,9 +132,18 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
                     FilterChip(!png, { png = false }, { Text("JPEG") })
                     FilterChip(png, { png = true }, { Text("PNG") })
                 }
-                Text("Export size is up to 4096 pixels on the longest edge.")
+                Text("Maximum long edge")
+                EditorActions {
+                    listOf(720, 1080, 2048, 4096).forEach { size ->
+                        FilterChip(edge == size, { edge = size }, { Text("$size px") })
+                    }
+                }
+                if (!png) {
+                    Text("JPEG quality  $quality")
+                    Slider(quality.toFloat(), { quality = it.toInt() }, valueRange = 50f..100f)
+                }
                 Button({ busy = true; scope.launch {
-                    try { exported(withContext(Dispatchers.IO) { exportPhoto(context, project.copy(adjustments = edit), png) }) }
+                    try { exported(withContext(Dispatchers.IO) { exportPhoto(context, project.copy(adjustments = edit), png, edge, quality) }) }
                     catch (e: Exception) { report(e.message ?: "Export failed") }
                     finally { busy = false }
                 } }, enabled = !busy && source != null && plan.isEmpty()) { Text(if (busy) "Exporting…" else "Save to gallery") }

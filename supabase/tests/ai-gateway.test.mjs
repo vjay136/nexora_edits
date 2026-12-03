@@ -86,3 +86,18 @@ test("gateway enforces quota and validates provider output before returning comm
     assert.equal(fixture.generated.length,1)
   } finally {delete vars.GEMINI_API_KEY}
 })
+
+test("storyboard returns validated timed shots and shares the edit planning quota",async()=>{
+  const fixture=environment()
+  await send({action:"admin-save",provider:"gemini",key:"test-gemini-key-123456789",model:"gemini-test"},"admin")
+  const shot={scene:"A runner crests the ridge",camera:"Wide tracking shot",seconds:4,overlay:"",voiceover:"At dawn",music:"Solo piano"}
+  fixture.plan({title:"Morning",shots:[shot]})
+  assert.deepEqual((await send({action:"storyboard",prompt:"A morning run"})).data,{title:"Morning",shots:[shot]})
+  assert.equal(fixture.quotas.get("tester:plan"),1)
+  for(const bad of [{seconds:0},{seconds:61},{seconds:"2"},{camera:""},{overlay:"x".repeat(101)}]){
+    fixture.plan({title:"Morning",shots:[{...shot,...bad}]})
+    assert.equal((await send({action:"storyboard",prompt:"A morning run"})).status,422)
+  }
+  fixture.plan({title:"Morning",shots:Array(9).fill(shot)})
+  assert.equal((await send({action:"storyboard",prompt:"A morning run"})).status,422)
+})

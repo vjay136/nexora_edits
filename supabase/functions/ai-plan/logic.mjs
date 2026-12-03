@@ -1,6 +1,21 @@
 export class Failure extends Error {
   constructor(status, message) { super(message); this.status = status }
 }
+
+export function validateStoryboard(board) {
+  if (!Array.isArray(board?.shots) || board.shots.length < 1 || board.shots.length > 8)
+    throw new Failure(422,"The assistant returned an invalid shot list")
+  const clean = (value,max,required=false) => {
+    if (typeof value !== "string" || value.length > max || (required && !value.trim()) || /[\u0000-\u001f\u007f]/u.test(value))
+      throw new Failure(422,"The assistant returned an invalid storyboard field")
+    return value.trim()
+  }
+  return {title:clean(board.title,80,true),shots:board.shots.map(shot=>{
+    if (!Number.isInteger(shot?.seconds) || shot.seconds<1 || shot.seconds>60) throw new Failure(422,"Invalid shot duration")
+    return {scene:clean(shot.scene,240,true),camera:clean(shot.camera,160,true),seconds:shot.seconds,
+      overlay:clean(shot.overlay,100),voiceover:clean(shot.voiceover,240),music:clean(shot.music,160)}
+  })}
+}
 export function validatePlan(plan) {
   if (!Array.isArray(plan?.operations) || plan.operations.length < 1 || plan.operations.length > 8) {
     throw new Failure(422, "The provider could not propose a supported edit")

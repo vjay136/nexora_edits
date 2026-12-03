@@ -1,4 +1,4 @@
-import { Failure, boundedJSON, validatePlan } from "./logic.mjs"
+import { Failure, boundedJSON, validatePlan, validateStoryboard } from "./logic.mjs"
 import { imageAction } from "./image.mjs"
 import { adminAction, sharedConfig } from "./admin.mjs"
 import { videoAction } from "./video.mjs"
@@ -26,8 +26,8 @@ async function provider(path: string, key: string, body?: object) {
     body:body ? JSON.stringify(body):undefined, signal:AbortSignal.timeout(30000)})
   if (!res.ok) {
     await res.body?.cancel()
-    if (res.status === 429) throw new Failure(429,"Gemini quota reached")
-    throw new Failure(502,"Gemini rejected the key, model, or request")
+    if (res.status === 429) throw new Failure(429,"The edit service reached its quota")
+    throw new Failure(502,"The edit service could not complete the request")
   }
   return boundedJSON(res,1048576)
 }
@@ -53,20 +53,23 @@ Deno.serve(async req => {
       const config=await sharedConfig("cloudflare",rpc,env)
       return reply(await imageAction({input,uid,auth,env,reserve,publishable,config}))
     }
-    if (action !== "plan" || typeof input.prompt !== "string" || !input.prompt.trim() || input.prompt.length>2000)
+    const storyboard = action === "storyboard"
+    if ((!storyboard && action !== "plan") || typeof input.prompt !== "string" || !input.prompt.trim() || input.prompt.length>2000)
       throw new Failure(400,"Enter an edit request under 2001 characters")
     const config=await sharedConfig("gemini",rpc,env)
     if (!config) throw new Failure(409,"AI photo editing is currently unavailable")
     await reserve(uid,"plan")
     const result = await provider(config.model + ":generateContent",config.key,{
-      systemInstruction:{parts:[{text:"Translate the requested photo edit into JSON {operations:[...]}. Allowed operations: brightness value -0.5 to 0.5, contrast value 0.5 to 2, saturation value 0 to 2, rotate value -90/90/180, caption text up to 80 characters. Each operation has type and value or text. At most 8. For unsupported requests return an empty array of operations."}]},
+      systemInstruction:{parts:[{text:storyboard
+        ? "Produce a storyboard as JSON with title (up to 80 characters) and 1-8 shots. Each shot contains scene (visible action, limit 240), camera (framing/movement, limit 160), seconds (integer 1 to 60), overlay (screen text, limit 100), voiceover (limit 240), music (mood/cue, limit 160). All fields required. Use empty strings for optional overlay, voiceover or music. No control characters. Base the sequence on the user's script."
+        : "Translate the requested photo edit into JSON {operations:[...]}. Allowed operations: brightness value -0.5 to 0.5, contrast value 0.5 to 2, saturation value 0 to 2, rotate value -90/90/180, caption text up to 80 characters. Each operation has type and value or text. At most 8. For unsupported requests return an empty array of operations."}]},
       contents:[{role:"user",parts:[{text:input.prompt}]}],
-      generationConfig:{responseMimeType:"application/json",maxOutputTokens:1024}
+      generationConfig:{responseMimeType:"application/json",maxOutputTokens:storyboard ? 4096 : 1024}
     })
     let plan
     try { plan=JSON.parse(result.candidates[0].content.parts.filter((p:{thought?:boolean})=>!p.thought).map((p:{text:string})=>p.text).join("")) }
-    catch { throw new Failure(422,"Gemini did not return an edit plan") }
-    return reply(validatePlan(plan))
+    catch { throw new Failure(422,"The assistant could not propose an edit") }
+    return reply(storyboard ? validateStoryboard(plan) : validatePlan(plan))
   } catch (e) {
     if (e instanceof Failure) return reply({error:e.message},e.status)
     return reply({error:"The AI service is unavailable"},503)

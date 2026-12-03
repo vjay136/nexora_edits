@@ -25,6 +25,7 @@ data class PhotoEdit(
     val warmth: Float = 0f,
     val vignette: Float = 0f,
     val straighten: Float = 0f,
+    val aspectRatio: Float = 0f,
 )
 
 data class Clip(
@@ -40,6 +41,7 @@ data class Clip(
     val introMs: Long = 700,
     val brightness: Float = 0f,
     val contrast: Float = 0f,
+    val hasAudio: Boolean = true,
 ) {
     init {
         require(source.isNotBlank() && durationMs > 0 && startMs in 0 until endMs && endMs <= durationMs)

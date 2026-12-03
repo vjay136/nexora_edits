@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -21,6 +22,7 @@ internal fun AiStudio(model: StudioModel, modifier: Modifier, pick: () -> Unit, 
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val cloud = model.cloud
+    val tabState = rememberSaveableStateHolder()
     suspend fun refresh() {
         val reply = cloud.imageStatus()
         available = reply.getBoolean("available")
@@ -48,14 +50,19 @@ internal fun AiStudio(model: StudioModel, modifier: Modifier, pick: () -> Unit, 
     }
     Column(modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Heading("AI Studio")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Generate", "Video", "Edit photo").forEach { name ->
+        EditorActions {
+            listOf("Generate", "Video", "Edit photo", "Storyboard").forEach { name ->
                 FilterChip(selected = name == tab, onClick = { tab = name }, label = { Text(name) })
             }
         }
         if (tab == "Edit photo") {
             Heading("Photo edit assistant", "Preview adjustments, rotation, and captions before applying them.")
             Button(onClick = pick) { Text("Open a photo") }
+        } else if (tab == "Storyboard") {
+            if (cloud.session == null) {
+                Heading("Storyboard", "Sign in to turn a script into a shot list.")
+                Button(onClick = accountPage) { Text("Sign in") }
+            } else tabState.SaveableStateProvider("storyboard") { Storyboard(cloud, report) }
         } else if (tab == "Video") {
             if (cloud.session == null) {
                 Heading("Generate a video", "Sign in to create and track video jobs.")

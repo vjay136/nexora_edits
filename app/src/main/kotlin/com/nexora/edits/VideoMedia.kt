@@ -39,7 +39,8 @@ internal fun readClip(context: Context, uri: Uri): Clip {
             "Select a file with a supported video track"
         }
         val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-        return Clip(uri.toString(), requireNotNull(duration) { "Unable to read clip length" })
+        return Clip(uri.toString(), requireNotNull(duration) { "Unable to read clip length" },
+            hasAudio = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes")
     } finally {
         retriever.release()
     }
@@ -124,7 +125,9 @@ internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> =
             .setEffects(Effects(listOf(gain), emptyList())).build()
         sequences.add(EditedMediaItemSequence(listOf(audio)))
     }
-    if (overlay == null) return Composition.Builder(sequences).build()
+    val mixedAudio = audioTracks.isNotEmpty() ||
+        (clips.any { it.hasAudio && !it.mute } && clips.any { !it.hasAudio || it.mute })
+    if (overlay == null) return Composition.Builder(sequences).experimentalSetForceAudioTrack(mixedAudio).build()
     val overlayItems = mutableListOf<EditedMediaItem>()
     var remainingMs = timelineMs
     require(1 + (timelineMs - 1) / overlay.durationMs <= 512) { "Use a longer overlay video for this timeline" }
@@ -150,7 +153,8 @@ internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> =
             }.build()
         }
     }
-    return Composition.Builder(sequences).setVideoCompositorSettings(settings).build()
+    return Composition.Builder(sequences).setVideoCompositorSettings(settings)
+        .experimentalSetForceAudioTrack(mixedAudio || clips.any { it.hasAudio && !it.mute }).build()
 }
 
 internal fun timelineEncoder(context: Context, clips: List<Clip>): androidx.media3.transformer.Transformer.Builder {

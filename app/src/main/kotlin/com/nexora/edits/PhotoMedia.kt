@@ -36,14 +36,28 @@ internal fun decodePhoto(context: Context, uri: Uri, limit: Int): Bitmap {
 }
 
 internal fun renderPhoto(source: Bitmap, edit: PhotoEdit, context: Context? = null): Bitmap {
-    val width = (source.width * edit.crop).roundToInt().coerceIn(1, source.width)
-    val height = (source.height * edit.crop).roundToInt().coerceIn(1, source.height)
+    val ratio = if (edit.rotation % 180 == 0 || edit.aspectRatio == 0f) edit.aspectRatio else 1f / edit.aspectRatio
+    val maxWidth = if (ratio > 0) minOf(source.width.toFloat(), source.height * ratio) else source.width.toFloat()
+    val maxHeight = if (ratio > 0) minOf(source.height.toFloat(), source.width / ratio) else source.height.toFloat()
+    val width = (maxWidth * edit.crop).roundToInt().coerceIn(1, source.width)
+    val height = (maxHeight * edit.crop).roundToInt().coerceIn(1, source.height)
     val transform = Matrix().apply {
         setScale(if (edit.flipped) -1f else 1f, 1f)
         postRotate(edit.rotation + edit.straighten)
     }
-    val transformed = Bitmap.createBitmap(source, (source.width - width) / 2, (source.height - height) / 2,
+    val rotated = Bitmap.createBitmap(source, (source.width - width) / 2, (source.height - height) / 2,
         width, height, transform, true)
+    val transformed = if (edit.straighten == 0f) rotated else {
+        val radians = Math.toRadians(kotlin.math.abs(edit.straighten.toDouble()))
+        val sin = kotlin.math.sin(radians)
+        val cos = kotlin.math.cos(radians)
+        val factor = 1 / maxOf(cos + height.toDouble() / width * sin, cos + width.toDouble() / height * sin)
+        val sideways = edit.rotation % 180 != 0
+        val w = ((if (sideways) height else width) * factor).toInt().coerceIn(1, rotated.width)
+        val h = ((if (sideways) width else height) * factor).toInt().coerceIn(1, rotated.height)
+        Bitmap.createBitmap(rotated, (rotated.width - w) / 2, (rotated.height - h) / 2, w, h)
+    }
+    if (rotated !== transformed && rotated !== source) rotated.recycle()
     val output = Bitmap.createBitmap(transformed.width, transformed.height, Bitmap.Config.ARGB_8888)
     val color = ColorMatrix().apply { setSaturation(edit.saturation) }
     val offset = 255f * edit.brightness + 127.5f * (1f - edit.contrast)
@@ -84,12 +98,13 @@ internal fun renderPhoto(source: Bitmap, edit: PhotoEdit, context: Context? = nu
     return output
 }
 
-internal fun exportPhoto(context: Context, project: Project, png: Boolean): Uri {
-    val photo = decodePhoto(context, requireNotNull(project.photo), 4096)
+internal fun exportPhoto(context: Context, project: Project, png: Boolean, maxEdge: Int = 4096, quality: Int = 94): Uri {
+    require(maxEdge in 256..4096 && quality in 1..100)
+    val photo = decodePhoto(context, requireNotNull(project.photo), maxEdge)
     val result = try { renderPhoto(photo, project.adjustments, context) } finally { photo.recycle() }
     try {
         return saveExport(context, project.title, if (png) "png" else "jpg", if (png) "image/png" else "image/jpeg") {
-            check(result.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 94, it))
+            check(result.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, quality, it))
         }
     } finally {
         result.recycle()
