@@ -1,5 +1,18 @@
 package com.nexora.editing
 
+data class PhotoLayer(
+    val type: String,
+    val text: String = "",
+    val source: String = "",
+    val x: Float = .5f,
+    val y: Float = .5f,
+    val scale: Float = .35f,
+    val opacity: Float = 1f,
+    val color: Int = -1,
+    val font: String = "",
+    val blend: String = "Normal",
+)
+
 data class PhotoEdit(
     val brightness: Float = 0f,
     val contrast: Float = 1f,
@@ -8,6 +21,10 @@ data class PhotoEdit(
     val flipped: Boolean = false,
     val crop: Float = 1f,
     val caption: String = "",
+    val layers: List<PhotoLayer> = emptyList(),
+    val warmth: Float = 0f,
+    val vignette: Float = 0f,
+    val straighten: Float = 0f,
 )
 
 data class Clip(
@@ -19,6 +36,10 @@ data class Clip(
     val saturation: Float = 1f,
     val rotation: Int = 0,
     val title: String = "",
+    val titleAnimation: String = "Still",
+    val introMs: Long = 700,
+    val brightness: Float = 0f,
+    val contrast: Float = 0f,
 ) {
     init {
         require(source.isNotBlank() && durationMs > 0 && startMs in 0 until endMs && endMs <= durationMs)

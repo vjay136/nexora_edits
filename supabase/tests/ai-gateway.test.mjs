@@ -18,15 +18,15 @@ function environment() {
     if (url.endsWith("/auth/v1/user")) {
       const uid = options.headers.Authorization.slice(7)
       return uid === "invalid" ? Response.json({}, {status:401}) :
-        Response.json({id:uid, email_confirmed_at:uid === "unverified" ? null:"2026-01-01"})
+        Response.json({id:uid, app_metadata:{nexora_role:uid === "admin"?"admin":"user"}, user_metadata:{nexora_role:"admin"}, email_confirmed_at:uid === "unverified" ? null:"2026-01-01"})
     }
     const args=options.body && JSON.parse(options.body)
     if (url.includes("/rpc/")) {
       assert.equal(options.headers.apikey,"service")
       switch(url.split("nexora_ai_").pop()) {
-        case "key_get": return Response.json(storage.has(args.uid)?[storage.get(args.uid)]:[])
-        case "key_set": storage.set(args.uid,{ciphertext:args.sealed,model:args.model_name});return new Response(null,{status:204})
-        case "key_remove": storage.delete(args.uid);return new Response(null,{status:204})
+        case "global_get": return Response.json(storage.has(args.provider_id)?[storage.get(args.provider_id)]:[])
+        case "global_list": return Response.json([...storage.entries()].map(([provider_id,row])=>({provider_id,config:row.config})))
+        case "global_set": if(args.sealed) storage.set(args.provider_id,{ciphertext:args.sealed,config:args.settings}); else storage.delete(args.provider_id); return new Response(null,{status:204})
         case "reserve": {
           const id = args.uid + ":" + args.category
           const used = quotas.get(id) ?? 0
@@ -49,20 +49,22 @@ async function send(body,token="tester") {
   const res = await handler(request)
   return {status:res.status,data:await res.json()}
 }
-test("authenticated attachment, status, isolated planning and removal through the Edge handler",async()=>{
+test("only current admin role configures global credentials, ordinary users execute plans without any key",async()=>{
   const fixture=environment()
   const key="test-gemini-key-123456789"
   const model="gemini-3.5-flash-lite"
-  assert.equal((await send({action:"attach",key,model})).status,200)
-  assert.ok(!fixture.storage.get("tester").ciphertext.includes(key))
-  const status=await send({action:"status"})
-  assert.deepEqual(status.data,{attached:true,available:true,model})
-  assert.equal((await send({prompt:"rotate image",uid:"tester"},"another")).status,409)
-  assert.deepEqual((await send({prompt:"rotate image"})).data.operations,[{type:"rotate",value:90}])
+  const save={action:"admin-save",provider:"gemini",key,model}
+  for(const action of ["admin-list","admin-save","admin-remove","attach","detach","image-attach","image-detach"]){
+    assert.equal((await send({...save,action})).status,403)
+  }
+  assert.equal(fixture.storage.size,0)
+  assert.equal((await send(save,"admin")).status,200)
+  assert.ok(!fixture.storage.get("gemini").ciphertext.includes(key))
+  assert.deepEqual((await send({action:"admin-list"},"admin")).data.providers,[{provider_id:"gemini",config:{model}}])
+  assert.deepEqual((await send({prompt:"rotate image"},"another")).data.operations,[{type:"rotate",value:90}])
   assert.equal(fixture.generated[0].key,key)
-  assert.equal(fixture.generated[0].args.contents[0].parts[0].text,"rotate image")
-  assert.equal((await send({action:"detach"})).status,200)
-  assert.equal((await send({action:"status"})).data.available,false)
+  assert.equal((await send({action:"admin-remove",provider:"gemini"},"admin")).status,200)
+  assert.equal((await send({prompt:"rotate image"})).status,409)
 })
 test("anonymous, invalid and unverified accounts cannot reach provider RPCs",async()=>{
   const fixture=environment()
@@ -74,7 +76,7 @@ test("anonymous, invalid and unverified accounts cannot reach provider RPCs",asy
 })
 test("gateway enforces quota and validates provider output before returning commands",async()=>{
   const fixture=environment()
-  vars.GEMINI_API_KEY="test-platform-key"
+  await send({action:"admin-save",provider:"gemini",key:"test-gemini-key-123456789",model:"gemini-test"},"admin")
   try {
     assert.equal((await send({prompt:""})).status,400)
     fixture.plan({operations:[{type:"deleteSource"}]})

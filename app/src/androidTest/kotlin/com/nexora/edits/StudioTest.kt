@@ -30,6 +30,25 @@ class StudioTest {
         studio.onNodeWithText("Send recovery code").assertIsNotEnabled()
     }
 
+    @Test fun importButtonsLaunchDocumentPickerAndCancellationKeepsStudioOpen() {
+        val instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val filter = android.content.IntentFilter(android.content.Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(android.content.Intent.CATEGORY_OPENABLE)
+            addDataType("*/*")
+        }
+        val cancelled = android.app.Instrumentation.ActivityResult(android.app.Activity.RESULT_CANCELED, null)
+        val monitor = instrumentation.addMonitor(filter, cancelled, true)
+        try {
+            studio.onNodeWithText("New Photo").performClick()
+            studio.waitForIdle()
+            assertEquals(1, monitor.hits)
+            studio.onNodeWithText("New Video").performClick()
+            studio.waitForIdle()
+            assertEquals(2, monitor.hits)
+            studio.onNodeWithText("New Photo").assertIsDisplayed()
+        } finally { instrumentation.removeMonitor(monitor) }
+    }
+
     @Test fun photoRotationAndColorMatchExpectedPixels() {
         val source = Bitmap.createBitmap(8, 4, Bitmap.Config.ARGB_8888)
         source.eraseColor(Color.RED)

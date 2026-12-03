@@ -6,10 +6,10 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import androidx.media3.common.MimeTypes
 import androidx.media3.transformer.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.nexora.editing.PhotoLayer
 import com.nexora.editing.PhotoEdit
 import org.junit.Assert.*
 import org.junit.Test
@@ -60,7 +60,25 @@ class MediaPipelineTest {
         } finally { storage.delete(project); source.recycle(); input.delete() }
     }
 
-    @Test fun trimmedClipsExportWithExpectedTimingAndMonochromeFrames() {
+    @Test fun layerOrderOpacityAndOriginalPixels() {
+        val source = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
+        val red = PhotoLayer("Rectangle", scale = .8f, color = Color.RED)
+        val blue = PhotoLayer("Circle", scale = .3f, color = Color.BLUE)
+        val full = renderPhoto(source, PhotoEdit(layers = listOf(red, blue)))
+        assertEquals(Color.BLUE, full.getPixel(50, 50))
+        assertEquals(Color.RED, full.getPixel(20, 50))
+        assertEquals(Color.WHITE, full.getPixel(0, 0))
+        val reversed = renderPhoto(source, PhotoEdit(layers = listOf(blue, red)))
+        assertEquals(Color.RED, reversed.getPixel(50, 50))
+        val transparent = renderPhoto(source, PhotoEdit(layers = listOf(red, blue.copy(opacity = 0f))))
+        assertEquals(Color.RED, transparent.getPixel(50, 50))
+        assertEquals(Color.WHITE, source.getPixel(50, 50))
+    }
+
+    @Test fun trimmedClipsExportWithExpectedTimingAndMonochromeFrames() = checkTimeline(false)
+    @Test fun twoMixedAudioTracksAndPictureInPictureExport() = checkTimeline(true)
+
+    private fun checkTimeline(multitrack: Boolean) {
         val source = File.createTempFile("timeline", ".mp4", context.cacheDir)
         val output = File(context.cacheDir, "qa-render-" + System.nanoTime() + ".mp4")
         instrumentation.context.assets.open("timeline.mp4").use { input -> source.outputStream().use { input.copyTo(it) } }
@@ -71,7 +89,7 @@ class MediaPipelineTest {
         lateinit var transformer: Transformer
         try {
             instrumentation.runOnMainSync {
-                transformer = Transformer.Builder(context).setVideoMimeType(MimeTypes.VIDEO_H264)
+                transformer = timelineEncoder(context, listOf(right, left))
                     .addListener(object : Transformer.Listener {
                         override fun onCompleted(composition: Composition, exportResult: ExportResult) { completed.countDown() }
                         override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
@@ -79,7 +97,12 @@ class MediaPipelineTest {
                             completed.countDown()
                         }
                     }).build()
-                transformer.start(videoComposition(listOf(right, left)), output.absolutePath)
+                val audio = if (multitrack) listOf(
+                    AudioTrack(original.source, "Voice", original.durationMs, .5f),
+                    AudioTrack(original.source, "Bed", original.durationMs, .25f, 250),
+                ) else emptyList()
+                val overlay = if (multitrack) VideoOverlay(original.source, original.durationMs) else null
+                transformer.start(videoComposition(listOf(right, left), audio, overlay), output.absolutePath)
             }
             assertTrue("Encoder timed out", completed.await(90, TimeUnit.SECONDS))
             error?.let { throw AssertionError("Media3 export failed", it) }
@@ -90,11 +113,20 @@ class MediaPipelineTest {
                     retriever.setDataSource(context, uri)
                     val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
                     assertTrue("Export duration " + duration, duration in 1400..1600)
-                    assertNull(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))
+                    if (multitrack) assertEquals("yes", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))
+                    else assertNull(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))
                     val frame = requireNotNull(retriever.getFrameAtTime(500_000, MediaMetadataRetriever.OPTION_CLOSEST))
                     val color = frame.getPixel(frame.width / 2, frame.height / 2)
                     assertTrue(abs(Color.red(color) - Color.blue(color)) < 10)
                     assertTrue(abs(Color.green(color) - Color.blue(color)) < 10)
+                    if (multitrack) {
+                        var colored = 0
+                        for (x in frame.width * 2 / 3 until frame.width) for (y in 0 until frame.height / 2) {
+                            val sample = frame.getPixel(x, y)
+                            if (abs(Color.red(sample) - Color.green(sample)) > 35 || abs(Color.green(sample) - Color.blue(sample)) > 35) colored++
+                        }
+                        assertTrue("Colored picture-in-picture content missing", colored > 30)
+                    }
                 } finally { retriever.release() }
             } finally { context.contentResolver.delete(uri, null, null) }
         } finally {

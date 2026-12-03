@@ -4,7 +4,7 @@
     "@electric-sql/pglite": "0.6.1"
   },
   "scripts": {
-    "test": "node --test schema.test.mjs account.test.mjs"
+    "test": "node --test"
   },
   "private": true
 }

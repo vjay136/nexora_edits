@@ -69,17 +69,7 @@ internal class Cloud(context: Context) {
         }
     }
 
-    suspend fun providerStatus(): JSONObject = providerRequest(JSONObject().put("action", "status"))
-
     suspend fun imageStatus(): JSONObject = providerRequest(JSONObject().put("action", "image-status"))
-
-    suspend fun attachImageKey(account: String, key: String) {
-        providerRequest(JSONObject().put("action", "image-attach").put("account", account).put("key", key))
-    }
-
-    suspend fun removeImageKey() {
-        providerRequest(JSONObject().put("action", "image-detach"))
-    }
 
     suspend fun generateImage(prompt: String, steps: Int, directory: java.io.File): java.io.File {
         val token = activeSession().access
@@ -119,15 +109,7 @@ internal class Cloud(context: Context) {
         }
     }
 
-    suspend fun attachProvider(key: String, model: String) {
-        providerRequest(JSONObject().put("action", "attach").put("key", key).put("model", model))
-    }
-
-    suspend fun detachProvider() {
-        providerRequest(JSONObject().put("action", "detach"))
-    }
-
-    private suspend fun providerRequest(body: JSONObject): JSONObject =
+    internal suspend fun providerRequest(body: JSONObject): JSONObject =
         call("/functions/v1/ai-plan", body, activeSession().access)
 
     suspend fun syncProject(project: Project, document: JSONObject): JSONObject =
@@ -167,7 +149,7 @@ internal class Cloud(context: Context) {
         }
     }
 
-    private suspend fun activeSession(): Session = mutex.withLock {
+    internal suspend fun activeSession(): Session = mutex.withLock {
         val active = checkNotNull(session) { "Sign in first" }
         if (active.expiresAt > System.currentTimeMillis() / 1000 + 60) active
         else remember(call("/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", active.refresh)))

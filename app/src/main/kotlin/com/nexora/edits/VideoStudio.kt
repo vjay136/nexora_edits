@@ -3,6 +3,8 @@
 package com.nexora.edits
 
 import android.net.Uri
+import android.content.Intent
+import androidx.media3.effect.PreviewingMultipleInputVideoGraph
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -12,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.MimeTypes
 import androidx.media3.transformer.CompositionPlayer
 import androidx.media3.common.Player
 import androidx.media3.common.PlaybackException
@@ -45,7 +46,21 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
         if (uri != null) runCatching { commit(project.copy(audioTracks = tracks + importAudio(context, uri))) }
             .onFailure { report(it.message ?: "Could not add audio") }
     }
-    val player = remember(clips, tracks) { CompositionPlayer.Builder(context).build() }
+    val overlay = project.overlay
+    val overlayPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val item = readClip(context, uri)
+            val next = VideoOverlay(item.source, item.durationMs)
+            videoComposition(clips, tracks, next)
+            commit(project.copy(overlay = next))
+        }.onFailure { report(it.message ?: "Could not add video overlay") }
+    }
+    val player = remember(clips, tracks, overlay) {
+        CompositionPlayer.Builder(context).apply {
+            if (overlay != null) setPreviewingVideoGraphFactory(PreviewingMultipleInputVideoGraph.Factory())
+        }.build()
+    }
     val clipOffset = clips.take(index).sumOf { it.lengthMs }
     var transformer by remember { mutableStateOf<Transformer?>(null) }
     var output by remember { mutableStateOf<File?>(null) }
@@ -58,7 +73,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
             override fun onPlayerError(error: PlaybackException) { report(error.message ?: "Preview failed") }
         })
         if (clips.isNotEmpty()) runCatching {
-            player.setComposition(videoComposition(clips, tracks))
+            player.setComposition(videoComposition(clips, tracks, overlay))
             player.prepare()
         }.onFailure { report(it.message ?: "Preview failed") }
         onDispose { player.release() }
@@ -77,8 +92,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
         val file = File(context.cacheDir, "render-${UUID.randomUUID()}.mp4")
         output = file
         try {
-            val engine = Transformer.Builder(context).setVideoMimeType(MimeTypes.VIDEO_H264)
-                .setAudioMimeType(MimeTypes.AUDIO_AAC)
+            val engine = timelineEncoder(context, clips)
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         transformer = null
@@ -97,7 +111,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                     }
                 }).build()
             transformer = engine
-            engine.start(videoComposition(clips, tracks), file.absolutePath)
+            engine.start(videoComposition(clips, tracks, overlay), file.absolutePath)
         } catch (e: Exception) {
             transformer?.cancel()
             transformer = null
@@ -153,6 +167,46 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
             EditorActions {
                 TextButton({ replace(clip.copy(title = title)) }, enabled = title != clip.title) { Text("Save title") }
                 TextButton({ replace(clip.copy(rotation = (clip.rotation + 90) % 360)) }) { Text("Rotate clip 90°") }
+            }
+        }
+        if (clip != null) {
+            if (clip.title.isNotBlank()) {
+                Text("Title animation")
+                EditorActions {
+                    listOf("Still", "Typewriter", "Fade", "Slide", "Zoom").forEach { animation ->
+                        FilterChip(clip.titleAnimation == animation, { replace(clip.copy(titleAnimation = animation)) }, { Text(animation) })
+                    }
+                }
+                if (clip.titleAnimation != "Still") {
+                    var intro by remember(clip) { mutableFloatStateOf(clip.introMs.toFloat()) }
+                    Text("Entrance duration  ${intro.toInt()} ms")
+                    Slider(intro, { intro = it }, valueRange = 100f..3000f,
+                        onValueChangeFinished = { replace(clip.copy(introMs = intro.toLong())) })
+                }
+            }
+            var brightness by remember(clip) { mutableFloatStateOf(clip.brightness) }
+            var contrast by remember(clip) { mutableFloatStateOf(clip.contrast) }
+            Text("Clip brightness  ${"%.2f".format(brightness)}")
+            Slider(brightness, { brightness = it }, valueRange = -.9f..0.9f,
+                onValueChangeFinished = { replace(clip.copy(brightness = brightness)) })
+            Text("Clip contrast  ${"%.2f".format(contrast)}")
+            Slider(contrast, { contrast = it }, valueRange = -.9f..0.9f,
+                onValueChangeFinished = { replace(clip.copy(contrast = contrast)) })
+        }
+        Heading("Video overlay", "A second video can loop as a picture-in-picture layer.")
+        EditorActions {
+            OutlinedButton({ overlayPicker.launch(arrayOf("video/*")) }, enabled = clips.isNotEmpty()) {
+                Text(if (overlay == null) "Add overlay video" else "Replace overlay")
+            }
+            if (overlay != null) TextButton({ commit(project.copy(overlay = null)) }) { Text("Remove overlay") }
+        }
+        if (overlay != null) {
+            var size by remember(overlay) { mutableFloatStateOf(overlay.scale) }
+            Text("Overlay size  ${(size * 100).toInt()}%")
+            Slider(size, { size = it }, valueRange = .15f..0.8f,
+                onValueChangeFinished = { commit(project.copy(overlay = overlay.copy(scale = size))) })
+            OutlinedButton({ commit(project.copy(overlay = overlay.copy(left = !overlay.left))) }) {
+                Text(if (overlay.left) "Move overlay right" else "Move overlay left")
             }
         }
         Heading("Audio tracks")

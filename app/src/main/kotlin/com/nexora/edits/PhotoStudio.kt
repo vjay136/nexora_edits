@@ -46,7 +46,11 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
             .onSuccess { source = it }.onFailure { report(it.message ?: "Could not open photo") }
     }
     LaunchedEffect(source, proposed) {
-        source?.let { bitmap -> preview = withContext(Dispatchers.Default) { renderPhoto(bitmap, proposed) } }
+        source?.let { bitmap ->
+            try { preview = withContext(Dispatchers.Default) { renderPhoto(bitmap, proposed, context) } }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (error: Exception) { preview = null; report(error.message ?: "Unable to preview this edit") }
+        }
     }
     fun save(next: PhotoEdit) { edit = next; commit(project.copy(adjustments = next)) }
     Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -60,7 +64,7 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
             TextButton(redo, enabled = canRedo) { Text("Redo") }
         }
         EditorActions {
-            listOf("Adjust", "Transform", "Text", "AI", "Export").forEach {
+            listOf("Adjust", "Transform", "Text", "Layers", "AI", "Export").forEach {
                 FilterChip(selected = tab == it, onClick = { tab = it }, label = { Text(it) })
             }
         }
@@ -77,6 +81,8 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
                         "Brightness" -> -.5f..0.5f; "Contrast" -> .5f..2f; else -> 0f..2f
                     })
                 }
+                LayerSlider("Warmth", edit.warmth, -1f..1f) { save(edit.copy(warmth = it)) }
+                LayerSlider("Vignette", edit.vignette, 0f..1f) { save(edit.copy(vignette = it)) }
                 EditorActions {
                     OutlinedButton({ save(edit.copy(saturation = 0f)) }) { Text("Monochrome") }
                     OutlinedButton({ save(edit.copy(saturation = 1.4f, contrast = 1.15f)) }) { Text("Vivid") }
@@ -88,9 +94,11 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
                     OutlinedButton({ save(edit.copy(rotation = (edit.rotation + 90) % 360)) }) { Text("Rotate 90°") }
                     OutlinedButton({ save(edit.copy(flipped = !edit.flipped)) }) { Text("Flip horizontally") }
                 }
+                LayerSlider("Straighten", edit.straighten, -15f..15f) { save(edit.copy(straighten = it)) }
                 Text("Center crop  ${(100 * edit.crop).toInt()}%")
                 Slider(edit.crop, { edit = edit.copy(crop = it) }, valueRange = .25f..1f, onValueChangeFinished = { save(edit) })
             }
+            "Layers" -> PhotoLayers(edit.layers, { save(edit.copy(layers = it)) }, report)
             "Text" -> {
                 OutlinedTextField(edit.caption, { edit = edit.copy(caption = it.take(80)) }, label = { Text("Caption") }, singleLine = true)
                 Button({ save(edit) }, enabled = edit.caption != saved.caption) { Text("Save caption") }

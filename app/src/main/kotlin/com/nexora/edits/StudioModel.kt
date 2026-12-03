@@ -70,6 +70,19 @@ internal class StudioModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    suspend fun importGeneratedVideo(output: String, prompt: String) {
+        val file = downloadPrediction(output, java.io.File(context.filesDir, "generated"))
+        try {
+            val clip = readClip(context, Uri.fromFile(file))
+            val project = Project(title = prompt.take(60), clips = listOf(clip))
+            persist(project)
+            open(project)
+        } catch (e: Exception) {
+            file.delete()
+            throw e
+        }
+    }
+
     fun addVideos(uris: List<Uri>) {
         require(uris.size + (active?.clips?.size ?: 0) <= 30) { "A project can contain up to 30 clips" }
         val clips = uris.map { uri -> retain(uri); readClip(context, uri) }

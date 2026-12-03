@@ -33,7 +33,7 @@ For acceptance, use a test mailbox under your control. Sign up, verify the code,
 
 The core migration creates 24 tables under `public`. Android sends the publishable key plus a verified user's access token. RLS scopes private reads and writes to `user_id`. Composite foreign keys prevent a project asset or version from linking across owners. The service role manages entitlements, usage, job status and catalog data. The provisioning trigger and backfill assign the Free entitlement to new and existing accounts. Paid plans have `available = false` and payment collection is disabled.
 
-The six storage buckets are private. The first object-path component must equal the authenticated user UUID. Bucket limits and MIME allowlists govern uploads. Clients can obtain short-lived signed URLs through Storage with their own session. Aggregate storage quotas, content inspection and orphan cleanup still require server workers. Metadata deletion does not remove Storage objects.
+The six storage buckets are private. The first object-path component must equal the authenticated user UUID. Bucket limits and MIME allowlists govern uploads. Clients can obtain short-lived signed URLs through Storage with their own session. The storage quota migration enforces 256 MiB and 1,000 objects per account. A private counter uses atomic updates for inserts, overwrites, moves and deletes. Uploads pending size metadata reserve the per-file maximum. MIME and size metadata are checked against each bucket. Binary content inspection and scheduled orphan cleanup still require server workers. Metadata deletion does not remove Storage objects.
 
 ## Local schema tests
 
@@ -50,3 +50,7 @@ supabase functions deploy delete-account --project-ref gnwnthgehiwaejzhmwyd
 ```
 
 The functions check the bearer session at the Auth user endpoint. Configure provider encryption secrets before enabling key attachment. Account deletion verifies the current password, closes the temporary reauthentication session, removes private files within that user's UUID prefix in the six studio buckets, then deletes the verified account. Large collections can require retries. Local device drafts remain on the device. Email changes use the Supabase Email Change template and its verification link. Configure the Auth Site URL to a reachable confirmation page, leave secure email changes enabled, and verify both mailboxes.
+
+## Web dashboards
+
+The studio page shows the signed-in account's cloud projects, profile, Free entitlement, stored objects and bytes, and current UTC-day plan and image request counts. Open `/admin` separately for operator totals and provider configuration. The account summary function reads the confirmed email and current trusted Auth app metadata on every call. Operators are verified accounts whose server-managed `app_metadata.nexora_role` is `admin`. Assign this role through a trusted Auth administrator after reviewing the intended account. Editing a public profile or user metadata cannot assign this role. The provider listing returns configuration metadata only.

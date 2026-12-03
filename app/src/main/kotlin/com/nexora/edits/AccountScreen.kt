@@ -52,7 +52,6 @@ internal fun AccountScreen(cloud: Cloud, modifier: Modifier, report: (String) ->
                     Text("Local photo and video editing is included.")
                 }
             }
-            ProviderSettings(cloud, report)
             AccountManagement(cloud, account.email, report) {
                 session = null
                 mode = AccountMode.SignIn

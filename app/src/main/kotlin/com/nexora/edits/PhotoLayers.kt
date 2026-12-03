@@ -1,0 +1,97 @@
+package com.nexora.edits
+
+import android.content.Intent
+import android.graphics.Typeface
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import com.nexora.editing.PhotoLayer
+
+@Composable
+internal fun PhotoLayers(layers: List<PhotoLayer>, update: (List<PhotoLayer>) -> Unit, report: (String) -> Unit) {
+    val context = LocalContext.current
+    var selection by remember { mutableIntStateOf(0) }
+    val index = selection.coerceIn(0, layers.lastIndex.coerceAtLeast(0))
+    val current = layers.getOrNull(index)
+    fun add(layer: PhotoLayer) { update(layers + layer); selection = layers.size }
+    fun replace(layer: PhotoLayer) {
+        if (index in layers.indices) update(layers.toMutableList().apply { set(index, layer) })
+    }
+    fun move(to: Int) {
+        update(layers.toMutableList().apply { add(to, removeAt(index)) })
+        selection = to
+    }
+    val image = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            decodePhoto(context, uri, 64).recycle()
+            add(PhotoLayer("Image", source = uri.toString()))
+        }.onFailure { report(it.message ?: "Unable to add image layer") }
+    }
+    val font = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && current != null) runCatching {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            checkNotNull(context.contentResolver.openFileDescriptor(uri, "r")).use {
+                require(android.graphics.fonts.Font.Builder(it).build().buffer.remaining() > 0) { "Select a TTF or OTF font" }
+                Typeface.Builder(it.fileDescriptor).build()
+            }
+            replace(current.copy(font = uri.toString()))
+        }.onFailure { report(it.message ?: "Could not load font") }
+    }
+    Heading("Layers", "Layers toward the end of the stack appear on top.")
+    EditorActions {
+        listOf("Text", "Rectangle", "Circle", "Image").forEach { type ->
+            OutlinedButton(enabled = layers.size < 12, onClick = {
+                if (type == "Image") image.launch(arrayOf("image/*"))
+                else add(PhotoLayer(type, text = if (type == "Text") "Your text" else ""))
+            }) { Text("Add $type") }
+        }
+    }
+    EditorActions {
+        layers.forEachIndexed { position, layer ->
+            FilterChip(index == position, { selection = position }, { Text("${position + 1} · ${layer.type}") })
+        }
+    }
+    if (current == null) return
+    if (current.type == "Text") {
+        var caption by remember(index, current.text) { mutableStateOf(current.text) }
+        OutlinedTextField(caption, { caption = it.take(80) }, label = { Text("Layer text") }, singleLine = true)
+        EditorActions {
+            TextButton({ replace(current.copy(text = caption)) }, enabled = caption != current.text) { Text("Save text") }
+            TextButton({ font.launch(arrayOf("*/*")) }) { Text("Import font") }
+            if (current.font.isNotBlank()) TextButton({ replace(current.copy(font = "")) }) { Text("Default font") }
+        }
+    }
+    LayerSlider("Horizontal position", current.x, 0f..1f) { replace(current.copy(x = it)) }
+    LayerSlider("Vertical position", current.y, 0f..1f) { replace(current.copy(y = it)) }
+    LayerSlider("Size", current.scale, .05f..1f) { replace(current.copy(scale = it)) }
+    LayerSlider("Opacity", current.opacity, 0f..1f) { replace(current.copy(opacity = it)) }
+    if (current.type != "Image") EditorActions {
+        mapOf("White" to -1, "Black" to 0xff000000.toInt(), "Violet" to 0xffb397ff.toInt(),
+            "Amber" to 0xffffbc59.toInt(), "Mint" to 0xff83f1cd.toInt()).forEach { (name, color) ->
+            FilterChip(current.color == color, { replace(current.copy(color = color)) }, { Text(name) })
+        }
+    }
+    EditorActions {
+        listOf("Normal", "Multiply", "Screen", "Overlay").forEach { mode ->
+            FilterChip(current.blend == mode, { replace(current.copy(blend = mode)) }, { Text(mode) })
+        }
+    }
+    EditorActions {
+        TextButton({ move(index - 1) }, enabled = index > 0) { Text("Move backward") }
+        TextButton({ move(index + 1) }, enabled = index < layers.lastIndex) { Text("Move forward") }
+        TextButton({ update(layers.toMutableList().apply { removeAt(index) }) }) { Text("Remove layer") }
+    }
+}
+
+@Composable
+internal fun LayerSlider(label: String, saved: Float, range: ClosedFloatingPointRange<Float>, save: (Float) -> Unit) {
+    var value by remember(saved) { mutableFloatStateOf(saved) }
+    Text("$label  ${"%.2f".format(value)}")
+    Slider(value, { value = it }, modifier = Modifier.fillMaxWidth(), valueRange = range,
+        onValueChangeFinished = { save(value) })
+}

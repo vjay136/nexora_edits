@@ -9,9 +9,15 @@ import android.provider.OpenableColumns
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import androidx.media3.common.VideoCompositorSettings
+import androidx.media3.common.util.Size
 import androidx.media3.common.Effect
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
+import androidx.media3.common.OverlaySettings
+import androidx.media3.effect.StaticOverlaySettings
+import androidx.media3.effect.Brightness
+import androidx.media3.effect.Contrast
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.TextOverlay
@@ -47,12 +53,35 @@ internal fun Clip.mediaItem(): MediaItem = MediaItem.Builder()
 
 internal fun Clip.videoEffects(): List<Effect> = buildList {
     if (saturation != 1f) add(HslAdjustment.Builder().adjustSaturation((saturation - 1f) * 100f).build())
+    if (brightness != 0f) add(Brightness(brightness))
+    if (contrast != 0f) add(Contrast(contrast))
     if (rotation != 0) add(ScaleAndRotateTransformation.Builder().setRotationDegrees(rotation.toFloat()).build())
     if (title.isNotBlank()) {
         val caption = SpannableString(title).apply {
             setSpan(ForegroundColorSpan(Color.WHITE), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
-        add(OverlayEffect(listOf(TextOverlay.createStaticTextOverlay(caption))))
+        val animation = titleAnimation
+        val intervalUs = introMs.coerceAtLeast(1) * 1000f
+        val overlay = object : TextOverlay() {
+            private fun progress(timeUs: Long) = (timeUs / intervalUs).coerceIn(0f, 1f)
+            override fun getText(presentationTimeUs: Long): SpannableString {
+                if (animation != "Typewriter") return caption
+                val count = Character.codePointCount(caption, 0, caption.length)
+                val visible = (progress(presentationTimeUs) * count).toInt()
+                val end = Character.offsetByCodePoints(caption, 0, visible)
+                return if (end == 0) SpannableString(" ") else SpannableString(caption.subSequence(0, end))
+            }
+
+            override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
+                val fraction = progress(presentationTimeUs)
+                return StaticOverlaySettings.Builder().apply {
+                    if (animation == "Fade") setAlphaScale(fraction)
+                    if (animation == "Slide") setBackgroundFrameAnchor(fraction - 1f, 0f)
+                    if (animation == "Zoom") setScale(.5f + .5f * fraction, .5f + .5f * fraction)
+                }.build()
+            }
+        }
+        add(OverlayEffect(listOf(overlay)))
     }
 }
 
@@ -70,7 +99,7 @@ internal fun importAudio(context: Context, uri: Uri): AudioTrack {
     } finally { retriever.release() }
 }
 
-internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> = emptyList()): Composition {
+internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> = emptyList(), overlay: VideoOverlay? = null): Composition {
     require(clips.isNotEmpty()) { "Add a video clip first" }
     val edits = clips.map { clip ->
         val effects = Effects(emptyList(), clip.videoEffects())
@@ -95,5 +124,40 @@ internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> =
             .setEffects(Effects(listOf(gain), emptyList())).build()
         sequences.add(EditedMediaItemSequence(listOf(audio)))
     }
-    return Composition.Builder(sequences).build()
+    if (overlay == null) return Composition.Builder(sequences).build()
+    val overlayItems = mutableListOf<EditedMediaItem>()
+    var remainingMs = timelineMs
+    require(1 + (timelineMs - 1) / overlay.durationMs <= 512) { "Use a longer overlay video for this timeline" }
+    while (remainingMs > 0) {
+        val length = minOf(remainingMs, overlay.durationMs)
+        val overlayClip = Clip(overlay.source, overlay.durationMs, endMs = length)
+        overlayItems += EditedMediaItem.Builder(overlayClip.mediaItem()).setDurationUs(overlay.durationMs * 1000)
+            .setRemoveAudio(true).build()
+        remainingMs -= length
+    }
+    // Media3 draws the first sequence last and derives timing from that input.
+    sequences.add(0, EditedMediaItemSequence(overlayItems))
+    val settings = object : VideoCompositorSettings {
+        override fun getOutputSize(inputSizes: List<Size>): Size = inputSizes.getOrElse(1) { inputSizes.first() }
+        override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
+            return StaticOverlaySettings.Builder().apply {
+                if (inputId == 0) {
+                    val side = if (overlay.left) -1f else 1f
+                    setOverlayFrameAnchor(side, 1f)
+                    setBackgroundFrameAnchor(side * .95f, .95f)
+                    setScale(overlay.scale, overlay.scale)
+                }
+            }.build()
+        }
+    }
+    return Composition.Builder(sequences).setVideoCompositorSettings(settings).build()
+}
+
+internal fun timelineEncoder(context: Context, clips: List<Clip>): androidx.media3.transformer.Transformer.Builder {
+    val durationUs = clips.sumOf { it.lengthMs } * 1000
+    require(durationUs > 0)
+    val muxer = androidx.media3.transformer.InAppMp4Muxer.Factory().setVideoDurationUs(durationUs)
+    return androidx.media3.transformer.Transformer.Builder(context).setMuxerFactory(muxer)
+        .setVideoMimeType(androidx.media3.common.MimeTypes.VIDEO_H264)
+        .setAudioMimeType(androidx.media3.common.MimeTypes.AUDIO_AAC)
 }

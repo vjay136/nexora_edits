@@ -1,18 +1,20 @@
-import { Failure, boundedJSON, seal, unseal, validatePlan } from "./logic.mjs"
+import { Failure, boundedJSON, validatePlan } from "./logic.mjs"
 import { imageAction } from "./image.mjs"
+import { adminAction, sharedConfig } from "./admin.mjs"
+import { videoAction } from "./video.mjs"
 
 const env = (name: string) => Deno.env.get(name) || ""
 const base = env("SUPABASE_URL")
-const service = env("SUPABASE_SERVICE_ROLE_KEY")
-const defaultModel = env("GEMINI_MODEL") || "gemini-3.5-flash-lite"
+const service = JSON.parse(env("SUPABASE_SECRET_KEYS") || "{}").default || env("SUPABASE_SERVICE_ROLE_KEY")
+const publishable = JSON.parse(env("SUPABASE_PUBLISHABLE_KEYS") || "{}").default || env("SUPABASE_ANON_KEY")
 const gemini = "https://generativelanguage.googleapis.com/v1beta/models/"
 const reply = (body: unknown, status = 200) => Response.json(body, {status,headers:{"cache-control":"no-store"}})
 
 async function rpc(name: string, args: object) {
   const res = await fetch(base + "/rest/v1/rpc/nexora_ai_" + name, {method:"POST",
-    headers:{apikey:service,Authorization:"Bearer " + service,"Content-Type":"application/json"},
+    headers:{apikey:service,...(service.startsWith("sb_secret_") ? {} : {Authorization:"Bearer " + service}),"Content-Type":"application/json"},
     body:JSON.stringify(args),signal:AbortSignal.timeout(10000)})
-  if (!res.ok) throw new Failure(503,"AI database unavailable")
+  if (!res.ok) throw new Failure(res.status === 429 ? 429 : 503,res.status === 429 ? "Daily video limit reached" : "AI database unavailable")
   return res.status === 204 ? null : res.text().then(t => t ? JSON.parse(t) : null)
 }
 async function reserve(uid: string, category: string) {
@@ -41,29 +43,22 @@ Deno.serve(async req => {
     const uid = user.id
     const input = await boundedJSON(req,8192)
     const action = input?.action ?? "plan"
-    if (typeof action === "string" && action.startsWith("image-")) {
-      return reply(await imageAction({input,uid,auth,env,rpc,reserve}))
+    if (typeof action==="string" && action.startsWith("admin-")) return reply(await adminAction({input,user,rpc,env}))
+    if (["attach","detach","image-attach","image-detach"].includes(action)) throw new Failure(403,"Administrator access required")
+    if (["video-list","video-create","video-status","video-cancel"].includes(action)) {
+      const config=await sharedConfig("replicate",rpc,env)
+      return reply(await videoAction({input,uid,auth,env,rpc,service,publishable,config}))
     }
-    if (action === "detach") { await rpc("key_remove",{uid}); return reply({removed:true}) }
-    if (action === "attach") {
-      const {key,model} = input
-      if (typeof key !== "string" || !/^[a-zA-Z0-9_-]{20,180}$/.test(key) || typeof model !== "string" ||
-          !/^gemini-[a-z0-9.-]{1,72}$/.test(model)) throw new Failure(400,"Invalid provider key or model")
-      await reserve(uid,"attach")
-      const metadata = await provider(model,key)
-      if (!metadata.supportedGenerationMethods?.includes("generateContent")) throw new Failure(422,"Model does not support content generation")
-      const sealed = await seal(key,uid,env("AI_KEY_ENCRYPTION_KEY"))
-      await rpc("key_set",{uid,sealed,model_name:model})
-      return reply({attached:true,model})
+    if (["image-status","image-generate"].includes(action)) {
+      const config=await sharedConfig("cloudflare",rpc,env)
+      return reply(await imageAction({input,uid,auth,env,reserve,publishable,config}))
     }
-    const [own] = await rpc("key_get",{uid})
-    if (action === "status") return reply({attached:Boolean(own),available:Boolean(own || env("GEMINI_API_KEY")),model:own?.model || defaultModel})
     if (action !== "plan" || typeof input.prompt !== "string" || !input.prompt.trim() || input.prompt.length>2000)
       throw new Failure(400,"Enter an edit request under 2001 characters")
-    const key = own ? await unseal(own.ciphertext,uid,env("AI_KEY_ENCRYPTION_KEY")) : env("GEMINI_API_KEY")
-    if (!key) throw new Failure(409,"Attach a Gemini API key in Account")
+    const config=await sharedConfig("gemini",rpc,env)
+    if (!config) throw new Failure(409,"AI photo editing is currently unavailable")
     await reserve(uid,"plan")
-    const result = await provider((own?.model || defaultModel) + ":generateContent",key,{
+    const result = await provider(config.model + ":generateContent",config.key,{
       systemInstruction:{parts:[{text:"Translate the requested photo edit into JSON {operations:[...]}. Allowed operations: brightness value -0.5 to 0.5, contrast value 0.5 to 2, saturation value 0 to 2, rotate value -90/90/180, caption text up to 80 characters. Each operation has type and value or text. At most 8. For unsupported requests return an empty array of operations."}]},
       contents:[{role:"user",parts:[{text:input.prompt}]}],
       generationConfig:{responseMimeType:"application/json",maxOutputTokens:1024}

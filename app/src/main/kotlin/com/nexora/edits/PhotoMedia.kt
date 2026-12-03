@@ -2,6 +2,10 @@ package com.nexora.edits
 
 import android.content.ContentValues
 import android.content.Context
+import android.graphics.BlendMode
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -13,6 +17,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.net.Uri
 import android.provider.MediaStore
+import com.nexora.editing.PhotoLayer
 import com.nexora.editing.PhotoEdit
 import java.io.File
 import java.io.OutputStream
@@ -30,12 +35,12 @@ internal fun decodePhoto(context: Context, uri: Uri, limit: Int): Bitmap {
     }
 }
 
-internal fun renderPhoto(source: Bitmap, edit: PhotoEdit): Bitmap {
+internal fun renderPhoto(source: Bitmap, edit: PhotoEdit, context: Context? = null): Bitmap {
     val width = (source.width * edit.crop).roundToInt().coerceIn(1, source.width)
     val height = (source.height * edit.crop).roundToInt().coerceIn(1, source.height)
     val transform = Matrix().apply {
         setScale(if (edit.flipped) -1f else 1f, 1f)
-        postRotate(edit.rotation.toFloat())
+        postRotate(edit.rotation + edit.straighten)
     }
     val transformed = Bitmap.createBitmap(source, (source.width - width) / 2, (source.height - height) / 2,
         width, height, transform, true)
@@ -44,9 +49,9 @@ internal fun renderPhoto(source: Bitmap, edit: PhotoEdit): Bitmap {
     val offset = 255f * edit.brightness + 127.5f * (1f - edit.contrast)
     val contrast = edit.contrast
     color.postConcat(ColorMatrix(floatArrayOf(
-        contrast, 0f, 0f, 0f, offset,
+        contrast, 0f, 0f, 0f, offset + edit.warmth * 42,
         0f, contrast, 0f, 0f, offset,
-        0f, 0f, contrast, 0f, offset,
+        0f, 0f, contrast, 0f, offset - edit.warmth * 42,
         0f, 0f, 0f, 1f, 0f,
     )))
     val canvas = Canvas(output)
@@ -55,6 +60,14 @@ internal fun renderPhoto(source: Bitmap, edit: PhotoEdit): Bitmap {
         colorFilter = ColorMatrixColorFilter(color)
     })
     if (transformed !== source) transformed.recycle()
+    if (edit.vignette > 0f) {
+        val w = output.width.toFloat()
+        val h = output.height.toFloat()
+        val shadow = Color.argb((edit.vignette * 210).toInt(), 0, 0, 0)
+        val gradient = RadialGradient(w / 2, h / 2, kotlin.math.hypot(w, h) / 2,
+            intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, shadow), floatArrayOf(0f, .35f, 1f), Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, w, h, Paint().apply { shader = gradient })
+    }
     if (edit.caption.isNotBlank()) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = Color.WHITE
@@ -67,12 +80,13 @@ internal fun renderPhoto(source: Bitmap, edit: PhotoEdit): Bitmap {
         }
         canvas.drawText(edit.caption, output.width / 2f, output.height * .9f, paint)
     }
+    for (layer in edit.layers) drawPhotoLayer(canvas, layer, context)
     return output
 }
 
 internal fun exportPhoto(context: Context, project: Project, png: Boolean): Uri {
     val photo = decodePhoto(context, requireNotNull(project.photo), 4096)
-    val result = try { renderPhoto(photo, project.adjustments) } finally { photo.recycle() }
+    val result = try { renderPhoto(photo, project.adjustments, context) } finally { photo.recycle() }
     try {
         return saveExport(context, project.title, if (png) "png" else "jpg", if (png) "image/png" else "image/jpeg") {
             check(result.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 94, it))
@@ -106,5 +120,49 @@ private fun saveExport(context: Context, title: String, extension: String, mime:
     } catch (exception: Exception) {
         resolver.delete(uri, null, null)
         throw exception
+    }
+}
+
+
+private fun drawPhotoLayer(canvas: Canvas, layer: PhotoLayer, context: Context?) {
+    val width = canvas.width.toFloat()
+    val height = canvas.height.toFloat()
+    val centerX = width * layer.x
+    val centerY = height * layer.y
+    val layerWidth = width * layer.scale
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        color = layer.color
+        alpha = (layer.opacity * 255).toInt().coerceIn(0, 255)
+        blendMode = when (layer.blend) {
+            "Multiply" -> BlendMode.MULTIPLY
+            "Screen" -> BlendMode.SCREEN
+            "Overlay" -> BlendMode.OVERLAY
+            else -> BlendMode.SRC_OVER
+        }
+    }
+    when (layer.type) {
+        "Text" -> {
+            paint.typeface = if (layer.font.isBlank()) Typeface.DEFAULT_BOLD else {
+                val resolver = requireNotNull(context).contentResolver
+                requireNotNull(resolver.openFileDescriptor(Uri.parse(layer.font), "r")).use { Typeface.Builder(it.fileDescriptor).build() }
+            }
+            paint.textAlign = Paint.Align.CENTER
+            paint.textSize = height * .12f
+            val measured = paint.measureText(layer.text)
+            if (measured > 0f) paint.textSize *= layerWidth / measured
+            canvas.drawText(layer.text, centerX, centerY - (paint.descent() + paint.ascent()) / 2, paint)
+        }
+        "Circle" -> canvas.drawCircle(centerX, centerY, layerWidth / 2, paint)
+        "Rectangle" -> canvas.drawRect(centerX - layerWidth / 2, centerY - layerWidth / 3,
+            centerX + layerWidth / 2, centerY + layerWidth / 3, paint)
+        "Image" -> {
+            val image = decodePhoto(requireNotNull(context), Uri.parse(layer.source), layerWidth.toInt().coerceIn(1, 4096))
+            try {
+                val layerHeight = layerWidth * image.height / image.width
+                val bounds = RectF(centerX - layerWidth / 2, centerY - layerHeight / 2,
+                    centerX + layerWidth / 2, centerY + layerHeight / 2)
+                canvas.drawBitmap(image, null, bounds, paint)
+            } finally { image.recycle() }
+        }
     }
 }
