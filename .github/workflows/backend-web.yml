@@ -1,0 +1,19 @@
+name: Backend and web verification
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+        working-directory: supabase/tests
+      - run: node --test supabase/tests/*.test.mjs
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web

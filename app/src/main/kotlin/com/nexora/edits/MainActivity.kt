@@ -117,23 +117,11 @@ private fun NexoraStudio(model: StudioModel) {
                     VideoStudio(active, model.canUndo, model.canRedo, width, model::commit, model::undo, model::redo,
                         { videoPicker.launch(arrayOf("video/*")) }, { exported = it to "video/mp4" }, { message = it })
                 }
+                page == "Sync" -> SyncScreen(model, width) { page = "Account" }
                 page == "Account" -> AccountScreen(model.cloud, width) { message = it }
-                page == "AI" -> LazyColumn(width.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    item {
-                        Heading("AI Studio", "Describe an edit and preview the proposed changes in the photo editor.")
-                    }
-                    item {
-                        Surface(color = Panel, shape = MaterialTheme.shapes.large) {
-                            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                Text("Photo edit assistant", style = MaterialTheme.typography.titleLarge)
-                                Text("Adjust brightness, contrast, and color. Rotate an image or add a caption.")
-                                Button(onClick = { photoPicker.launch(arrayOf("image/*")) }) { Text("Open a photo") }
-                                TextButton(onClick = { page = "Account" }) { Text("Account and provider status") }
-                            }
-                        }
-                    }
-                }
+                page == "AI" -> AiStudio(model, width, { photoPicker.launch(arrayOf("image/*")) }, { page = "Account" }, { message = it })
                 else -> LazyColumn(width.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (page == "Projects") item { OutlinedButton(onClick = { page = "Sync" }) { Text("Cloud sync") } }
                     if (page == "Studio") {
                         item {
                             Column(Modifier.fillMaxWidth().background(
@@ -223,3 +211,4 @@ internal fun Heading(title: String, subtitle: String? = null) {
         subtitle?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
+

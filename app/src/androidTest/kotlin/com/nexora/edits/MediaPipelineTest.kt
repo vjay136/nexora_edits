@@ -1,0 +1,106 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
+package com.nexora.edits
+
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import androidx.media3.common.MimeTypes
+import androidx.media3.transformer.*
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.nexora.editing.PhotoEdit
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
+
+@RunWith(AndroidJUnit4::class)
+class MediaPipelineTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+
+    @Test fun projectRoundTripsAndRealPhotoExportsUsePreviewPipeline() {
+        val input = File.createTempFile("editor", ".png", context.cacheDir)
+        val source = Bitmap.createBitmap(80, 48, Bitmap.Config.ARGB_8888)
+        for (y in 0 until source.height) for (x in 0 until source.width) {
+            source.setPixel(x, y, Color.rgb(x * 3, y * 5, 40))
+        }
+        input.outputStream().use { assertTrue(source.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        val original = input.readBytes()
+        val project = Project(title = "Photo QA", photo = Uri.fromFile(input),
+            adjustments = PhotoEdit(brightness = .1f, saturation = .4f, rotation = 90, flipped = true, crop = .5f, caption = "QA"))
+        val storage = Projects(context)
+        try {
+            storage.save(project)
+            assertEquals(project, storage.list().single { it.id == project.id })
+            val expected = renderPhoto(decodePhoto(context, project.photo!!, 1024), project.adjustments)
+            for (png in listOf(true, false)) {
+                val result = exportPhoto(context, project, png)
+                try {
+                    val actual = decodePhoto(context, result, 1024)
+                    assertEquals(24, actual.width)
+                    assertEquals(40, actual.height)
+                    for ((x, y) in listOf(3 to 5, 12 to 10, 20 to 20)) {
+                        val target = expected.getPixel(x, y)
+                        val observed = actual.getPixel(x, y)
+                        val tolerance = if (png) 0 else 14
+                        assertTrue(abs(Color.red(target) - Color.red(observed)) <= tolerance)
+                        assertTrue(abs(Color.green(target) - Color.green(observed)) <= tolerance)
+                        assertTrue(abs(Color.blue(target) - Color.blue(observed)) <= tolerance)
+                    }
+                    actual.recycle()
+                } finally { context.contentResolver.delete(result, null, null) }
+            }
+            assertArrayEquals(original, input.readBytes())
+        } finally { storage.delete(project); source.recycle(); input.delete() }
+    }
+
+    @Test fun trimmedClipsExportWithExpectedTimingAndMonochromeFrames() {
+        val source = File.createTempFile("timeline", ".mp4", context.cacheDir)
+        val output = File(context.cacheDir, "qa-render-" + System.nanoTime() + ".mp4")
+        instrumentation.context.assets.open("timeline.mp4").use { input -> source.outputStream().use { input.copyTo(it) } }
+        val original = readClip(context, Uri.fromFile(source))
+        val (left, right) = original.copy(startMs = 250, endMs = 1750, mute = true, saturation = 0f).split(750)
+        val completed = CountDownLatch(1)
+        var error: Throwable? = null
+        lateinit var transformer: Transformer
+        try {
+            instrumentation.runOnMainSync {
+                transformer = Transformer.Builder(context).setVideoMimeType(MimeTypes.VIDEO_H264)
+                    .addListener(object : Transformer.Listener {
+                        override fun onCompleted(composition: Composition, exportResult: ExportResult) { completed.countDown() }
+                        override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+                            error = exportException
+                            completed.countDown()
+                        }
+                    }).build()
+                transformer.start(videoComposition(listOf(right, left)), output.absolutePath)
+            }
+            assertTrue("Encoder timed out", completed.await(90, TimeUnit.SECONDS))
+            error?.let { throw AssertionError("Media3 export failed", it) }
+            val uri = publishVideo(context, "Video QA", output)
+            try {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(context, uri)
+                    val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
+                    assertTrue("Export duration " + duration, duration in 1400..1600)
+                    assertNull(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))
+                    val frame = requireNotNull(retriever.getFrameAtTime(500_000, MediaMetadataRetriever.OPTION_CLOSEST))
+                    val color = frame.getPixel(frame.width / 2, frame.height / 2)
+                    assertTrue(abs(Color.red(color) - Color.blue(color)) < 10)
+                    assertTrue(abs(Color.green(color) - Color.blue(color)) < 10)
+                } finally { retriever.release() }
+            } finally { context.contentResolver.delete(uri, null, null) }
+        } finally {
+            if (completed.count > 0) instrumentation.runOnMainSync { transformer.cancel() }
+            output.delete()
+            source.delete()
+        }
+    }
+}

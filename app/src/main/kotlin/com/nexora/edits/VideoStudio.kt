@@ -13,7 +13,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MimeTypes
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.transformer.CompositionPlayer
+import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.media3.ui.PlayerView
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.ExportException
@@ -36,21 +40,31 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
     val clips = project.clips
     val index = selection.coerceIn(0, (clips.size - 1).coerceAtLeast(0))
     val clip = clips.getOrNull(index)
-    val player = remember { ExoPlayer.Builder(context).build() }
+    val tracks = project.audioTracks
+    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching { commit(project.copy(audioTracks = tracks + importAudio(context, uri))) }
+            .onFailure { report(it.message ?: "Could not add audio") }
+    }
+    val player = remember(clips, tracks) { CompositionPlayer.Builder(context).build() }
+    val clipOffset = clips.take(index).sumOf { it.lengthMs }
     var transformer by remember { mutableStateOf<Transformer?>(null) }
     var output by remember { mutableStateOf<File?>(null) }
     var publishing by remember { mutableStateOf(false) }
-    DisposableEffect(player) {
-        onDispose { player.release(); transformer?.cancel(); if (!publishing) output?.delete() }
+    DisposableEffect(Unit) {
+        onDispose { transformer?.cancel(); if (!publishing) output?.delete() }
     }
-    LaunchedEffect(index, clip) {
-        player.stop()
-        if (clip != null) {
-            player.setVideoEffects(clip.videoEffects())
-            player.volume = if (clip.mute) 0f else 1f
-            player.setMediaItem(clip.mediaItem())
+    DisposableEffect(player) {
+        player.addListener(object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) { report(error.message ?: "Preview failed") }
+        })
+        if (clips.isNotEmpty()) runCatching {
+            player.setComposition(videoComposition(clips, tracks))
             player.prepare()
-        } else player.clearMediaItems()
+        }.onFailure { report(it.message ?: "Preview failed") }
+        onDispose { player.release() }
+    }
+    LaunchedEffect(player, index) {
+        if (clip != null) player.seekTo(clipOffset)
     }
     fun update(next: List<Clip>) { commit(project.copy(clips = next)) }
     fun replace(next: Clip) = update(clips.toMutableList().apply { set(index, next) })
@@ -83,7 +97,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                     }
                 }).build()
             transformer = engine
-            engine.start(videoComposition(clips), file.absolutePath)
+            engine.start(videoComposition(clips, tracks), file.absolutePath)
         } catch (e: Exception) {
             transformer?.cancel()
             transformer = null
@@ -93,7 +107,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
         }
     }
     Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AndroidView(factory = { PlayerView(it).apply { this.player = player } }, modifier = Modifier.fillMaxWidth().height(220.dp))
+        AndroidView(factory = { PlayerView(it) }, update = { it.player = player }, modifier = Modifier.fillMaxWidth().height(220.dp))
         Heading("Timeline", "${clips.size} clips · ${"%.1f".format(clips.sumOf { it.lengthMs } / 1000.0)} seconds")
         EditorActions {
             clips.forEachIndexed { position, _ ->
@@ -116,7 +130,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                 onValueChangeFinished = { replace(clip.copy(endMs = end.toLong().coerceIn(clip.startMs + 1, clip.durationMs))) })
             EditorActions {
                 TextButton({
-                    val offset = player.currentPosition
+                    val offset = player.currentPosition - clipOffset
                     if (offset !in 1 until clip.lengthMs) report("Seek inside the selected clip first")
                     else {
                         val (left, right) = clip.split(offset)
@@ -132,6 +146,34 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                 FilterChip(clip.mute, { replace(clip.copy(mute = !clip.mute)) }, { Text("Mute audio") })
                 FilterChip(clip.saturation == 0f, { replace(clip.copy(saturation = if (clip.saturation == 0f) 1f else 0f)) }, { Text("Monochrome") })
             }
+        }
+        if (clip != null) {
+            var title by remember(index, clip.title) { mutableStateOf(clip.title) }
+            OutlinedTextField(title, { title = it.take(80) }, label = { Text("Clip title overlay") }, singleLine = true)
+            EditorActions {
+                TextButton({ replace(clip.copy(title = title)) }, enabled = title != clip.title) { Text("Save title") }
+                TextButton({ replace(clip.copy(rotation = (clip.rotation + 90) % 360)) }) { Text("Rotate clip 90�") }
+            }
+        }
+        Heading("Audio tracks")
+        tracks.forEachIndexed { trackIndex, track ->
+            Text(track.title, style = MaterialTheme.typography.titleMedium)
+            var gain by remember(track) { mutableFloatStateOf(track.volume) }
+            var start by remember(track) { mutableFloatStateOf(track.startMs.toFloat()) }
+            fun updateTrack(updated: AudioTrack) {
+                commit(project.copy(audioTracks = tracks.toMutableList().apply { set(trackIndex, updated) }))
+            }
+            Text("Track volume  ${(gain * 100).toInt()}%")
+            Slider(gain, { gain = it }, onValueChangeFinished = { updateTrack(track.copy(volume = gain)) })
+            Text("Start from  ${"%.2f".format(start / 1000f)} s")
+            Slider(start, { start = it }, valueRange = 0f..maxOf(1f, (track.durationMs - 1).toFloat()),
+                onValueChangeFinished = { updateTrack(track.copy(startMs = start.toLong().coerceIn(0, track.durationMs - 1))) })
+            TextButton({ commit(project.copy(audioTracks = tracks.toMutableList().apply { removeAt(trackIndex) })) }) {
+                Text("Remove audio track ${trackIndex + 1}")
+            }
+        }
+        OutlinedButton({ audioPicker.launch(arrayOf("audio/*", "video/*")) }, enabled = tracks.size < 4 && clips.isNotEmpty()) {
+            Text("Add audio track")
         }
         if (transformer == null) {
             Button({ export() }, enabled = clips.isNotEmpty() && !publishing) { Text(if (publishing) "Saving…" else "Export MP4") }

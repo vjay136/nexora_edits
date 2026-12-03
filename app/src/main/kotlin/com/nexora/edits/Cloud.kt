@@ -50,6 +50,16 @@ internal class Cloud(context: Context) {
         call("/auth/v1/user", JSONObject().put("password", password), active.access, "PUT")
     }
 
+    suspend fun requestEmailChange(email: String) {
+        call("/auth/v1/user", JSONObject().put("email", email), activeSession().access, "PUT")
+    }
+
+    suspend fun deleteAccount(password: String) {
+        call("/functions/v1/delete-account", JSONObject().put("password", password), activeSession().access)
+        session = null
+        vault.clear()
+    }
+
     suspend fun signOut() {
         try {
             session?.let { call("/auth/v1/logout?scope=local", JSONObject(), it.access) }
@@ -61,6 +71,54 @@ internal class Cloud(context: Context) {
 
     suspend fun providerStatus(): JSONObject = providerRequest(JSONObject().put("action", "status"))
 
+    suspend fun imageStatus(): JSONObject = providerRequest(JSONObject().put("action", "image-status"))
+
+    suspend fun attachImageKey(account: String, key: String) {
+        providerRequest(JSONObject().put("action", "image-attach").put("account", account).put("key", key))
+    }
+
+    suspend fun removeImageKey() {
+        providerRequest(JSONObject().put("action", "image-detach"))
+    }
+
+    suspend fun generateImage(prompt: String, steps: Int, directory: java.io.File): java.io.File {
+        val token = activeSession().access
+        val request = JSONObject().put("action", "image-generate").put("prompt", prompt).put("steps", steps)
+        val path = call("/functions/v1/ai-plan", request, token).getString("path")
+        require(Regex("[0-9a-f-]{36}/[0-9a-f-]{36}\\.jpg").matches(path)) { "Invalid generated image path" }
+        return withContext(Dispatchers.IO) {
+            directory.mkdirs()
+            val file = java.io.File.createTempFile("flux-", ".jpg", directory)
+            val url = URL(BuildConfig.SUPABASE_URL + "/storage/v1/object/authenticated/generated-media/" + path)
+            val connection = url.openConnection() as HttpURLConnection
+            try {
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = 12000
+                connection.readTimeout = 30000
+                connection.setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+                connection.setRequestProperty("Authorization", "Bearer $token")
+                check(connection.responseCode == 200) { "Image download failed" }
+                connection.inputStream.use { input ->
+                    file.outputStream().use { output ->
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            check(total <= 8 * 1024 * 1024) { "Image download too large" }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                }
+                file
+            } catch (e: Exception) {
+                file.delete()
+                throw e
+            } finally { connection.disconnect() }
+        }
+    }
+
     suspend fun attachProvider(key: String, model: String) {
         providerRequest(JSONObject().put("action", "attach").put("key", key).put("model", model))
     }
@@ -71,6 +129,14 @@ internal class Cloud(context: Context) {
 
     private suspend fun providerRequest(body: JSONObject): JSONObject =
         call("/functions/v1/ai-plan", body, activeSession().access)
+
+    suspend fun syncProject(project: Project, document: JSONObject): JSONObject =
+        call("/rest/v1/rpc/save_studio_project", JSONObject().put("project_id", project.id)
+            .put("project_title", project.title).put("project_kind", if (project.photo == null) "video" else "photo")
+            .put("edit_document", document), activeSession().access)
+
+    suspend fun syncStatus(): JSONObject =
+        call("/rest/v1/rpc/studio_sync_status", JSONObject(), activeSession().access)
 
     suspend fun plan(prompt: String): List<PhotoCommand> {
         val reply = call("/functions/v1/ai-plan", JSONObject().put("prompt", prompt), activeSession().access)
@@ -112,7 +178,7 @@ internal class Cloud(context: Context) {
             val connection = (URL(BuildConfig.SUPABASE_URL + path).openConnection() as HttpURLConnection).apply {
                 requestMethod = method
                 connectTimeout = 12_000
-                readTimeout = 60_000
+                readTimeout = if (body.optString("action") == "image-generate") 125_000 else 60_000
                 instanceFollowRedirects = false
                 doOutput = true
                 setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
@@ -186,3 +252,4 @@ private class SessionVault(context: Context) {
         preferences.edit().remove("encrypted").commit()
     }
 }
+

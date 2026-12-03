@@ -53,6 +53,10 @@ internal fun AccountScreen(cloud: Cloud, modifier: Modifier, report: (String) ->
                 }
             }
             ProviderSettings(cloud, report)
+            AccountManagement(cloud, account.email, report) {
+                session = null
+                mode = AccountMode.SignIn
+            }
             TextButton(enabled = !busy, onClick = { request {
                 try { cloud.signOut() } finally {
                     session = null

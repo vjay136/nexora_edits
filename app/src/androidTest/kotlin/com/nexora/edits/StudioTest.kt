@@ -20,6 +20,7 @@ class StudioTest {
         studio.onNodeWithText("New Video").assertHasClickAction()
         studio.onNodeWithText("Projects").performClick()
         studio.onNodeWithText("AI").performClick()
+        studio.onNodeWithText("Edit photo").performClick()
         studio.onNodeWithText("Photo edit assistant").assertIsDisplayed()
         studio.onNodeWithText("Account").performClick()
         studio.onNodeWithText("Create account").performClick()
@@ -40,3 +41,4 @@ class StudioTest {
         assertEquals(Color.RED, source.getPixel(0, 0))
     }
 }
+

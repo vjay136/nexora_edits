@@ -17,6 +17,8 @@ data class Clip(
     val endMs: Long = durationMs,
     val mute: Boolean = false,
     val saturation: Float = 1f,
+    val rotation: Int = 0,
+    val title: String = "",
 ) {
     init {
         require(source.isNotBlank() && durationMs > 0 && startMs in 0 until endMs && endMs <= durationMs)

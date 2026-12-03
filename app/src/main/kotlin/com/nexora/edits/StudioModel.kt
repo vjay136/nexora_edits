@@ -56,6 +56,20 @@ internal class StudioModel(application: Application) : AndroidViewModel(applicat
         open(project)
     }
 
+    suspend fun generatePhoto(prompt: String, steps: Int) {
+        val file = cloud.generateImage(prompt, steps, java.io.File(context.filesDir, "generated"))
+        try {
+            val uri = Uri.fromFile(file)
+            decodePhoto(context, uri, 128).recycle()
+            val project = Project(title = prompt.trim().take(60), photo = uri)
+            persist(project)
+            open(project)
+        } catch (e: Exception) {
+            file.delete()
+            throw e
+        }
+    }
+
     fun addVideos(uris: List<Uri>) {
         require(uris.size + (active?.clips?.size ?: 0) <= 30) { "A project can contain up to 30 clips" }
         val clips = uris.map { uri -> retain(uri); readClip(context, uri) }
@@ -67,6 +81,8 @@ internal class StudioModel(application: Application) : AndroidViewModel(applicat
             open(new)
         }
     }
+
+    suspend fun sync(project: Project) = cloud.syncProject(project, storage.document(project))
 
     fun delete(project: Project) {
         storage.delete(project)
@@ -87,3 +103,4 @@ internal class StudioModel(application: Application) : AndroidViewModel(applicat
             if (rows.moveToFirst()) rows.getString(0)?.substringBeforeLast('.')?.take(80) else null
         }?.ifBlank { null } ?: "Untitled"
 }
+
