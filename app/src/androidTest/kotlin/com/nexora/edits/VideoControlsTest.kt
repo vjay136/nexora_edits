@@ -40,7 +40,8 @@ class VideoControlsTest {
                 }
             }
             fun click(label: String) {
-                ui.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
+                ui.onNode(hasText(label) and hasClickAction()).performScrollTo().assertIsEnabled()
+                    .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             }
             click("Add clips")
             ui.runOnIdle { assertTrue(mediaPickerOpened) }

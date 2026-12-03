@@ -43,7 +43,8 @@ class PhotoControlsTest {
                 }
             }
             fun click(text: String) {
-                ui.onNode(hasText(text) and hasClickAction()).performScrollTo().performClick()
+                ui.onNode(hasText(text) and hasClickAction()).performScrollTo().assertIsEnabled()
+                    .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             }
             click("Transform")
             click("Rotate 90°")
@@ -55,6 +56,8 @@ class PhotoControlsTest {
             click("Add Circle")
             click("Violet")
             click("Add Rectangle")
+            click("2 · Rectangle")
+            ui.onNodeWithText("2 · Rectangle").assertIsSelected()
             click("Move backward")
             ui.runOnIdle {
                 assertEquals(listOf("Rectangle", "Circle"), project.value.adjustments.layers.map { it.type })

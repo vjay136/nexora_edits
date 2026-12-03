@@ -166,7 +166,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
             OutlinedTextField(title, { title = it.take(80) }, label = { Text("Clip title overlay") }, singleLine = true)
             EditorActions {
                 TextButton({ replace(clip.copy(title = title)) }, enabled = title != clip.title) { Text("Save title") }
-                TextButton({ replace(clip.copy(rotation = (clip.rotation + 90) % 360)) }) { Text("Rotate clip 90°") }
+                TextButton({ replace(clip.copy(rotation = (clip.rotation + 90) % 360)) }) { Text("Rotate clip 90Â°") }
             }
         }
         if (clip != null) {

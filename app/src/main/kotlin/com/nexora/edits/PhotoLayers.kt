@@ -17,13 +17,21 @@ internal fun PhotoLayers(layers: List<PhotoLayer>, update: (List<PhotoLayer>) ->
     var selection by remember { mutableIntStateOf(0) }
     val index = selection.coerceIn(0, layers.lastIndex.coerceAtLeast(0))
     val current = layers.getOrNull(index)
-    fun add(layer: PhotoLayer) { update(layers + layer); selection = layers.size }
+    fun add(layer: PhotoLayer) {
+        val next = layers + layer
+        selection = next.lastIndex
+        update(next)
+    }
     fun replace(layer: PhotoLayer) {
         if (index in layers.indices) update(layers.toMutableList().apply { set(index, layer) })
     }
     fun move(to: Int) {
-        update(layers.toMutableList().apply { add(to, removeAt(index)) })
+        if (to !in layers.indices || index == to) return
+        val next = layers.toMutableList()
+        val layer = next.removeAt(index)
+        next.add(to, layer)
         selection = to
+        update(next)
     }
     val image = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
