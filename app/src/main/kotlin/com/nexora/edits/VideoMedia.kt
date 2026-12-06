@@ -125,9 +125,11 @@ internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> =
             .setEffects(Effects(listOf(gain), emptyList())).build()
         sequences.add(EditedMediaItemSequence(listOf(audio)))
     }
-    val mixedAudio = audioTracks.isNotEmpty() ||
-        (clips.any { it.hasAudio && !it.mute } && clips.any { !it.hasAudio || it.mute })
-    if (overlay == null) return Composition.Builder(sequences).experimentalSetForceAudioTrack(mixedAudio).build()
+    // Only synthesize audio if this sequence starts silent and gains an audio stream later.
+    val firstClip = clips.first()
+    val needsLeadingSilence = (!firstClip.hasAudio || firstClip.mute) &&
+        clips.drop(1).any { it.hasAudio && !it.mute }
+    if (overlay == null) return Composition.Builder(sequences).experimentalSetForceAudioTrack(needsLeadingSilence).build()
     val overlayItems = mutableListOf<EditedMediaItem>()
     var remainingMs = timelineMs
     require(1 + (timelineMs - 1) / overlay.durationMs <= 512) { "Use a longer overlay video for this timeline" }
@@ -154,7 +156,7 @@ internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> =
         }
     }
     return Composition.Builder(sequences).setVideoCompositorSettings(settings)
-        .experimentalSetForceAudioTrack(mixedAudio || clips.any { it.hasAudio && !it.mute }).build()
+        .experimentalSetForceAudioTrack(needsLeadingSilence).build()
 }
 
 internal fun timelineEncoder(context: Context, clips: List<Clip>): androidx.media3.transformer.Transformer.Builder {
