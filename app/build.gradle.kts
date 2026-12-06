@@ -11,11 +11,11 @@ android {
         minSdk = 29
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.2.1"
         fun setting(name: String) = providers.environmentVariable(name).orElse(providers.gradleProperty(name)).orNull.orEmpty()
-        val url = setting("SUPABASE_URL").ifBlank { "https://gnwnthgehiwaejzhmwyd.supabase.co" }
-        val key = setting("SUPABASE_PUBLISHABLE_KEY").ifBlank { "sb_publishable_xX01RE1fNGBEpXF71eypZA_5MwWLvnC" }
+        val url = setting("SUPABASE_URL").ifBlank { "https://fjxoaibaoenbigncqtxr.supabase.co" }
+        val key = setting("SUPABASE_PUBLISHABLE_KEY").ifBlank { "sb_publishable_j6dK2iYj16yTsknycBArxg_2wxSUytV" }
         require(Regex("https://[A-Za-z0-9.-]+").matches(url))
         require(key.startsWith("sb_publishable_") && key.all { it.isLetterOrDigit() || it in "_-" })
         buildConfigField("String", "SUPABASE_URL", "\"$url\"")

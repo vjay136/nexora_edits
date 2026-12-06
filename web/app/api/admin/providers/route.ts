@@ -1,5 +1,5 @@
-const base=process.env.NEXT_PUBLIC_SUPABASE_URL || "https://gnwnthgehiwaejzhmwyd.supabase.co"
-const publishable=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_xX01RE1fNGBEpXF71eypZA_5MwWLvnC"
+const base=process.env.NEXT_PUBLIC_SUPABASE_URL || "https://fjxoaibaoenbigncqtxr.supabase.co"
+const publishable=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_j6dK2iYj16yTsknycBArxg_2wxSUytV"
 export async function POST(request:Request) {
   const headers={"Cache-Control":"no-store"}
   const origin=request.headers.get("origin")

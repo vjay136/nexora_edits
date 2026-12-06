@@ -1,10 +1,10 @@
 # Supabase deployment
 
-The target project is `gnwnthgehiwaejzhmwyd`. Link the Supabase CLI to that project using a dashboard login with management access. A publishable key and a project secret key grant Data API access. Applying SQL migrations requires database or management access.
+The target project is `fjxoaibaoenbigncqtxr`. Link the Supabase CLI to that project using a dashboard login with management access. A publishable key and a project secret key grant Data API access. Applying SQL migrations requires database or management access.
 
 ```sh
 supabase login
-supabase link --project-ref gnwnthgehiwaejzhmwyd
+supabase link --project-ref fjxoaibaoenbigncqtxr
 supabase db push --dry-run
 supabase db push
 supabase migration list
@@ -45,8 +45,8 @@ Run `npm ci --prefix supabase/tests` followed by `npm test --prefix supabase/tes
 Deploy both Edge Functions after the migrations:
 
 ```sh
-supabase functions deploy ai-plan --project-ref gnwnthgehiwaejzhmwyd
-supabase functions deploy delete-account --project-ref gnwnthgehiwaejzhmwyd
+supabase functions deploy ai-plan --project-ref fjxoaibaoenbigncqtxr
+supabase functions deploy delete-account --project-ref fjxoaibaoenbigncqtxr
 ```
 
 The functions check the bearer session at the Auth user endpoint. Configure provider encryption secrets before enabling key attachment. Account deletion verifies the current password, closes the temporary reauthentication session, removes private files within that user's UUID prefix in the six studio buckets, then deletes the verified account. Large collections can require retries. Local device drafts remain on the device. Email changes use the Supabase Email Change template and its verification link. Configure the Auth Site URL to a reachable confirmation page, leave secure email changes enabled, and verify both mailboxes.

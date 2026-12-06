@@ -4,8 +4,8 @@ import { useState, type FormEvent, type ReactNode } from "react"
 type Project = {id:string,title:string,kind:string,updated_at:string}
 type Operator = {accounts:number,verifiedAccounts:number,projects:number,storageBytes:number,requestsToday:number}
 type Usage = {email:string,displayName:string,plan:string,projects:number,storageBytes:number,storageObjects:number,planRequests:number,imageRequests:number,operator?:Operator}
-const base=process.env.NEXT_PUBLIC_SUPABASE_URL || "https://gnwnthgehiwaejzhmwyd.supabase.co"
-const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_xX01RE1fNGBEpXF71eypZA_5MwWLvnC"
+const base=process.env.NEXT_PUBLIC_SUPABASE_URL || "https://fjxoaibaoenbigncqtxr.supabase.co"
+const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "sb_publishable_j6dK2iYj16yTsknycBArxg_2wxSUytV"
 const headers=(token:string)=>({apikey:key,Authorization:"Bearer "+token,"Content-Type":"application/json"})
 const storage=(bytes:number)=>(bytes/1048576).toLocaleString(undefined,{maximumFractionDigits:1})+" MiB"
 
