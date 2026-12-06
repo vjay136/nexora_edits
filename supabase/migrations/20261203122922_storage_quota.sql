@@ -1,3 +1,4 @@
+begin;
 -- Storage writes the authoritative object size during upload finalization.
 -- Reserve the bucket maximum for temporary rows without a known size.
 create table nexora_private.storage_usage (
@@ -62,4 +63,4 @@ where b.id in ('user-media','project-assets','thumbnails','generated-media','exp
 group by 1;
 create trigger nexora_account_storage after insert or update or delete on storage.objects
 for each row execute function nexora_private.account_storage_change();
-
+commit;
