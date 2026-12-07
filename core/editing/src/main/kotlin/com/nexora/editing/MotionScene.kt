@@ -6,7 +6,7 @@ data class Pose(val x: Float=.5f,val y: Float=.5f,val scale: Float=1f,val angle:
 enum class Easing { Linear, EaseIn, EaseOut, Smooth }
 data class MotionKey(val timeMs: Int,val pose: Pose,val easing: Easing=Easing.Linear)
 data class MotionLayer(val id:String,val kind:String,val text:String="",val color:Int=0xffc6b7ff.toInt(),
-    val keys:List<MotionKey> = listOf(MotionKey(0,Pose())), val source:String="") {
+    val keys:List<MotionKey> = listOf(MotionKey(0,Pose())), val source:String="", val parentId:String="", val visible:Boolean=true) {
     init {require(kind in listOf("Circle","Rectangle","Text","Image","GIF","Star","Arrow","Heart","Frame") && keys.isNotEmpty() && keys.first().timeMs>=0)
         require(keys.zipWithNext().all { (a,b)->a.timeMs<b.timeMs })}
     fun at(time:Int):Pose {
@@ -25,5 +25,20 @@ data class MotionLayer(val id:String,val kind:String,val text:String="",val colo
 data class MotionScene(val duration:Int=2000,val background:Int=0xff171824.toInt(),val layers:List<MotionLayer> = emptyList(),
     val width:Int=384,val height:Int=384) {
     init {require(duration in 250..30000 && width in 16..1024 && height in 16..1024)
+        require(layers.none { it.id.isBlank() })
+        layers.forEach { ancestors(it) }
         require(layers.map {it.id}.distinct().size==layers.size && layers.all {it.keys.last().timeMs<=duration})}
+
+    fun ancestors(layer: MotionLayer): List<MotionLayer> {
+        val chain = mutableListOf<MotionLayer>()
+        val visited = mutableSetOf(layer.id)
+        var parent = layer.parentId
+        while (parent.isNotEmpty()) {
+            require(visited.add(parent)) { "Motion layer parenting cycle" }
+            val next = layers.firstOrNull { it.id == parent } ?: error("Missing parent layer")
+            chain.add(next)
+            parent = next.parentId
+        }
+        return chain.asReversed()
+    }
 }

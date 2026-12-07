@@ -77,6 +77,8 @@ internal suspend fun makeDissolve(context: Context, left: Clip, right: Clip, dur
     require(duration in 1 until minOf(left.lengthMs, right.lengthMs))
     val (head, tail) = left.split(left.lengthMs - duration)
     val (start, end) = right.split(duration)
-    val bridge = renderGroup(context, listOf(tail, start), duration)
+    val outgoing = tail.copy(style = tail.style.copy(exit = com.nexora.editing.TransitionEdge()))
+    val incoming = start.copy(style = start.style.copy(entrance = com.nexora.editing.TransitionEdge()))
+    val bridge = renderGroup(context, listOf(outgoing, incoming), duration)
     return listOf(head, bridge, end)
 }

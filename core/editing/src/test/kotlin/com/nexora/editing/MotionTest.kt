@@ -12,4 +12,12 @@ class MotionTest {
         assertEquals(.6f,inserted.at(500).x)
         assertFailsWith<IllegalArgumentException>{MotionScene(500,layers=listOf(layer))}
     }
+    @org.junit.Test fun parentingOrdersAncestorsAndRejectsCycles() {
+        val root=MotionLayer("root","Circle")
+        val child=MotionLayer("child","Star",parentId=root.id)
+        val tip=MotionLayer("tip","Heart",parentId=child.id)
+        val scene=MotionScene(layers=listOf(tip,root,child))
+        org.junit.Assert.assertEquals(listOf(root,child),scene.ancestors(tip))
+        org.junit.Assert.assertTrue(runCatching { scene.copy(layers=listOf(child,root.copy(parentId=child.id))) }.isFailure)
+    }
 }

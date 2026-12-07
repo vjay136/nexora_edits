@@ -41,7 +41,13 @@ internal fun decodeRetouch(json: JSONArray?) = buildList {
 
 internal fun renderRetouch(source: Bitmap, strokes: List<RetouchStroke>): Bitmap {
     if (strokes.isEmpty()) return source
-    val result = checkNotNull(source.copy(Bitmap.Config.ARGB_8888, true))
+    val requiresAlpha = strokes.any { it.mode == BrushMode.Erase }
+    val result = if (requiresAlpha && !source.hasAlpha()) {
+        Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888).also {
+            val bounds=Rect(0,0,source.width,source.height)
+            Canvas(it).drawBitmap(source,bounds,bounds,null)
+        }
+    } else checkNotNull(source.copy(Bitmap.Config.ARGB_8888, true))
     val canvas = Canvas(result)
     var mask: Bitmap? = null
     var maskCanvas: Canvas? = null

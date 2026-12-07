@@ -98,6 +98,16 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                             FilterChip(layer?.id==row.id,{selection=row.id},{Text("${scene.layers.size-i} · ${row.text.ifBlank { row.kind }}")})
                         }
                         if(layer!=null) {
+                            TextButton({update(layer.copy(visible=!layer.visible))}) { Text(if(layer.visible) "Hide layer" else "Show layer") }
+                            if(scene.layers.size>1){
+                                Text("Parent layer")
+                                EditorActions {
+                                    FilterChip(layer.parentId.isEmpty(),{update(layer.copy(parentId=""))},{Text("Canvas")})
+                                    scene.layers.filter { it.id!=layer.id && layer !in scene.ancestors(it) }.forEach { parent ->
+                                        FilterChip(layer.parentId==parent.id,{update(layer.copy(parentId=parent.id))},{Text("${scene.layers.indexOf(parent)+1} · ${parent.text.ifBlank { parent.kind }}")})
+                                    }
+                                }
+                            }
                             if(layer.kind=="Text") {
                                 var text by remember(layer.id,layer.text){ mutableStateOf(layer.text) }
                                 OutlinedTextField(text,{text=it.take(500)},label={Text("Layer text")})
@@ -110,7 +120,7 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                             EditorActions {
                                 TextButton({save(scene.copy(layers=scene.layers.filter { it.id!=layer.id }+layer))}, enabled=scene.layers.last()!=layer){ Text("Bring to front") }
                                 TextButton({val copy=layer.copy(id=UUID.randomUUID().toString());save(scene.copy(layers=scene.layers+copy));selection=copy.id}){Text("Duplicate")}
-                                TextButton({save(scene.copy(layers=scene.layers.filter { it.id!=layer.id }))}){Text("Remove")}
+                                TextButton({save(scene.copy(layers=scene.layers.filter { it.id!=layer.id }.map { if(it.parentId==layer.id) it.copy(parentId=layer.parentId) else it }))}){Text("Remove")}
                             }
                         }
                     }
@@ -164,12 +174,17 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                 val apply by rememberUpdatedState(::applyPose)
                 val current by rememberUpdatedState(pose)
                 Canvas(Modifier.aspectRatio(scene.width.toFloat()/scene.height).semantics {contentDescription="Motion preview"}
-                    .pointerInput(layer?.id,cursor,running) {
+                    .pointerInput(scene,layer?.id,cursor,running) {
                         if(layer==null || running) return@pointerInput
                         var drag=current
                         detectDragGestures(onDragStart={drag=current},onDragEnd={apply(drag)},onDragCancel={pending=null}) { change,delta ->
                             change.consume()
-                            drag=drag.copy(x=(drag.x+delta.x/size.width).coerceIn(0f,1f),y=(drag.y+delta.y/size.height).coerceIn(0f,1f));pending=drag
+                            val parents=scene.ancestors(layer).map { it.at(cursor) }
+                            val angle=Math.toRadians(-parents.sumOf { it.angle.toDouble() })
+                            val scale=parents.fold(1.0){ acc,p -> acc*p.scale }
+                            val dx=(delta.x*kotlin.math.cos(angle)-delta.y*kotlin.math.sin(angle))/scale
+                            val dy=(delta.x*kotlin.math.sin(angle)+delta.y*kotlin.math.cos(angle))/scale
+                            drag=drag.copy(x=(drag.x+dx.toFloat()/size.width).coerceIn(0f,1f),y=(drag.y+dy.toFloat()/size.height).coerceIn(0f,1f));pending=drag
                         }
                     }) {drawMotion(drawContext.canvas.nativeCanvas,display,cursor,size.width,size.height,assets)}
             }

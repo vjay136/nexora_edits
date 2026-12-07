@@ -89,7 +89,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Drag and drop | Partial | VideoStudio / VideoMedia |
 | Clip replacement | Implemented | VideoStudio source replacement |
 | Clip grouping | Open | Acceptance outstanding |
-| Nested sequences where feasible | Open | Acceptance outstanding |
+| Nested sequences where feasible | Implemented | Editable render-backed nested clips |
 | Waveform display | Implemented | AudioWaveform decoded PCM |
 | Thumbnail strips | Open | Acceptance outstanding |
 | Audio peak meters | Implemented | VideoStudio / VideoMedia / VideoDock |
@@ -105,7 +105,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Reverse | Open | Acceptance outstanding |
 | Freeze frame | Implemented | VideoStudio / VideoMedia / VideoDock |
 | Speed | Implemented | VideoStudio / VideoMedia / VideoDock |
-| Speed ramp | Open | Acceptance outstanding |
+| Speed ramp | Implemented | Source-time remapping |
 | Duration | Implemented | StudioExportWorker / ExportQueue / MotionGif |
 | Volume | Open | Acceptance outstanding |
 | Fade in | Open | Acceptance outstanding |
@@ -237,20 +237,20 @@ This inventory preserves the individual product requests for acceptance tracking
 | Rim lighting | Open | Acceptance outstanding |
 | Volumetric lighting where supported | Open | Acceptance outstanding |
 | Animated light overlays | Open | Acceptance outstanding |
-| Normal | Open | Acceptance outstanding |
-| Multiply | Partial | Android photo layer compositor |
-| Screen | Partial | Android photo layer compositor |
-| Overlay | Partial | Android photo layer compositor |
-| Soft light | Partial | Android photo layer compositor |
-| Hard light | Partial | Android photo layer compositor |
-| Add | Partial | Android photo layer compositor |
-| Difference | Partial | Android photo layer compositor |
-| Darken | Partial | Android photo layer compositor |
-| Lighten | Partial | Android photo layer compositor |
-| Colour | Partial | Android photo layer compositor |
-| Saturation | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
-| Hue | Partial | Android photo layer compositor |
-| Luminosity | Partial | Android photo layer compositor |
+| Normal | Partial | Photo layer compositor supports this mode; video implementation is separate |
+| Multiply | Partial | Photo layer compositor supports this mode; video implementation is separate |
+| Screen | Partial | Photo layer compositor supports this mode; video implementation is separate |
+| Overlay | Partial | Photo layer compositor supports this mode; video implementation is separate |
+| Soft light | Partial | Photo layer compositor supports this mode; video implementation is separate |
+| Hard light | Partial | Photo layer compositor supports this mode; video implementation is separate |
+| Add | Partial | Photo layer compositor supports this mode; video implementation is separate |
+| Difference | Partial | Photo layer compositor supports this mode; video implementation is separate |
+| Darken | Partial | Photo layer compositor supports this mode; video implementation is separate |
+| Lighten | Partial | Photo layer compositor supports this mode; video implementation is separate |
+| Colour | Partial | Photo layer compositor supports this mode; video implementation is separate |
+| Saturation | Partial | Photo layer compositor supports this mode; video implementation is separate |
+| Hue | Partial | Photo layer compositor supports this mode; video implementation is separate |
+| Luminosity | Partial | Photo layer compositor supports this mode; video implementation is separate |
 
 ## 7. Professional Colour Grading
 
@@ -261,16 +261,16 @@ This inventory preserves the individual product requests for acceptance tracking
 | Contrast | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Highlights | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Shadows | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
-| Whites | Open | Acceptance outstanding |
-| Blacks | Open | Acceptance outstanding |
+| Whites | Implemented | PhotoGrade tonal controls |
+| Blacks | Implemented | PhotoGrade tonal controls |
 | Saturation | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Vibrance | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
-| Temperature | Open | Acceptance outstanding |
+| Temperature | Partial | PhotoStudio warmth adjusts red and blue |
 | Tint | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Gamma | Open | Acceptance outstanding |
-| Gain | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
+| Gain | Open | Dedicated color gain control outstanding |
 | Offset | Open | Acceptance outstanding |
-| Sharpness | Open | Acceptance outstanding |
+| Sharpness | Implemented | Unsharp filter in PhotoRaster |
 | Clarity | Open | Acceptance outstanding |
 | Texture | Open | Acceptance outstanding |
 | Dehaze | Open | Acceptance outstanding |
@@ -278,8 +278,8 @@ This inventory preserves the individual product requests for acceptance tracking
 | Vignette | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Grain | Open | Acceptance outstanding |
 | RGB curves | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
-| Master curve | Open | Acceptance outstanding |
-| Red, green and blue curves | Open | Acceptance outstanding |
+| Master curve | Implemented | PhotoGrade master tone curve |
+| Red, green and blue curves | Implemented | Independent channel curves in PhotoGradingPanel |
 | Hue versus hue | Open | Acceptance outstanding |
 | Hue versus saturation | Open | Acceptance outstanding |
 | Hue versus luminance | Open | Acceptance outstanding |
@@ -287,18 +287,18 @@ This inventory preserves the individual product requests for acceptance tracking
 | Colour wheels | Open | Acceptance outstanding |
 | Lift | Open | Acceptance outstanding |
 | Gamma | Open | Acceptance outstanding |
-| Gain | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
+| Gain | Open | Dedicated color gain control outstanding |
 | Offset | Open | Acceptance outstanding |
 | Shadows, midtones and highlights grading | Open | Acceptance outstanding |
 | Split toning | Open | Acceptance outstanding |
-| Selective colour | Open | Acceptance outstanding |
-| HSL controls | Open | Acceptance outstanding |
+| Selective colour | Implemented | Per-band hue, saturation and lightness |
+| HSL controls | Implemented | Six hue bands in HslMix and PhotoHslPanel |
 | LUT import and application | Implemented | PhotoLut imports .cube files; video LUT support is outstanding |
-| 3D LUT support where supported | Open | Acceptance outstanding |
+| 3D LUT support where supported | Implemented | PhotoLut imports 3D .cube files |
 | Before/after comparison | Implemented | PhotoMonitor original comparison |
 | Reference stills | Open | Acceptance outstanding |
 | Colour presets | Partial | PhotoLayers / PhotoMedia |
-| Reset individual controls | Open | Acceptance outstanding |
+| Reset individual controls | Partial | PreciseSlider provides reset on numeric photo controls |
 
 ## 8. Animation And Motion Graphics
 
@@ -334,7 +334,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Loop | Partial | VideoMotionPanel / MotionStudio |
 | Ping-pong | Open | Acceptance outstanding |
 | Stagger | Open | Acceptance outstanding |
-| Parent/child transforms | Open | Acceptance outstanding |
+| Parent/child transforms | Implemented | MotionStudio / MotionRender |
 | Animated masks | Open | Acceptance outstanding |
 
 ## 9. Text, Typography And Word Art Studio
@@ -475,40 +475,40 @@ This inventory preserves the individual product requests for acceptance tracking
 | Resize | Partial | PhotoLayers / PhotoMedia |
 | Canvas resize | Open | Acceptance outstanding |
 | Aspect ratio | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
-| Background colour | Open | Acceptance outstanding |
+| Background colour | Partial | Black and white replacement for chroma-keyed areas |
 | Border | Open | Acceptance outstanding |
 | Frames | Open | Acceptance outstanding |
-| Image composition | Open | Acceptance outstanding |
+| Image composition | Implemented | Editable text, image and shape layer stack |
 | Layer management | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
-| Undo/redo | Open | Acceptance outstanding |
+| Undo/redo | Implemented | PhotoControlsTest exercises grade and brush history |
 | Non-destructive adjustments | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Exposure | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Brightness | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Contrast | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Highlights | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Shadows | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
-| Whites | Open | Acceptance outstanding |
-| Blacks | Open | Acceptance outstanding |
-| Temperature | Open | Acceptance outstanding |
+| Whites | Implemented | PhotoGrade tonal controls |
+| Blacks | Implemented | PhotoGrade tonal controls |
+| Temperature | Partial | PhotoStudio warmth adjusts red and blue |
 | Tint | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Saturation | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Vibrance | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Clarity | Open | Acceptance outstanding |
 | Texture | Open | Acceptance outstanding |
 | Dehaze | Open | Acceptance outstanding |
-| Sharpness | Open | Acceptance outstanding |
-| Noise reduction | Open | Acceptance outstanding |
+| Sharpness | Implemented | Unsharp filter in PhotoRaster |
+| Noise reduction | Implemented | Edge-preserving spatial filter in PhotoRaster |
 | Grain | Open | Acceptance outstanding |
 | Vignette | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | RGB curves | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
-| HSL | Open | Acceptance outstanding |
+| HSL | Implemented | Six hue bands in HslMix and PhotoHslPanel |
 | Colour wheels | Open | Acceptance outstanding |
-| LUTs | Open | Acceptance outstanding |
-| Selective colour | Open | Acceptance outstanding |
-| Healing brush | Open | Acceptance outstanding |
-| Clone stamp | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
-| Spot removal | Open | Acceptance outstanding |
-| Blemish correction | Open | Acceptance outstanding |
+| LUTs | Implemented | PhotoLut supports .cube import, interpolation and strength |
+| Selective colour | Implemented | Per-band hue, saturation and lightness |
+| Healing brush | Implemented | Source texture with color matching to destination |
+| Clone stamp | Implemented | Source-coordinate donor sampling in PhotoRetouch |
+| Spot removal | Partial | Manual sampled healing and clone brushes |
+| Blemish correction | Partial | Manual sampled texture and color-matched healing |
 | Red-eye removal | Open | Acceptance outstanding |
 | Skin smoothing | Open | Acceptance outstanding |
 | Teeth whitening | Open | Acceptance outstanding |
@@ -518,20 +518,20 @@ This inventory preserves the individual product requests for acceptance tracking
 | Background blur | Open | Acceptance outstanding |
 | Object removal | Open | Acceptance outstanding |
 | Object selection | Open | Acceptance outstanding |
-| Background removal | Open | Acceptance outstanding |
-| Background replacement | Open | Acceptance outstanding |
-| Layers | Open | Acceptance outstanding |
-| Masks | Open | Acceptance outstanding |
-| Brush tools | Partial | PhotoLayers / PhotoMedia |
-| Eraser | Open | Acceptance outstanding |
-| Gradient | Open | Acceptance outstanding |
+| Background removal | Partial | Green/blue keying and freehand opacity mask |
+| Background replacement | Partial | White or black chroma-key background |
+| Layers | Implemented | Stacked text, image and shape layers |
+| Masks | Partial | Freehand opacity mask on photo source |
+| Brush tools | Implemented | Clone, Heal, Dodge, Burn, Desaturate, Erase and Restore |
+| Eraser | Implemented | Source mask with radius and strength controls |
+| Gradient | Partial | Gradient fill on text layers |
 | Shapes | Implemented | PhotoLayers / PhotoMedia / MotionStudio |
 | Text | Implemented | PhotoLayers / PhotoMedia / MotionStudio |
 | Stickers | Open | Acceptance outstanding |
 | Collage | Open | Acceptance outstanding |
-| Blend modes | Partial | PhotoLayers / PhotoMedia |
+| Blend modes | Implemented | Fourteen photo layer compositing modes |
 | Clipping masks | Open | Acceptance outstanding |
-| Selective adjustments | Partial | PhotoLayers / PhotoMedia |
+| Selective adjustments | Partial | Dodge, Burn and Desaturate brushes |
 | RAW development where supported | Open | Acceptance outstanding |
 | High-bit-depth editing where supported | Open | Acceptance outstanding |
 | PSD import/export only when technically and legally supported | Open | Acceptance outstanding |

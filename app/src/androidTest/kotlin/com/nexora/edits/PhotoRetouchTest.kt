@@ -40,6 +40,14 @@ class PhotoRetouchTest {
     }
 
     @Test fun maskStrengthAndRestorePreserveOriginalAlphaAndUnderlyingColorEdits() {
+        val opaque=Bitmap.createBitmap(100,100,Bitmap.Config.ARGB_8888)
+        opaque.eraseColor(Color.WHITE)
+        opaque.setHasAlpha(false)
+        val cutout=renderRetouch(opaque,listOf(erase))
+        try {
+            assertEquals(0,Color.alpha(cutout.getPixel(50,50)))
+            assertEquals(Color.WHITE,cutout.getPixel(0,0))
+        } finally {cutout.recycle();opaque.recycle()}
         val input=Bitmap.createBitmap(180,120,Bitmap.Config.ARGB_8888)
         val translucent=Color.argb(180,200,30,40)
         input.eraseColor(translucent)
