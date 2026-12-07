@@ -35,9 +35,24 @@ internal class PreviewMeter : TeeAudioProcessor.AudioBufferSink {
     @Volatile var displayedFrameUs: Long = -1
         private set
 
+    @Volatile private var expectedStartUs = 0L
+
     fun observeFrames(player: ExoPlayer, sourceStartMs: Long) {
+        player.addListener(object : Player.Listener {
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                expectedStartUs = newPosition.positionMs.coerceAtLeast(0) * 1000
+            }
+        })
+        var streamOffset: Long? = null
         player.setVideoFrameMetadataListener { pts, _, _, _ ->
-            displayedFrameUs = (pts - sourceStartMs * 1000).coerceAtLeast(0)
+            // Some Media3 renderers report buffer PTS in their internal renderer clock;
+            // others use source PTS. Relate the first frame to the item's playback position.
+            val offset = streamOffset ?: run {
+                val expected = expectedStartUs
+                val candidate = listOf(0L, sourceStartMs * 1000).minBy { kotlin.math.abs(pts - it - expected) }
+                if (kotlin.math.abs(pts - candidate - expected) <= 250_000L) candidate else pts - expected
+            }.also { streamOffset = it }
+            displayedFrameUs = (pts - offset).coerceAtLeast(0)
         }
     }
     private var format = C.ENCODING_INVALID
@@ -82,7 +97,8 @@ internal fun previewPlayer(context: Context, project: Project, meter: PreviewMet
         if (single != null) {
             exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, single.mute).build()
-            exo.setVideoEffects(single.videoEffects())
+            val effects = single.videoEffects()
+            if (effects.isNotEmpty()) exo.setVideoEffects(effects)
             exo.setMediaItem(single.mediaItem())
         }
         return exo

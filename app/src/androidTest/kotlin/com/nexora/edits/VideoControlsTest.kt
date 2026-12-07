@@ -1,6 +1,9 @@
 package com.nexora.edits
 
 import android.net.Uri
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
@@ -34,9 +37,11 @@ class VideoControlsTest {
         try {
             ui.setContent {
                 MaterialTheme(colorScheme = StudioColors) {
-                    VideoStudio(state.value, history.canUndo, history.canRedo, Modifier.fillMaxWidth(),
-                        { state.value = history.commit(it) }, { state.value = history.undo() },
-                        { state.value = history.redo() }, { mediaPickerOpened = true }, {}, {})
+                    Surface(Modifier.fillMaxSize().systemBarsPadding()) {
+                        VideoStudio(state.value, history.canUndo, history.canRedo, Modifier.fillMaxWidth(),
+                            { state.value = history.commit(it) }, { state.value = history.undo() },
+                            { state.value = history.redo() }, { mediaPickerOpened = true }, {}, {})
+                    }
                 }
             }
             fun click(label: String) {

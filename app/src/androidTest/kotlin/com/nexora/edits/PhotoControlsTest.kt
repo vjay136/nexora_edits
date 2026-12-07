@@ -7,6 +7,9 @@ import android.graphics.Paint
 import android.graphics.LinearGradient
 import android.graphics.Shader
 import android.net.Uri
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
@@ -50,10 +53,12 @@ class PhotoControlsTest {
         try {
             ui.setContent {
                 MaterialTheme(colorScheme = StudioColors) {
-                    PhotoStudio(project.value, history.canUndo, history.canRedo, remember { Cloud(context) },
-                        Modifier.fillMaxWidth(), { project.value = history.commit(it) },
-                        { project.value = history.undo() }, { project.value = history.redo() },
-                        { galleryUri = it }, { error = it })
+                    Surface(Modifier.fillMaxSize().systemBarsPadding()) {
+                        PhotoStudio(project.value, history.canUndo, history.canRedo, remember { Cloud(context) },
+                            Modifier.fillMaxWidth(), { project.value = history.commit(it) },
+                            { project.value = history.undo() }, { project.value = history.redo() },
+                            { galleryUri = it }, { error = it })
+                    }
                 }
             }
             fun click(text: String) {

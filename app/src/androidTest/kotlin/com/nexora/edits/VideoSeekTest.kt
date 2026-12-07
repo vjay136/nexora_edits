@@ -68,7 +68,9 @@ class VideoSeekTest {
             scrubber.performTouchInput { moveTo(Offset(width * .72f, centerY), delayMillis = 120); up() }
             awaitFrame("released drag frame") { meter.displayedFrameUs >= initialFrame + 1_400_000 }
             val originUs = meter.displayedFrameUs
-            val expected = requireNotNull(adjacentFrame(context, listOf(clip), originUs / 1000, true))
+            val expected = requireNotNull(adjacentFrame(context, listOf(clip), originUs / 1000, true)) {
+                "No next frame after decoded PTS $originUs us in ${clip.durationMs} ms source; first=$initialFrame us"
+            }
             ui.onNodeWithContentDescription("Next frame").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             awaitFrame("next frame after $originUs, expected $expected ms") { meter.displayedFrameUs > originUs + 20_000 }
             val actualUs = meter.displayedFrameUs

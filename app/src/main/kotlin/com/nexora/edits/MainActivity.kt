@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -43,7 +44,7 @@ internal val StudioColors = darkColorScheme(primary = Accent, onPrimary = Color(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.BLACK))
         setContent { MaterialTheme(colorScheme = StudioColors) { NexoraStudio(viewModel()) } }
     }
 }
@@ -99,14 +100,17 @@ private fun NexoraStudio(model: StudioModel) {
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly) {
                     listOf("Studio", "Projects", "AI", "Account").forEach { item ->
-                        if (item == page) FilledTonalButton(onClick = { page = item }) { Text(item) }
-                        else TextButton(onClick = { page = item }) { Text(item) }
+                        val slot = Modifier.weight(1f)
+                        val inset = PaddingValues(horizontal = 2.dp, vertical = 8.dp)
+                        if (item == page) FilledTonalButton(onClick = { page = item }, modifier = slot, contentPadding = inset) { Text(item, maxLines = 1) }
+                        else TextButton(onClick = { page = item }, modifier = slot, contentPadding = inset) { Text(item, maxLines = 1) }
                     }
                 }
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
+            .then(if (active != null) Modifier.navigationBarsPadding() else Modifier), contentAlignment = Alignment.TopCenter) {
             val width = if (active == null) Modifier.widthIn(max = 760.dp).fillMaxWidth() else Modifier.fillMaxWidth()
             when {
                 active?.photo != null -> key(active.id) {

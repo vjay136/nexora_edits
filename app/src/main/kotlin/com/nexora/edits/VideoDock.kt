@@ -57,8 +57,37 @@ internal fun VideoDock(player: Player, meter: PreviewMeter, clips: List<Clip>, s
     select: (Int) -> Unit, playerHeight: Dp, add: () -> Unit, previous: () -> Unit, next: () -> Unit,
     canUndo: Boolean, canRedo: Boolean, exportLabel: String, exportEnabled: Boolean, export: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
-        AndroidView(factory = { PlayerView(it).apply { useController = false } }, update = { it.player = player },
-            modifier = Modifier.fillMaxWidth().height(playerHeight).background(Color.Black).testTag("video-preview"))
+        val context = LocalContext.current
+        var rendered by remember(player) { mutableStateOf(false) }
+        DisposableEffect(player) {
+            val listener = object : Player.Listener {
+                override fun onRenderedFirstFrame() { rendered = true }
+            }
+            player.addListener(listener)
+            onDispose { player.removeListener(listener) }
+        }
+        Box(Modifier.fillMaxWidth().height(playerHeight).background(Color.Black).testTag("video-preview")) {
+            AndroidView(factory = { PlayerView(it).apply { useController = false } }, update = { it.player = player },
+                modifier = Modifier.fillMaxSize())
+            val selectedClip = clips.getOrNull(selected)
+            if (!rendered && selectedClip != null) {
+                val still by produceState<Bitmap?>(null, selectedClip.source, selectedClip.startMs) {
+                    value = withContext(Dispatchers.IO) {
+                        thumbnailDecoders.withPermit {
+                            runCatching {
+                                val reader = MediaMetadataRetriever()
+                                try {
+                                    reader.setDataSource(context, Uri.parse(selectedClip.source))
+                                    reader.getScaledFrameAtTime(selectedClip.startMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 720, 720)
+                                } finally { reader.release() }
+                            }.getOrNull()
+                        }
+                    }
+                }
+                still?.let { Image(it.asImageBitmap(), "Source frame", Modifier.fillMaxSize().background(Color.Black),
+                    contentScale = ContentScale.Fit) }
+            }
+        }
         VideoTransport(player, meter, clips)
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(add, enabled = clips.size < 30) { Text("Add clips") }
