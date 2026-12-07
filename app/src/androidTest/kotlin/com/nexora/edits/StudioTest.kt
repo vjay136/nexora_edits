@@ -45,7 +45,13 @@ class StudioTest {
         studio.onNodeWithText("Workspace").performClick()
         studio.onNodeWithText("Templates").performClick()
         studio.onNodeWithText("Motion templates").assertIsDisplayed()
-        captureStudioScreen("motion-templates")
+        studio.onRoot().captureToImage()
+        captureStudioScreen("motion-templates") { frame ->
+            val cover=motionTemplates.first().scene.background
+            (0 until frame.height step 12).any { y ->
+                (0 until frame.width step 12).count { x->frame.getPixel(x,y)==cover }>=4
+            }
+        }
         studio.onNodeWithText("Opening title").performClick()
         studio.onNodeWithContentDescription("Motion preview").assertIsDisplayed()
         studio.onNodeWithText("Tools · Layers ▾").performClick()

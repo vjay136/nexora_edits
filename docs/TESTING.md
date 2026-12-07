@@ -1,5 +1,11 @@
 # Test coverage
 
+## 0.7.0 Android studio redesign
+
+Release commit `3d1effc` passed 80 Android 15 instrumentation tests and 35 JVM tests with zero failures or skips. The backend and web checks passed on the same commit. New checks exercise the 320 dp account form, the Create menu, video project settings, the studio tour, and a 61-effect GPU thumbnail library. The photo editor test applies the Neon typography preset and checks that multiline text and rendering properties survive. Screenshots from the emulator accompany the tagged release. Physical-device coverage and live AI provider availability remain separate from this UI verification.
+
+[Android run](https://github.com/vjay136/nexora_edits/actions/runs/47785437901) · [Backend and web run](https://github.com/vjay136/nexora_edits/actions/runs/47785437894)
+
 ## 0.6.0 Android pilot
 
 Release commit `ea4591b` passed 77 Android 15 instrumentation tests, 35 editing-engine JVM tests, 33 database and gateway tests, and one web dashboard test. There were zero failed or skipped Android tests. Phone layout cases exercised a 240 dp photo inspector, a 300 dp workspace at 165% text, and a 320 dp video editor at 125% text. Device tests decoded exported H.264 frames, AAC audio, gallery images, GIFs and extracted WAV samples.
