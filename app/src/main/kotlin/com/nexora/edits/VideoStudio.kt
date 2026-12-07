@@ -31,7 +31,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 
-private val videoTools = linkedMapOf("Cut" to R.drawable.studio_cut, "Color" to R.drawable.studio_adjust,
+private val videoTools = linkedMapOf("Cut" to R.drawable.studio_cut, "Color" to R.drawable.studio_adjust, "Motion" to R.drawable.studio_transform,
     "Titles" to R.drawable.studio_text, "Audio" to R.drawable.studio_audio, "Overlay" to R.drawable.studio_layers)
 
 @Composable
@@ -67,6 +67,20 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
     val clipOffset = clips.take(index).sumOf { it.lengthMs }
     var transformer by remember { mutableStateOf<Transformer?>(null) }
     var output by remember { mutableStateOf<File?>(null) }
+    var outputDialog by remember { mutableStateOf(false) }
+    var profile by remember { mutableStateOf(VideoOutput()) }
+    var clipboard by remember { mutableStateOf<Clip?>(null) }
+    var snap by remember { mutableStateOf(false) }
+    var progress by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(transformer) {
+        progress = -1
+        val engine = transformer ?: return@LaunchedEffect
+        val holder = androidx.media3.transformer.ProgressHolder()
+        while (true) {
+            if (engine.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) progress = holder.progress
+            kotlinx.coroutines.delay(300)
+        }
+    }
     var publishing by remember { mutableStateOf(false) }
     DisposableEffect(Unit) {
         onDispose { transformer?.cancel(); if (!publishing) output?.delete() }
@@ -102,12 +116,12 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
         update(clips.toMutableList().apply { add(to, removeAt(index)) })
         selection = to
     }
-    fun export() {
+    fun export(settings: VideoOutput) {
         player.pause()
         val file = File(context.cacheDir, "render-${UUID.randomUUID()}.mp4")
         output = file
         try {
-            val engine = timelineEncoder(context, clips)
+            val engine = timelineEncoder(context, clips, settings)
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         transformer = null
@@ -126,7 +140,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                     }
                 }).build()
             transformer = engine
-            engine.start(videoComposition(clips, tracks, overlay), file.absolutePath)
+            engine.start(videoComposition(clips, tracks, overlay, output = settings), file.absolutePath)
         } catch (e: Exception) {
             transformer?.cancel()
             transformer = null
@@ -135,14 +149,24 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
             report(e.message ?: "Video export failed")
         }
     }
+    if (outputDialog) VideoOutputPanel(profile, clips.sumOf { it.lengthMs }, { outputDialog = false }) {
+        profile = it
+        outputDialog = false
+        export(it)
+    }
     val dock: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { height ->
         VideoDock(player, meter, clips, index, { target ->
             selection = target
             player.seekTo(clips.take(target).sumOf { it.lengthMs })
         }, height, add, undo, redo, canUndo, canRedo,
-            when { publishing -> "Saving…"; transformer != null -> "Cancel export"; else -> "Export MP4" },
-            clips.isNotEmpty() && !publishing) {
-                if (transformer == null) export() else {
+            when { publishing -> "Saving…"; transformer != null -> if (progress < 0) "Cancel export" else "Cancel · $progress%"; else -> "Export MP4" },
+            clips.isNotEmpty() && !publishing, { from, to ->
+                if (from != to) {
+                    update(clips.toMutableList().apply { add(to, removeAt(from)) })
+                    selection = to
+                }
+            }) {
+                if (transformer == null) outputDialog = true else {
                     transformer?.cancel()
                     transformer = null
                     output?.delete()
@@ -167,7 +191,8 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         onValueChangeFinished = { replace(clip.copy(endMs = end.toLong().coerceIn(clip.startMs + 1, clip.durationMs))) })
                     EditorActions {
                         TextButton({
-                            val offset = player.currentPosition - clipOffset
+                            val cursor = player.currentPosition - clipOffset
+                            val offset = if (snap) clip.timelineOffset(clip.style.closestMarker(clip.sourceTime(cursor), 150)) else cursor
                             if (offset !in 1 until clip.lengthMs) report("Seek inside the selected clip first")
                             else {
                                 val (left, right) = clip.split(offset)
@@ -182,6 +207,41 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         TextButton({ move(index + 1) }, enabled = index < clips.lastIndex) { Text("Move later") }
                         TextButton({ replace(clip.copy(rotation = (clip.rotation + 90) % 360)) }) { Text("Rotate clip 90°") }
 
+                    }
+                }
+                if (tool == "Motion" && clip != null) {
+                    MotionPanel(clip, { (player.currentPosition - clipOffset).coerceIn(0, clip.lengthMs) },
+                        { player.seekTo(clipOffset + it) }, { replace(clip.copy(style = it)) })
+                }
+                if (tool == "Cut") {
+                    EditorActions {
+                        TextButton({ clipboard = clip }, enabled = clip != null) { Text("Copy clip") }
+                        TextButton({ clipboard = clip; update(clips.filterIndexed { i, _ -> i != index }) }, enabled = clip != null) { Text("Cut clip") }
+                        TextButton({ clipboard?.let { copied ->
+                            val at = if (clips.isEmpty()) 0 else index + 1
+                            update(clips.toMutableList().apply { add(at, copied) })
+                            selection = at
+                        } }, enabled = clipboard != null && clips.size < 30) { Text("Paste clip") }
+                    }
+                    if (clip != null) {
+                        LayerSlider("Playback speed", clip.style.speed, .1f..10f) { replace(clip.copy(style = clip.style.copy(speed = it))) }
+                        EditorActions {
+                            FilterChip(clip.style.flipX, { replace(clip.copy(style = clip.style.copy(flipX = !clip.style.flipX))) }, { Text("Mirror horizontally") })
+                            FilterChip(clip.style.flipY, { replace(clip.copy(style = clip.style.copy(flipY = !clip.style.flipY))) }, { Text("Mirror vertically") })
+                        }
+                        EditorActions {
+                            TextButton({
+                                val time = clip.sourceTime(player.currentPosition - clipOffset)
+                                replace(clip.copy(style = clip.style.copy(markers = (clip.style.markers + time).distinct().sorted())))
+                            }, enabled = clip.style.markers.size < 128) { Text("Add marker") }
+                            FilterChip(snap, { snap = !snap }, { Text("Snap split to marker") })
+                        }
+                        EditorActions {
+                            clip.style.markers.filter { it in clip.startMs..clip.endMs }.forEach { time ->
+                                InputChip(false, { player.seekTo(clipOffset + clip.timelineOffset(time)) }, { Text("${time} ms") })
+                                TextButton({ replace(clip.copy(style = clip.style.copy(markers = clip.style.markers - time))) }) { Text("Remove ${time} ms") }
+                            }
+                        }
                     }
                 }
                 if (tool == "Titles" && clip != null) {
@@ -207,6 +267,9 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                 }
                 if (tool == "Color" && clip != null) {
                         FilterChip(clip.saturation == 0f, { replace(clip.copy(saturation = if (clip.saturation == 0f) 1f else 0f)) }, { Text("Monochrome") })
+                    EditorActions { listOf("Original", "Negative", "Soft focus", "Warm", "Cool").forEach { look ->
+                        FilterChip(clip.style.look == look, { replace(clip.copy(style = clip.style.copy(look = look))) }, { Text(look) })
+                    } }
                     var brightness by remember(clip) { mutableFloatStateOf(clip.brightness) }
                     var contrast by remember(clip) { mutableFloatStateOf(clip.contrast) }
                     Text("Clip brightness  ${"%.2f".format(brightness)}")
@@ -237,18 +300,29 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                 if (tool == "Audio") {
                     if (clip != null) {
                         Text("Clip ${index + 1} audio")
+                        if (clip.hasAudio) LayerSlider("Source gain", clip.style.gain, 0f..2f) { replace(clip.copy(style = clip.style.copy(gain = it))) }
                         if (clip.hasAudio) FilterChip(clip.mute, { replace(clip.copy(mute = !clip.mute)) }, { Text("Mute audio") })
                         else Text("This source has no audio track.")
                     }
                     Heading("Audio tracks")
+                    VoiceoverControls(clips.isNotEmpty() && tracks.size < 4, {player.pause()},
+                        {track -> commit(project.copy(audioTracks=tracks+track))},report)
                     tracks.forEachIndexed { trackIndex, track ->
                         Text(track.title, style = MaterialTheme.typography.titleMedium)
+                        AudioWaveform(track)
                         var gain by remember(track) { mutableFloatStateOf(track.volume) }
                         var start by remember(track) { mutableFloatStateOf(track.startMs.toFloat()) }
                         fun updateTrack(updated: AudioTrack) {
                             commit(project.copy(audioTracks = tracks.toMutableList().apply { set(trackIndex, updated) }))
                         }
                         Text("Track volume  ${(gain * 100).toInt()}%")
+                        EditorActions {
+                            FilterChip(track.muted,{updateTrack(track.copy(muted=!track.muted))},{Text("Mute track")})
+                            FilterChip(track.solo,{updateTrack(track.copy(solo=!track.solo))},{Text("Solo track")})
+                        }
+                        var pan by remember(track){mutableFloatStateOf(track.pan)}
+                        Text("Pan  ${(pan*100).toInt()}")
+                        Slider(pan,{pan=it},valueRange=-1f..1f,onValueChangeFinished={updateTrack(track.copy(pan=pan))})
                         Slider(gain, { gain = it }, onValueChangeFinished = { updateTrack(track.copy(volume = gain)) })
                         Text("Start from  ${"%.2f".format(start / 1000f)} s")
                         Slider(start, { start = it }, valueRange = 0f..maxOf(1f, (track.durationMs - 1).toFloat()),

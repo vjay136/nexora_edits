@@ -21,7 +21,7 @@ internal fun adjacentFrame(context: Context, clips: List<Clip>, positionMs: Long
     while (index in clips.indices) {
         val clip = clips[index]
         val anchor = when {
-            index == selected -> (clip.startMs + position - offset) * 1000
+            index == selected -> clip.sourceTime(position - offset) * 1000
             forward -> clip.startMs * 1000 - 1000
             else -> clip.endMs * 1000
         }
@@ -51,7 +51,7 @@ internal fun adjacentFrame(context: Context, clips: List<Clip>, positionMs: Long
             }
             best
         } finally { extractor.release() }
-        if (candidate != null) return (offset + candidate / 1000 - clip.startMs).coerceIn(0, total - 1)
+        if (candidate != null) return (offset + clip.timelineOffset(candidate / 1000)).coerceIn(0, total - 1)
         if (forward) { offset += clip.lengthMs; index++ } else { index--; if (index >= 0) offset -= clips[index].lengthMs }
     }
     return null

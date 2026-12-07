@@ -8,6 +8,9 @@ import android.net.Uri
 import android.os.SystemClock
 import android.util.LruCache
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import kotlin.math.roundToInt
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.pointerInput
@@ -55,7 +58,7 @@ private fun timecode(ms: Long) = String.format(Locale.ROOT, "%02d:%02d.%01d", ms
 @Composable
 internal fun VideoDock(player: Player, meter: PreviewMeter, clips: List<Clip>, selected: Int,
     select: (Int) -> Unit, playerHeight: Dp, add: () -> Unit, previous: () -> Unit, next: () -> Unit,
-    canUndo: Boolean, canRedo: Boolean, exportLabel: String, exportEnabled: Boolean, export: () -> Unit) {
+    canUndo: Boolean, canRedo: Boolean, exportLabel: String, exportEnabled: Boolean, reorder: (Int, Int) -> Unit, export: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         val context = LocalContext.current
         var rendered by remember(player) { mutableStateOf(false) }
@@ -98,10 +101,22 @@ internal fun VideoDock(player: Player, meter: PreviewMeter, clips: List<Clip>, s
                 Text(exportLabel)
             }
         }
-        LazyRow(Modifier.fillMaxWidth().height(58.dp).testTag("video-timeline"),
+        var zoom by remember { mutableFloatStateOf(1f) }
+        LazyRow(Modifier.fillMaxWidth().height(58.dp).testTag("video-timeline").pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                do {
+                    val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    if (event.changes.count { it.pressed } >= 2) {
+                        zoom = (zoom * event.calculateZoom()).coerceIn(.5f, 4f)
+                        event.changes.forEach { it.consume() }
+                    }
+                } while (event.changes.any { it.pressed })
+            }
+        },
             contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             itemsIndexed(clips) { index, clip ->
-                ClipTile(clip, index, index == selected) { select(index) }
+                ClipTile(clip, index, index == selected, zoom, { delta -> reorder(index, (index + delta).coerceIn(clips.indices)) }) { select(index) }
             }
         }
     }
@@ -228,7 +243,7 @@ private fun TimelineScrubber(value: Float, duration: Long, onDrag: (Float) -> Un
 }
 
 @Composable
-private fun ClipTile(clip: Clip, index: Int, selected: Boolean, select: () -> Unit) {
+private fun ClipTile(clip: Clip, index: Int, selected: Boolean, zoom: Float, move: (Int) -> Unit, select: () -> Unit) {
     val context = LocalContext.current
     val cacheKey = "${clip.source}#${clip.startMs}"
     val frame by produceState<Bitmap?>(initialValue = thumbnailCache.get(cacheKey), cacheKey) {
@@ -246,12 +261,26 @@ private fun ClipTile(clip: Clip, index: Int, selected: Boolean, select: () -> Un
         }
     }
     val shape = RoundedCornerShape(7.dp)
-    Box(Modifier.height(55.dp).width((76 + clip.lengthMs / 200).coerceIn(84L, 165L).toInt().dp)
+    val currentMove by rememberUpdatedState(move)
+    Box(Modifier.height(55.dp).width(((76 + clip.lengthMs / 200).coerceIn(84L, 165L) * zoom).dp)
+        .pointerInput(index, zoom) {
+            var dx = 0f
+            detectDragGesturesAfterLongPress(onDragStart = { dx = 0f }, onDragEnd = {
+                val delta = (dx / size.width.coerceAtLeast(1)).roundToInt()
+                if (delta != 0) currentMove(delta)
+            }) { change, amount -> dx += amount.x; change.consume() }
+        }
         .clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)
         .border(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
         .clickable(onClick = select).padding(3.dp)) {
         frame?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .8f)))))
+        Canvas(Modifier.fillMaxWidth().height(7.dp)) {
+            clip.style.markers.filter { it in clip.startMs until clip.endMs }.forEach {
+                val x = (it - clip.startMs).toFloat() / (clip.endMs - clip.startMs) * size.width
+                drawLine(Color.Yellow, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
+            }
+        }
         Text("Clip ${index + 1}", Modifier.align(Alignment.BottomStart).padding(4.dp),
             color = Color.White, style = MaterialTheme.typography.labelMedium)
     }

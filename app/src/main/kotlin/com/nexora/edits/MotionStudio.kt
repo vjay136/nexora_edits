@@ -1,0 +1,165 @@
+package com.nexora.edits
+
+import android.os.SystemClock
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.nexora.editing.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
+import java.util.UUID
+import kotlin.math.roundToInt
+
+@Composable
+internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Boolean, canRedo: Boolean, undo: ()->Unit, redo: ()->Unit,
+    exported: (android.net.Uri)->Unit, report: (String)->Unit) {
+    val scene = requireNotNull(project.motion)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var selection by rememberSaveable { mutableStateOf(scene.layers.lastOrNull()?.id) }
+    val layer = scene.layers.find { it.id == selection } ?: scene.layers.lastOrNull()
+    var time by rememberSaveable { mutableIntStateOf(0) }
+    val cursor = time.coerceIn(0,scene.duration)
+    var running by remember { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableStateOf("Layers") }
+    var pending by remember(layer,cursor) { mutableStateOf<Pose?>(null) }
+    val pose = pending ?: layer?.at(cursor) ?: Pose()
+    val display = if (pending == null || layer == null) scene else scene.copy(layers=scene.layers.map { if(it.id==layer.id) it.key(cursor,pose) else it })
+    fun save(value: MotionScene) = commit(project.copy(motion=value))
+    fun update(value: MotionLayer) { save(scene.copy(layers=scene.layers.map { if(it.id==value.id) value else it })) }
+    fun applyPose(value: Pose) { layer?.let { update(it.key(cursor,value)) }; pending=null }
+    var outputJob by remember { mutableStateOf<Job?>(null) }
+    var progress by remember { mutableFloatStateOf(0f) }
+    var fps by rememberSaveable { mutableIntStateOf(15) }
+    var loop by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(running) {
+        if (running) {
+            val start = SystemClock.elapsedRealtime() - (if(cursor==scene.duration) 0 else cursor)
+            while (running) {
+                time=(SystemClock.elapsedRealtime()-start).toInt().coerceAtMost(scene.duration)
+                if(time==scene.duration) running=false else delay(16)
+            }
+        }
+    }
+    val inspector: @Composable (Modifier)->Unit = { modifier ->
+        Column(modifier) {
+            EditorActions { listOf("Layers","Animate","Canvas","Export").forEach { FilterChip(tab==it,{tab=it},{Text(it)}) } }
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                when(tab) {
+                    "Layers" -> {
+                        EditorActions { listOf("Text","Circle","Rectangle").forEach { kind ->
+                            OutlinedButton({ val next=MotionLayer(UUID.randomUUID().toString(),kind,if(kind=="Text") "Title" else "")
+                                save(scene.copy(layers=scene.layers+next));selection=next.id }) { Text("Add "+kind) }
+                        } }
+                        scene.layers.asReversed().forEachIndexed { i,row ->
+                            FilterChip(layer?.id==row.id,{selection=row.id},{Text("${scene.layers.size-i} · ${row.text.ifBlank { row.kind }}")})
+                        }
+                        if(layer!=null) {
+                            if(layer.kind=="Text") {
+                                var text by remember(layer.id,layer.text){ mutableStateOf(layer.text) }
+                                OutlinedTextField(text,{text=it.take(500)},label={Text("Layer text")})
+                                Button({update(layer.copy(text=text))},enabled=text!=layer.text){Text("Apply text")}
+                            }
+                            EditorActions { listOf("Lilac" to 0xffc6b7ff,"Mint" to 0xff77dbb5,"Gold" to 0xffffc86b,"White" to 0xffffffff).forEach { (name,color) ->
+                                FilterChip(layer.color==color.toInt(),{update(layer.copy(color=color.toInt()))},{Text(name)})
+                            } }
+                            EditorActions {
+                                TextButton({save(scene.copy(layers=scene.layers.filter { it.id!=layer.id }+layer))}, enabled=scene.layers.last()!=layer){ Text("Bring to front") }
+                                TextButton({val copy=layer.copy(id=UUID.randomUUID().toString());save(scene.copy(layers=scene.layers+copy));selection=copy.id}){Text("Duplicate")}
+                                TextButton({save(scene.copy(layers=scene.layers.filter { it.id!=layer.id }))}){Text("Remove")}
+                            }
+                        }
+                    }
+                    "Animate" -> if(layer==null) Text("Add a layer to animate it.") else {
+                        Text("Keyframes · ${layer.kind}")
+                        EditorActions { layer.keys.forEach { key -> FilterChip(cursor==key.timeMs,{running=false;time=key.timeMs},{Text("${key.timeMs} ms")}) } }
+                        EditorActions {
+                            Button({applyPose(pose)},enabled=layer.keys.none {it.timeMs==cursor}){Text("Add keyframe")}
+                            TextButton({update(layer.copy(keys=layer.keys.filter {it.timeMs!=cursor}))},enabled=layer.keys.size>1 && layer.keys.any { it.timeMs==cursor }){Text("Remove keyframe")}
+                        }
+                        val currentEase=layer.keys.lastOrNull { it.timeMs<=cursor }?.easing ?: Easing.Linear
+                        EditorActions { Easing.entries.forEach { e -> FilterChip(currentEase==e,{update(layer.key(cursor,pose,e))},{Text(e.name)}) } }
+                        MotionValue("Position X",pose.x,0f..1f,{pending=pose.copy(x=it)},{applyPose(pose)})
+                        MotionValue("Position Y",pose.y,0f..1f,{pending=pose.copy(y=it)},{applyPose(pose)})
+                        MotionValue("Scale",pose.scale,.1f..3f,{pending=pose.copy(scale=it)},{applyPose(pose)})
+                        MotionValue("Rotation",pose.angle,-360f..360f,{pending=pose.copy(angle=it)},{applyPose(pose)})
+                        MotionValue("Opacity",pose.alpha,0f..1f,{pending=pose.copy(alpha=it)},{applyPose(pose)})
+                    }
+                    "Canvas" -> {
+                        Text("Duration")
+                        EditorActions { listOf(1000,2000,3000,5000,10000).forEach { d ->
+                            FilterChip(scene.duration==d,{running=false;time=cursor.coerceAtMost(d);save(scene.copy(duration=d))},{Text("${d/1000} s")},
+                                enabled=scene.layers.all {it.keys.last().timeMs<=d})
+                        } }
+                        Text("Dimensions")
+                        EditorActions { listOf(384 to 384,512 to 288,288 to 512,640 to 360).forEach { (w,h) ->
+                            FilterChip(scene.width==w && scene.height==h,{save(scene.copy(width=w,height=h))},{Text("$w × $h")})
+                        } }
+                        EditorActions { listOf("Ink" to 0xff171824,"Paper" to 0xfff1e8dd,"Forest" to 0xff19473b).forEach { (name,color) ->
+                            FilterChip(scene.background==color.toInt(),{save(scene.copy(background=color.toInt()))},{Text(name)})
+                        } }
+                    }
+                    "Export" -> {
+                        Text("Animated GIF · ${scene.width} × ${scene.height}")
+                        EditorActions { listOf(6,12,15,24).forEach { n -> FilterChip(fps==n,{fps=n},{Text("$n fps")}) } }
+                        FilterChip(loop,{loop=!loop},{Text("Loop animation")})
+                        if(outputJob!=null) { LinearProgressIndicator(progress={progress});TextButton({outputJob?.cancel()}){Text("Cancel export")} }
+                        else Button({progress=0f; outputJob=scope.launch {
+                            try { exported(exportMotion(context,project,fps,loop){progress=it}) }
+                            catch(e: CancellationException){throw e} catch(e: Exception){report(e.message ?: "Animation export failed")}
+                            finally { outputJob=null }
+                        } }, enabled=scene.layers.isNotEmpty()) {Text("Save GIF to gallery")}
+                    }
+                }
+            }
+        }
+    }
+    val monitor: @Composable (Modifier)->Unit = { modifier ->
+        Column(modifier, horizontalAlignment=Alignment.CenterHorizontally) {
+            Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
+                val apply by rememberUpdatedState(::applyPose)
+                val current by rememberUpdatedState(pose)
+                Canvas(Modifier.aspectRatio(scene.width.toFloat()/scene.height).semantics {contentDescription="Motion preview"}
+                    .pointerInput(layer?.id,cursor,running) {
+                        if(layer==null || running) return@pointerInput
+                        var drag=current
+                        detectDragGestures(onDragStart={drag=current},onDragEnd={apply(drag)},onDragCancel={pending=null}) { change,delta ->
+                            change.consume()
+                            drag=drag.copy(x=(drag.x+delta.x/size.width).coerceIn(0f,1f),y=(drag.y+delta.y/size.height).coerceIn(0f,1f));pending=drag
+                        }
+                    }) {drawMotion(drawContext.canvas.nativeCanvas,display,cursor,size.width,size.height)}
+            }
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                TextButton({running=!running}){Text(if(running) "Pause" else "Play")}
+                Slider(cursor.toFloat(),{running=false;time=it.roundToInt()},Modifier.weight(1f),valueRange=0f..scene.duration.toFloat())
+                Text("${cursor} ms",Modifier.padding(8.dp))
+            }
+            EditorActions {TextButton(undo,enabled=canUndo){Text("Undo")};TextButton(redo,enabled=canRedo){Text("Redo")} }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if(maxWidth>maxHeight && maxWidth>=530.dp) Row {monitor(Modifier.weight(1.1f));inspector(Modifier.weight(1f))}
+        else Column {monitor(Modifier.weight(1f));inspector(Modifier.weight(1f))}
+    }
+}
+
+@Composable
+private fun MotionValue(label: String,value: Float,range: ClosedFloatingPointRange<Float>,change:(Float)->Unit,save:()->Unit){
+    Text("$label  "+ "%.2f".format(value))
+    Slider(value,change,valueRange=range,onValueChangeFinished=save)
+}

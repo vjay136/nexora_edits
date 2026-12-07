@@ -26,6 +26,7 @@ data class PhotoEdit(
     val vignette: Float = 0f,
     val straighten: Float = 0f,
     val aspectRatio: Float = 0f,
+    val grade: PhotoGrade = PhotoGrade(),
 )
 
 data class Clip(
@@ -42,16 +43,21 @@ data class Clip(
     val brightness: Float = 0f,
     val contrast: Float = 0f,
     val hasAudio: Boolean = true,
+    val style: ClipStyle = ClipStyle(),
 ) {
     init {
         require(source.isNotBlank() && durationMs > 0 && startMs in 0 until endMs && endMs <= durationMs)
     }
 
-    val lengthMs get() = endMs - startMs
+    val lengthMs get() = timelineOffset(endMs).coerceAtLeast(1)
+    fun sourceTime(offsetMs: Long) = (startMs + Math.round(offsetMs * style.speed.toDouble())).coerceIn(startMs, endMs)
+    fun timelineOffset(sourceMs: Long) = Math.round((sourceMs - startMs) / style.speed.toDouble())
 
     fun split(offsetMs: Long): Pair<Clip, Clip> {
         require(offsetMs in 1 until lengthMs) { "Move the playhead inside the clip" }
-        return copy(endMs = startMs + offsetMs) to copy(startMs = startMs + offsetMs)
+        val cut = sourceTime(offsetMs)
+        require(cut > startMs && cut < endMs) { "Choose a split point inside the source" }
+        return copy(endMs = cut) to copy(startMs = cut)
     }
 }
 

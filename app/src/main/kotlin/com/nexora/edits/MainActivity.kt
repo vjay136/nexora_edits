@@ -59,6 +59,8 @@ private fun NexoraStudio(model: StudioModel) {
     var delete by remember { mutableStateOf<Project?>(null) }
     var rename by rememberSaveable { mutableStateOf(false) }
     var title by rememberSaveable { mutableStateOf("") }
+    var newDesign by rememberSaveable { mutableStateOf(false) }
+    var revisionProject by remember { mutableStateOf<Project?>(null) }
     val active = model.active
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -89,7 +91,7 @@ private fun NexoraStudio(model: StudioModel) {
                     } else {
                         Text("N", Modifier.background(Accent, MaterialTheme.shapes.small).padding(horizontal = 10.dp, vertical = 5.dp),
                             color = Night, fontWeight = FontWeight.Black, fontSize = 23.sp)
-                        Text("NEXORA EDITS", Modifier.padding(start = 12.dp), fontFamily = FontFamily.Monospace,
+                        Text("NEXORA EDITS PRO", Modifier.padding(start = 12.dp), fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                     }
                 }
@@ -113,6 +115,10 @@ private fun NexoraStudio(model: StudioModel) {
             .then(if (active != null) Modifier.navigationBarsPadding() else Modifier), contentAlignment = Alignment.TopCenter) {
             val width = if (active == null) Modifier.widthIn(max = 760.dp).fillMaxWidth() else Modifier.fillMaxWidth()
             when {
+                active?.motion != null -> key(active.id) {
+                    MotionStudio(active,model::commit,model.canUndo,model.canRedo,model::undo,model::redo,
+                        { exported=it to "image/gif" },{ message=it })
+                }
                 active?.photo != null -> key(active.id) {
                     PhotoStudio(active, model.canUndo, model.canRedo, model.cloud, width, model::commit,
                         model::undo, model::redo, { exported = it to "image/*" }, { message = it })
@@ -135,8 +141,14 @@ private fun NexoraStudio(model: StudioModel) {
                             }
                         }
                     }
+                    if (page=="Studio") item {
+                        EditorActions {
+                            FilledTonalButton({newDesign=true}) {Text("New Design")}
+                            FilledTonalButton({model.newAnimation()}) {Text("New Animation")}
+                        }
+                    }
                     item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        EditorActions {
                             OutlinedButton(onClick = { page = "Library" }) { Text("Media library") }
                             OutlinedButton(onClick = { page = "Sync" }) { Text("Cloud sync") }
                         }
@@ -153,11 +165,19 @@ private fun NexoraStudio(model: StudioModel) {
                                 TextButton(onClick = { model.open(project) }, modifier = Modifier.weight(1f)) {
                                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(project.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(if (project.photo != null) "Photo" else "Video · ${project.clips.size} clips",
+                                        Text(if(project.motion!=null) "Motion · ${project.motion.layers.size} layers" else if (project.photo != null) "Photo" else "Video · ${project.clips.size} clips",
                                             color = Soft, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
-                                TextButton(onClick = { delete = project }) { Text("Delete") }
+                                var menu by remember { mutableStateOf(false) }
+                                Box {
+                                    TextButton({menu=true}){Text("More")}
+                                    DropdownMenu(menu,{menu=false}){
+                                        DropdownMenuItem({Text("Version history")},{menu=false;revisionProject=project})
+                                        DropdownMenuItem({Text("Duplicate project")},{menu=false;model.duplicate(project)})
+                                        DropdownMenuItem({Text("Delete project")},{menu=false;delete=project})
+                                    }
+                                }
                             }
                         }
                     }
@@ -165,6 +185,20 @@ private fun NexoraStudio(model: StudioModel) {
                 }
             }
         }
+    }
+    if(newDesign) DesignDialog({newDesign=false}) { w,h,c -> newDesign=false;model.newDesign(w,h,c){message=it} }
+    revisionProject?.let { project ->
+        val versions=remember(project) { model.revisions(project) }
+        AlertDialog(onDismissRequest={revisionProject=null},title={Text("Version history")},text={
+            LazyColumn {
+                if(versions.isEmpty()) item {Text("Earlier versions appear after you edit this project.")}
+                items(versions) { (time,version) ->
+                    TextButton({revisionProject=null;model.restore(version)}) {
+                        Text("Restore "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(time))+" · "+version.title)
+                    }
+                }
+            }
+        },confirmButton={TextButton({revisionProject=null}){Text("Close")}})
     }
     if (model.importing) AlertDialog(onDismissRequest = model::cancelImport,
         title = { Text("Opening media") }, text = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
@@ -213,3 +247,21 @@ internal fun Heading(title: String, subtitle: String? = null) {
 }
 
 
+
+@Composable
+private fun DesignDialog(close:()->Unit,create:(Int,Int,Int)->Unit) {
+    var size by remember { mutableStateOf(1080 to 1080) }
+    var color by remember { mutableIntStateOf(android.graphics.Color.WHITE) }
+    AlertDialog(onDismissRequest=close,title={Text("New design")},text={
+        Column {
+            Text("Canvas dimensions")
+            listOf("Square" to (1080 to 1080),"Story" to (1080 to 1920),"Landscape" to (1920 to 1080)).forEach { (label,wh)->
+                FilterChip(size==wh,{size=wh},{Text("$label · ${wh.first} × ${wh.second}")})
+            }
+            Text("Background")
+            EditorActions {listOf("White" to -1,"Black" to android.graphics.Color.BLACK,"Cream" to 0xffffead0.toInt()).forEach { (name,c)->
+                FilterChip(color==c,{color=c},{Text(name)})
+            }}
+        }
+    },confirmButton={Button({create(size.first,size.second,color)}){Text("Create design")}},dismissButton={TextButton(close){Text("Cancel")}})
+}

@@ -127,6 +127,47 @@ internal class StudioModel(application: Application) : AndroidViewModel(applicat
 
     suspend fun sync(project: Project) = cloud.syncProject(project, storage.document(project))
 
+    fun newAnimation() {
+        val layer = com.nexora.editing.MotionLayer(java.util.UUID.randomUUID().toString(), "Text", "Nexora",
+            keys=listOf(com.nexora.editing.MotionKey(0,com.nexora.editing.Pose(x=.3f),com.nexora.editing.Easing.Smooth),
+                com.nexora.editing.MotionKey(2000,com.nexora.editing.Pose(x=.7f))))
+        val project = Project(title="Untitled animation",motion=com.nexora.editing.MotionScene(layers=listOf(layer)))
+        persist(project)
+        open(project)
+    }
+
+    fun newDesign(width: Int,height: Int,color: Int,report: (String)->Unit) = prepareImport(report) {
+        require(width in 64..4096 && height in 64..4096 && width.toLong()*height<=8_000_000)
+        val source = withContext(Dispatchers.IO) {
+            val dir = java.io.File(context.filesDir,"canvases").apply { mkdirs() }
+            val file = java.io.File.createTempFile("design-", ".png",dir)
+            try {
+                val bitmap = android.graphics.Bitmap.createBitmap(width,height,android.graphics.Bitmap.Config.ARGB_8888)
+                try {
+                    bitmap.eraseColor(color)
+                    file.outputStream().use { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)) }
+                } finally { bitmap.recycle() }
+            } catch(e: Throwable) { file.delete(); throw e }
+            file
+        }
+        val project = Project(title="Untitled design", photo=Uri.fromFile(source))
+        persist(project)
+        open(project)
+    }
+
+    fun duplicate(project: Project) {
+        val copy=project.copy(id=java.util.UUID.randomUUID().toString(),title=project.title.take(70)+" copy")
+        persist(copy)
+        open(copy)
+    }
+
+    fun revisions(project: Project) = storage.previous(project.id)
+    fun restore(project: Project) {
+        val head=projects.first { it.id==project.id }
+        open(head)
+        commit(project)
+    }
+
     fun delete(project: Project) {
         storage.delete(project)
         projects = storage.list()

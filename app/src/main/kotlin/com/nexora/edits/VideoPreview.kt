@@ -91,7 +91,10 @@ internal class PreviewMeter : TeeAudioProcessor.AudioBufferSink {
 internal fun previewPlayer(context: Context, project: Project, meter: PreviewMeter): Player {
     val sink = DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(TeeAudioProcessor(meter))).build()
     val single = project.clips.singleOrNull()
-    if ((single != null && project.audioTracks.isEmpty()) || project.overlay != null) {
+    val renderPreview = project.overlay != null || project.clips.any {
+        it.style.motion.isNotEmpty() || it.style.speed != 1f || it.style.gain != 1f
+    }
+    if ((single != null && project.audioTracks.isEmpty()) || renderPreview) {
         val renderers = object : DefaultRenderersFactory(context) {
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink = sink
         }
@@ -99,8 +102,8 @@ internal fun previewPlayer(context: Context, project: Project, meter: PreviewMet
             setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT)
             setAudioAttributes(AudioAttributes.DEFAULT, true)
         }
-        meter.observeFrames(exo, if (project.overlay == null) single?.startMs ?: 0L else 0L)
-        if (project.overlay != null && project.clips.isNotEmpty()) return OverlayPreview(context, project, exo, meter)
+        meter.observeFrames(exo, if (!renderPreview) single?.startMs ?: 0L else 0L)
+        if (renderPreview && project.clips.isNotEmpty()) return OverlayPreview(context, project, exo, meter)
         if (single != null) {
             exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, single.mute).build()
@@ -145,7 +148,7 @@ private class OverlayPreview(
         if (exo.mediaItemCount > 0) { exo.prepare(); return }
         if (encoder != null) return
         if (output.isFile && output.length() > 0) { openPreview(); return }
-        meter.status = "Preparing overlay preview…"
+        meter.status = "Preparing edited preview…"
         try {
             val composition = videoComposition(project.clips, project.audioTracks, project.overlay, previewHeight = 480)
             encoder = timelineEncoder(context, project.clips).addListener(object : Transformer.Listener {
@@ -162,7 +165,7 @@ private class OverlayPreview(
                 override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
                     encoder = null
                     working.delete()
-                    meter.status = "Overlay preview failed: " + (exportException.message ?: "Unsupported media")
+                    meter.status = "Edited preview failed: " + (exportException.message ?: "Unsupported media")
                 }
             }).build()
             requireNotNull(encoder).start(composition, working.absolutePath)
@@ -170,7 +173,7 @@ private class OverlayPreview(
             encoder?.cancel()
             encoder = null
             working.delete()
-            meter.status = exception.message ?: "Overlay preview failed"
+            meter.status = exception.message ?: "Edited preview failed"
         }
     }
 

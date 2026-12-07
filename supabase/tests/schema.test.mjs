@@ -110,7 +110,7 @@ test('PostgreSQL migration, RLS, ownership, entitlement and storage checks', asy
     assert.equal(await count("select count(*) n from public.projects"),0);
     assert.equal(await count("select count(*) n from storage.objects"),0);
     await assert.rejects(db.query("insert into public.projects(user_id,title,kind) values($1,'forged','video')",[alice]),/row-level security/i);
-    await assert.rejects(db.query("insert into public.project_versions(project_id,revision,document) values($1,1,'{}')",[project]),/foreign key/i);
+    await assert.rejects(db.query("insert into public.project_versions(project_id,revision,document) values($1,1,'{}')",[project]),/permission denied/i);
     await assert.rejects(db.query("insert into storage.objects(bucket_id,name) values('user-media',$1)",[alice+'/write.mp4']),/row-level security/i);
     await assert.rejects(db.query("update public.user_entitlements set plan_id=gen_random_uuid()"),/permission denied/i);
     await assert.rejects(db.query("select * from public.ai_provider_configs"),/permission denied/i);
@@ -149,4 +149,40 @@ test('10,000 pilot accounts receive free entitlements and isolated project lists
     const visible = (await db.query('select user_id from public.projects')).rows;
     assert.deepEqual(visible,[{user_id:owner}]);
   } finally { await db.close(); }
+});
+
+test('motion documents, immutable version history, stale saves, owner restore and beta access', async () => {
+  const db = new PGlite();
+  try {
+    await initializeStudio(db);
+    const owner = '11111111-1111-4111-8111-111111111111';
+    const other = '22222222-2222-4222-8222-222222222222';
+    const project = '33333333-3333-4333-8333-333333333333';
+    await db.query('insert into auth.users(id) values($1),($2)',[owner,other]);
+    await db.exec('set role authenticated');
+    const login = id => db.query("select set_config('request.jwt.claim.sub',$1,false)",[id]);
+    const save = (document,revision) => db.query(
+      "select public.save_studio_project_revision($1,'Animation','motion',$2,$3) as result",
+      [project,document,revision]);
+    const restore = rev => db.query("select public.restore_studio_project_revision($1,1,$2) as result",[project,rev]);
+    await login(owner);
+    assert.deepEqual((await db.query("select value from public.app_configuration where name='beta_access'")).rows[0].value,
+      {professional_editing:true,export_watermark_required:false,payments_enabled:false});
+    assert.equal((await save({frames:3},0)).rows[0].result.revision,1);
+    assert.equal((await save({frames:4},1)).rows[0].result.revision,2);
+    assert.equal((await save({frames:4},2)).rows[0].result.revision,2);
+    await assert.rejects(save({frames:10},1),/revision changed/);
+    await assert.rejects(restore(1),/revision changed/);
+    assert.equal((await restore(2)).rows[0].result.revision,3);
+    assert.deepEqual((await db.query("select document from public.projects where id=$1",[project])).rows[0].document,{frames:3});
+    await assert.rejects(db.query("update public.project_versions set document='{}' where project_id=$1",[project]),/permission denied/);
+    await login(other);
+    assert.equal((await db.query("select revision from public.project_versions where project_id=$1",[project])).rows.length,0);
+    await assert.rejects(restore(3),/Revision unavailable/);
+    await assert.rejects(save({frames:10},3),/revision changed/);
+    await db.exec('reset role; set role anon');
+    await assert.rejects(restore(3),/permission denied/);
+  } finally {
+    await db.close();
+  }
 });

@@ -1,0 +1,35 @@
+package com.nexora.edits
+
+import org.json.JSONArray
+import org.json.JSONObject
+import com.nexora.editing.*
+
+internal fun ClipStyle.document() = JSONObject().put("look", look).put("gain", gain.toDouble())
+    .put("flipX", flipX).put("flipY", flipY).put("speed", speed.toDouble()).put("markers", JSONArray(markers))
+    .put("motion", JSONArray(motion.map { point ->
+        val value = point.value
+        JSONObject().put("time", point.timeMs).put("x", value.x.toDouble()).put("y", value.y.toDouble())
+            .put("scale", value.scale.toDouble()).put("angle", value.angle.toDouble()).put("opacity", value.opacity.toDouble())
+            .put("ease", point.easing.name).put("x1", point.x1.toDouble()).put("y1", point.y1.toDouble())
+            .put("x2", point.x2.toDouble()).put("y2", point.y2.toDouble())
+    }))
+
+internal fun readClipStyle(json: JSONObject?): ClipStyle {
+    if (json == null) return ClipStyle()
+    val points = json.optJSONArray("motion") ?: JSONArray()
+    val markers = json.optJSONArray("markers") ?: JSONArray()
+    return ClipStyle(
+        motion = List(points.length()) { index ->
+            val p = points.getJSONObject(index)
+            fun number(key: String, default: Double) = p.optDouble(key, default).toFloat()
+            MotionPoint(p.getLong("time"), Transform(number("x", 0.0), number("y", 0.0), number("scale", 1.0),
+                number("angle", 0.0), number("opacity", 1.0)),
+                VideoEasing.entries.firstOrNull { it.name == p.optString("ease") } ?: VideoEasing.LINEAR,
+                number("x1", .25), number("y1", .1), number("x2", .25), number("y2", 1.0))
+        },
+        markers = List(markers.length()) { markers.getLong(it) },
+        look = json.optString("look", "Original"), gain = json.optDouble("gain", 1.0).toFloat(),
+        flipX = json.optBoolean("flipX"), flipY = json.optBoolean("flipY"),
+        speed = json.optDouble("speed", 1.0).toFloat(),
+    )
+}

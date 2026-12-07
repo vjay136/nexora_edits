@@ -39,9 +39,9 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
     var prompt by remember { mutableStateOf("") }
     var plan by remember(saved) { mutableStateOf(emptyList<PhotoCommand>()) }
     var tab by rememberSaveable { mutableStateOf("Adjust") }
-    var png by remember { mutableStateOf(false) }
-    var edge by remember { mutableIntStateOf(4096) }
-    var quality by remember { mutableIntStateOf(94) }
+    var format by rememberSaveable { mutableStateOf(PhotoFormat.JPEG.name) }
+    var edge by rememberSaveable { mutableIntStateOf(4096) }
+    var quality by rememberSaveable { mutableIntStateOf(94) }
     val proposed = plan.fold(edit) { current, operation -> operation.apply(current) }
     LaunchedEffect(project.photo) {
         runCatching { withContext(Dispatchers.IO) { decodePhoto(context, requireNotNull(project.photo), 1080) } }
@@ -64,7 +64,13 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
                 .padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 when (tab) {
                     "Adjust" -> {
-                        PhotoAdjustmentPanel(edit, { edit = it }, ::save)
+                        var group by rememberSaveable { mutableStateOf("Basic") }
+                        EditorActions { listOf("Basic","Pro grade","Curves","HSL").forEach { name ->
+                            FilterChip(group == name, { group = name }, { Text(name) })
+                        } }
+                        if (group == "Basic") PhotoAdjustmentPanel(edit, { edit = it }, ::save)
+                        else if (group == "HSL") PhotoHslPanel(edit, { edit = it }, ::save)
+                        else PhotoGradingPanel(edit, group == "Curves", { edit = it }, ::save)
                         EditorActions {
                             OutlinedButton({ save(edit.copy(saturation = 0f)) }) { Text("Monochrome") }
                             OutlinedButton({ save(edit.copy(saturation = 1.4f, contrast = 1.15f)) }) { Text("Vivid") }
@@ -108,22 +114,26 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
                         if (cloud.session == null) Text("Sign in under Account to use AI.")
                     }
                     "Export" -> {
+                        val outputFormat = PhotoFormat.valueOf(format)
                         EditorActions {
-                            FilterChip(!png, { png = false }, { Text("JPEG") })
-                            FilterChip(png, { png = true }, { Text("PNG") })
+                            PhotoFormat.entries.forEach { option ->
+                                FilterChip(outputFormat == option, { format = option.name }, { Text(option.label) })
+                            }
                         }
                         Text("Maximum long edge")
                         EditorActions {
-                            listOf(720, 1080, 2048, 4096).forEach { size ->
+                            listOf(720, 1080, 2048, 4096, 8192).forEach { size ->
                                 FilterChip(edge == size, { edge = size }, { Text("$size px") })
                             }
                         }
-                        if (!png) {
-                            Text("JPEG quality  $quality")
-                            Slider(quality.toFloat(), { quality = it.toInt() }, valueRange = 50f..100f)
+                        PreciseSlider("Long edge (px)", edge.toFloat(), 16f..8192f, 1f, 4096f,
+                            { edge = it.toInt() }, { edge = it.toInt() })
+                        if (outputFormat != PhotoFormat.PNG) {
+                            PreciseSlider("${outputFormat.label} quality",quality.toFloat(),1f..100f,1f,94f,
+                                { quality = it.toInt() }, { quality = it.toInt() })
                         }
                         Button({ busy = true; scope.launch {
-                            try { exported(withContext(Dispatchers.IO) { exportPhoto(context, project.copy(adjustments = edit), png, edge, quality) }) }
+                            try { exported(withContext(Dispatchers.IO) { exportPhoto(context, project.copy(adjustments = edit), outputFormat, edge, quality) }) }
                             catch (e: Exception) { report(e.message ?: "Export failed") }
                             finally { busy = false }
                         } }, enabled = !busy && source != null && plan.isEmpty()) { Text(if (busy) "Exporting…" else "Save to gallery") }
@@ -173,18 +183,15 @@ private fun PhotoAdjustmentPanel(edit: PhotoEdit, preview: (PhotoEdit) -> Unit, 
         "Warmth" -> -1f..1f
         else -> 0f..1f
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(setting, style = MaterialTheme.typography.titleMedium)
-        Text("%.2f".format(value), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.primary)
-    }
-    Slider(value, { amount -> preview(when (setting) {
+    fun changed(amount: Float) = when (setting) {
         "Brightness" -> edit.copy(brightness = amount)
         "Contrast" -> edit.copy(contrast = amount)
         "Saturation" -> edit.copy(saturation = amount)
         "Warmth" -> edit.copy(warmth = amount)
         else -> edit.copy(vignette = amount)
-    }) }, valueRange = range, onValueChangeFinished = { save(edit) })
+    }
+    PreciseSlider(setting, value, range, .01f, if (setting in setOf("Contrast","Saturation")) 1f else 0f,
+        { preview(changed(it)) }, { save(changed(it)) })
     EditorActions {
         listOf("Brightness", "Contrast", "Saturation", "Warmth", "Vignette").forEach { name ->
             FilterChip(setting == name, { setting = name }, { Text(name) })

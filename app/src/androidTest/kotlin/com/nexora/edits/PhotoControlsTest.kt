@@ -72,6 +72,13 @@ class PhotoControlsTest {
             click("Fit")
             click("Histogram")
             captureStudioScreen("photo-workspace")
+            click("Pro grade")
+            click("Enter Exposure EV value")
+            ui.onNode(hasText("Value") and hasSetTextAction()).performTextReplacement("0.75")
+            click("Apply value")
+            ui.runOnIdle { assertEquals(.75f,project.value.adjustments.grade.exposure,0.0001f) }
+            click("Undo")
+            ui.runOnIdle { assertEquals(0f,project.value.adjustments.grade.exposure,0.0001f) }
             click("Transform")
             click("Rotate 90°")
             ui.runOnIdle { assertEquals(90, project.value.adjustments.rotation) }

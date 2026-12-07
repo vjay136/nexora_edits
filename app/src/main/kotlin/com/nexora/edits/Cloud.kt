@@ -121,7 +121,7 @@ internal class Cloud(context: Context) {
 
     suspend fun syncProject(project: Project, document: JSONObject): JSONObject =
         call("/rest/v1/rpc/save_studio_project", JSONObject().put("project_id", project.id)
-            .put("project_title", project.title).put("project_kind", if (project.photo == null) "video" else "photo")
+            .put("project_title", project.title).put("project_kind", if (project.motion != null) "motion" else if (project.photo == null) "video" else "photo")
             .put("edit_document", document), activeSession().access)
 
     suspend fun syncStatus(): JSONObject =

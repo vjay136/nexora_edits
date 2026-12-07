@@ -57,6 +57,7 @@ internal fun Clip.videoEffects(): List<Effect> = buildList {
     if (brightness != 0f) add(Brightness(brightness))
     if (contrast != 0f) add(Contrast(contrast))
     if (rotation != 0) add(ScaleAndRotateTransformation.Builder().setRotationDegrees(rotation.toFloat()).build())
+    addAll(styledEffects())
     if (title.isNotBlank()) {
         val caption = SpannableString(title).apply {
             setSpan(ForegroundColorSpan(Color.WHITE), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -84,6 +85,7 @@ internal fun Clip.videoEffects(): List<Effect> = buildList {
         }
         add(OverlayEffect(listOf(overlay)))
     }
+    if (style.speed != 1f) add(androidx.media3.effect.SpeedChangeEffect(style.speed))
 }
 
 internal fun importAudio(context: Context, uri: Uri): AudioTrack {
@@ -100,25 +102,31 @@ internal fun importAudio(context: Context, uri: Uri): AudioTrack {
     } finally { retriever.release() }
 }
 
-internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> = emptyList(), overlay: VideoOverlay? = null, previewHeight: Int? = null): Composition {
+internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> = emptyList(), overlay: VideoOverlay? = null, previewHeight: Int? = null, output: VideoOutput = VideoOutput()): Composition {
     require(clips.isNotEmpty()) { "Add a video clip first" }
+    val solo = audioTracks.any { it.solo }
     val edits = clips.map { clip ->
-        val effects = Effects(emptyList(), clip.videoEffects())
+        val effects = Effects(clip.audioEffects(), clip.videoEffects())
         EditedMediaItem.Builder(clip.mediaItem()).setDurationUs(clip.durationMs * 1000)
-            .setRemoveAudio(clip.mute).setEffects(effects).build()
+            .setRemoveAudio(clip.mute || solo).setEffects(effects).build()
     }
     val sequences = mutableListOf(EditedMediaItemSequence(edits))
     val timelineMs = clips.sumOf { it.lengthMs }
     for (track in audioTracks) {
+        val trackGain = if (track.muted || (solo && !track.solo)) 0f else track.volume
         val end = minOf(track.durationMs, track.startMs + timelineMs)
         val media = MediaItem.Builder().setUri(track.source).setClippingConfiguration(
             MediaItem.ClippingConfiguration.Builder().setStartPositionMs(track.startMs).setEndPositionMs(end).build()
         ).build()
         val gain = ChannelMixingAudioProcessor().apply {
             for (channels in 1..8) {
-                val matrix = FloatArray(channels * channels)
-                for (i in 0 until channels) matrix[i * channels + i] = track.volume
-                putChannelMixingMatrix(ChannelMixingMatrix(channels, channels, matrix))
+                val outputs = if (channels==1 && track.pan!=0f) 2 else channels
+                val matrix = FloatArray(channels * outputs)
+                for (i in 0 until outputs) {
+                    val balance = when(i) {0 -> 1f-track.pan.coerceAtLeast(0f); 1 -> 1f+track.pan.coerceAtMost(0f); else -> 1f}
+                    matrix[minOf(i,channels-1)*outputs+i] = trackGain*balance
+                }
+                putChannelMixingMatrix(ChannelMixingMatrix(channels,outputs,matrix))
             }
         }
         val audio = EditedMediaItem.Builder(media).setDurationUs(track.durationMs * 1000).setRemoveVideo(true)
@@ -129,7 +137,9 @@ internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> =
     val firstClip = clips.first()
     val needsLeadingSilence = (!firstClip.hasAudio || firstClip.mute) &&
         clips.drop(1).any { it.hasAudio && !it.mute }
-    if (overlay == null) return Composition.Builder(sequences).experimentalSetForceAudioTrack(needsLeadingSilence).build()
+    val finalEffects = Effects(emptyList(), (if (previewHeight == null) output else output.copy(height = previewHeight)).effects())
+    if (overlay == null) return Composition.Builder(sequences).experimentalSetForceAudioTrack(needsLeadingSilence)
+        .setEffects(finalEffects).build()
     val overlayItems = mutableListOf<EditedMediaItem>()
     var remainingMs = timelineMs
     require(1 + (timelineMs - 1) / overlay.durationMs <= 512) { "Use a longer overlay video for this timeline" }
@@ -156,18 +166,20 @@ internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> =
         }
     }
     return Composition.Builder(sequences).setVideoCompositorSettings(settings)
-        .experimentalSetForceAudioTrack(needsLeadingSilence).apply {
-            if (previewHeight != null) {
-                setEffects(Effects(emptyList(), listOf(androidx.media3.effect.Presentation.createForHeight(previewHeight))))
-            }
-        }.build()
+        .experimentalSetForceAudioTrack(needsLeadingSilence).setEffects(finalEffects).build()
 }
 
-internal fun timelineEncoder(context: Context, clips: List<Clip>): androidx.media3.transformer.Transformer.Builder {
+internal fun timelineEncoder(context: Context, clips: List<Clip>, output: VideoOutput = VideoOutput()): androidx.media3.transformer.Transformer.Builder {
     val durationUs = clips.sumOf { it.lengthMs } * 1000
     require(durationUs > 0)
     val muxer = androidx.media3.transformer.InAppMp4Muxer.Factory().setVideoDurationUs(durationUs)
     return androidx.media3.transformer.Transformer.Builder(context).setMuxerFactory(muxer)
-        .setVideoMimeType(androidx.media3.common.MimeTypes.VIDEO_H264)
+        .apply {
+            output.bitrate?.let { rate ->
+                setEncoderFactory(androidx.media3.transformer.DefaultEncoderFactory.Builder(context)
+                    .setRequestedVideoEncoderSettings(androidx.media3.transformer.VideoEncoderSettings.Builder()
+                        .setBitrate(rate).build()).build())
+            }
+        }.setVideoMimeType(output.mime)
         .setAudioMimeType(androidx.media3.common.MimeTypes.AUDIO_AAC)
 }

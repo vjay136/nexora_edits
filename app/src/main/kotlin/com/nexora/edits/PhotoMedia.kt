@@ -19,19 +19,31 @@ import android.net.Uri
 import android.provider.MediaStore
 import com.nexora.editing.PhotoLayer
 import com.nexora.editing.PhotoEdit
+import com.nexora.editing.PhotoGrade
+import com.nexora.editing.PhotoGradeTransform
 import java.io.File
 import java.io.OutputStream
 import kotlin.math.roundToInt
 
-internal fun decodePhoto(context: Context, uri: Uri, limit: Int): Bitmap {
+internal fun decodePhoto(context: Context, uri: Uri, limit: Int, export: Boolean = false): Bitmap {
     val source = ImageDecoder.createSource(context.contentResolver, uri)
     return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
         val width = info.size.width
         val height = info.size.height
         require(width > 0 && height > 0) { "Unsupported image dimensions" }
         val factor = minOf(1.0, limit.toDouble() / maxOf(width, height))
-        decoder.setTargetSize(maxOf(1, (width * factor).roundToInt()), maxOf(1, (height * factor).roundToInt()))
+        val targetWidth = maxOf(1, (width * factor).roundToInt())
+        val targetHeight = maxOf(1, (height * factor).roundToInt())
+        if (export) {
+            val runtime = Runtime.getRuntime()
+            val available = runtime.maxMemory() - runtime.totalMemory() + runtime.freeMemory()
+            require(targetWidth.toLong() * targetHeight * 20 + 8L * 1024 * 1024 < available) {
+                "There is not enough memory for this export. Choose a smaller long edge."
+            }
+        }
+        decoder.setTargetSize(targetWidth, targetHeight)
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        decoder.setTargetColorSpace(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))
     }
 }
 
@@ -69,18 +81,27 @@ internal fun renderPhoto(source: Bitmap, edit: PhotoEdit, context: Context? = nu
         0f, 0f, 0f, 1f, 0f,
     )))
     val canvas = Canvas(output)
-    canvas.drawColor(Color.BLACK)
     canvas.drawBitmap(transformed, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
         colorFilter = ColorMatrixColorFilter(color)
     })
     if (transformed !== source) transformed.recycle()
+    if (edit.grade != PhotoGrade()) {
+        val grade = PhotoGradeTransform(edit.grade)
+        val strip = IntArray(output.width * minOf(32, output.height))
+        for (y in 0 until output.height step 32) {
+            val rows = minOf(32, output.height - y)
+            output.getPixels(strip, 0, output.width, 0, y, output.width, rows)
+            grade.apply(strip, output.width * rows)
+            output.setPixels(strip, 0, output.width, 0, y, output.width, rows)
+        }
+    }
     if (edit.vignette > 0f) {
         val w = output.width.toFloat()
         val h = output.height.toFloat()
         val shadow = Color.argb((edit.vignette * 210).toInt(), 0, 0, 0)
         val gradient = RadialGradient(w / 2, h / 2, kotlin.math.hypot(w, h) / 2,
             intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, shadow), floatArrayOf(0f, .35f, 1f), Shader.TileMode.CLAMP)
-        canvas.drawRect(0f, 0f, w, h, Paint().apply { shader = gradient })
+        canvas.drawRect(0f, 0f, w, h, Paint().apply { shader = gradient; blendMode = BlendMode.SRC_ATOP })
     }
     if (edit.caption.isNotBlank()) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -98,13 +119,28 @@ internal fun renderPhoto(source: Bitmap, edit: PhotoEdit, context: Context? = nu
     return output
 }
 
-internal fun exportPhoto(context: Context, project: Project, png: Boolean, maxEdge: Int = 4096, quality: Int = 94): Uri {
-    require(maxEdge in 256..4096 && quality in 1..100)
-    val photo = decodePhoto(context, requireNotNull(project.photo), maxEdge)
+internal enum class PhotoFormat(val label: String, val extension: String, val mime: String) {
+    JPEG("JPEG","jpg","image/jpeg"), PNG("PNG","png","image/png"), WEBP("WebP","webp","image/webp")
+}
+
+internal fun exportPhoto(context: Context, project: Project, png: Boolean, maxEdge: Int = 4096, quality: Int = 94): Uri =
+    exportPhoto(context, project, if (png) PhotoFormat.PNG else PhotoFormat.JPEG, maxEdge, quality)
+
+@Suppress("DEPRECATION")
+internal fun exportPhoto(context: Context, project: Project, format: PhotoFormat, maxEdge: Int, quality: Int): Uri {
+    require(maxEdge in 16..8192 && quality in 1..100)
+    val photo = decodePhoto(context, requireNotNull(project.photo), maxEdge, export = true)
     val result = try { renderPhoto(photo, project.adjustments, context) } finally { photo.recycle() }
     try {
-        return saveExport(context, project.title, if (png) "png" else "jpg", if (png) "image/png" else "image/jpeg") {
-            check(result.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, quality, it))
+        val codec = when (format) {
+            PhotoFormat.JPEG -> Bitmap.CompressFormat.JPEG
+            PhotoFormat.PNG -> Bitmap.CompressFormat.PNG
+            PhotoFormat.WEBP -> if (android.os.Build.VERSION.SDK_INT >= 30) {
+                if (quality == 100) Bitmap.CompressFormat.WEBP_LOSSLESS else Bitmap.CompressFormat.WEBP_LOSSY
+            } else Bitmap.CompressFormat.WEBP
+        }
+        return saveExport(context, project.title, format.extension, format.mime) {
+            check(result.compress(codec, quality, it))
         }
     } finally {
         result.recycle()

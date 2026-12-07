@@ -1,0 +1,79 @@
+package com.nexora.editing
+
+import kotlin.math.abs
+
+enum class VideoEasing { LINEAR, EASE_IN, EASE_OUT, EASE_IN_OUT, BEZIER }
+
+data class Transform(
+    val x: Float = 0f, val y: Float = 0f,
+    val scale: Float = 1f, val angle: Float = 0f, val opacity: Float = 1f,
+) {
+    init {
+        require(x in -1f..1f && y in -1f..1f && scale in .1f..4f && angle in -360f..360f && opacity in 0f..1f)
+    }
+}
+
+data class MotionPoint(
+    val timeMs: Long, val value: Transform = Transform(), val easing: VideoEasing = VideoEasing.LINEAR,
+    val x1: Float = .25f, val y1: Float = .1f, val x2: Float = .25f, val y2: Float = 1f,
+) {
+    init { require(timeMs >= 0 && listOf(x1, y1, x2, y2).all { it in 0f..1f }) }
+
+    fun fraction(t: Float): Float = when (easing) {
+        VideoEasing.LINEAR -> t
+        VideoEasing.EASE_IN -> t * t
+        VideoEasing.EASE_OUT -> 1f - (1f - t) * (1f - t)
+        VideoEasing.EASE_IN_OUT -> t * t * (3f - 2f * t)
+        VideoEasing.BEZIER -> {
+            fun curve(u: Float, a: Float, b: Float): Float {
+                val v = 1f - u
+                return 3f * v * v * u * a + 3f * v * u * u * b + u * u * u
+            }
+            var low = 0f
+            var high = 1f
+            repeat(16) {
+                val mid = (low + high) / 2f
+                if (curve(mid, x1, x2) < t) low = mid else high = mid
+            }
+            curve((low + high) / 2, y1, y2)
+        }
+    }
+}
+
+data class ClipStyle(
+    val motion: List<MotionPoint> = emptyList(),
+    val markers: List<Long> = emptyList(),
+    val look: String = "Original",
+    val gain: Float = 1f,
+    val flipX: Boolean = false,
+    val flipY: Boolean = false,
+    val speed: Float = 1f,
+) {
+    init {
+        require(motion.size <= 128 && motion.zipWithNext().all { it.first.timeMs < it.second.timeMs })
+        require(markers.size <= 128 && markers.all { it >= 0 } && markers == markers.distinct().sorted())
+        require(speed in .1f..10f)
+        require(gain in 0f..2f && look in listOf("Original", "Negative", "Soft focus", "Warm", "Cool"))
+    }
+
+    fun at(timeMs: Long): Transform {
+        if (motion.isEmpty()) return Transform()
+        val found = motion.binarySearchBy(timeMs) { it.timeMs }
+        if (found >= 0) return motion[found].value
+        val insertion = -found - 1
+        if (insertion == 0) return motion.first().value
+        if (insertion == motion.size) return motion.last().value
+        val a = motion[insertion - 1]
+        val b = motion[insertion]
+        val t = a.fraction((timeMs - a.timeMs).toFloat() / (b.timeMs - a.timeMs))
+        fun mix(from: Float, to: Float) = from * (1 - t) + to * t
+        return Transform(mix(a.value.x,b.value.x), mix(a.value.y,b.value.y), mix(a.value.scale,b.value.scale),
+            mix(a.value.angle,b.value.angle), mix(a.value.opacity,b.value.opacity))
+    }
+
+    fun withPoint(point: MotionPoint): ClipStyle =
+        copy(motion = (motion.filterNot { it.timeMs == point.timeMs } + point).sortedBy { it.timeMs })
+
+    fun closestMarker(cursor: Long, tolerance: Long): Long =
+        markers.minByOrNull { abs(it - cursor) }?.takeIf { abs(it - cursor) <= tolerance } ?: cursor
+}

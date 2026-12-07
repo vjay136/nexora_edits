@@ -17,8 +17,9 @@ internal data class AudioTrack(
     val durationMs: Long,
     val volume: Float = 1f,
     val startMs: Long = 0,
+    val muted: Boolean = false, val solo: Boolean = false, val pan: Float = 0f,
 ) {
-    init { require(durationMs > 0 && startMs in 0 until durationMs && volume in 0f..1f) }
+    init { require(durationMs > 0 && startMs in 0 until durationMs && volume in 0f..1f && pan in -1f..1f) }
 }
 
 internal data class VideoOverlay(
@@ -38,19 +39,37 @@ internal data class Project(
     val clips: List<Clip> = emptyList(),
     val audioTracks: List<AudioTrack> = emptyList(),
     val overlay: VideoOverlay? = null,
+    val motion: com.nexora.editing.MotionScene? = null,
 )
 
 internal class Projects(context: Context) {
     private val directory = File(context.filesDir, "projects").apply { mkdirs() }
 
-    fun list(): List<Project> = directory.listFiles().orEmpty()
-        .filter { it.extension == "json" }
-        .sortedByDescending { it.lastModified() }
-        .mapNotNull { file -> runCatching { decode(JSONObject(AtomicFile(file).readFully().decodeToString())) }.getOrNull() }
+    private val versions = File(directory, "history")
+
+    private fun historyDir(id: String) = File(versions, UUID.fromString(id).toString())
+    private fun snapshots(id: String) = historyDir(id).listFiles().orEmpty().filter { it.extension == "json" }
+        .sortedByDescending { it.nameWithoutExtension.toLongOrNull() ?: 0L }
+
+    fun previous(id: String): List<Pair<Long, Project>> = snapshots(id).mapNotNull { entry ->
+        runCatching { entry.nameWithoutExtension.toLong() to decode(JSONObject(AtomicFile(entry).readFully().decodeToString())) }.getOrNull()
+    }
+
+    fun list(): List<Project> {
+        val live = directory.listFiles().orEmpty().filter { it.name.endsWith(".json") || it.name.endsWith(".json.bak") }
+        val ids = (live.sortedByDescending { it.lastModified() }.map { it.name.substringBefore(".json") } +
+            versions.listFiles().orEmpty().filter { it.isDirectory }.map { it.name }).distinct()
+        return ids.mapNotNull { id ->
+            runCatching { UUID.fromString(id) }.getOrNull() ?: return@mapNotNull null
+            runCatching { decode(JSONObject(AtomicFile(File(directory,"$id.json")).readFully().decodeToString())) }.getOrNull()
+                ?: previous(id).firstOrNull()?.second
+        }
+    }
 
     fun document(project: Project): JSONObject {
         val edit = project.adjustments
         val json = JSONObject().put("id", project.id).put("title", project.title)
+            .put("motion",project.motion?.encodeMotion() ?: JSONObject.NULL)
             .put("photo", project.photo?.toString() ?: JSONObject.NULL)
             .put("adjustments", JSONObject()
                 .put("brightness", edit.brightness.toDouble()).put("contrast", edit.contrast.toDouble())
@@ -58,6 +77,7 @@ internal class Projects(context: Context) {
                 .put("flipped", edit.flipped).put("crop", edit.crop.toDouble()).put("caption", edit.caption)
                 .put("warmth", edit.warmth.toDouble()).put("vignette", edit.vignette.toDouble())
                 .put("straighten", edit.straighten.toDouble()).put("aspectRatio", edit.aspectRatio.toDouble())
+                .put("grade", edit.grade.toDocument())
                 .put("layers", JSONArray(edit.layers.map { layer ->
                     JSONObject().put("type", layer.type).put("text", layer.text).put("source", layer.source)
                         .put("x", layer.x.toDouble()).put("y", layer.y.toDouble()).put("scale", layer.scale.toDouble())
@@ -69,6 +89,7 @@ internal class Projects(context: Context) {
             .put("audioTracks", JSONArray(project.audioTracks.map { track ->
                 JSONObject().put("source", track.source).put("title", track.title)
                     .put("duration", track.durationMs).put("volume", track.volume.toDouble()).put("start", track.startMs)
+                    .put("muted",track.muted).put("solo",track.solo).put("pan",track.pan.toDouble())
             }))
             .put("clips", JSONArray(project.clips.map { clip ->
                 JSONObject().put("source", clip.source).put("duration", clip.durationMs)
@@ -76,7 +97,7 @@ internal class Projects(context: Context) {
                     .put("mute", clip.mute).put("saturation", clip.saturation.toDouble())
                     .put("rotation", clip.rotation).put("title", clip.title)
                     .put("titleAnimation", clip.titleAnimation).put("introMs", clip.introMs)
-                    .put("hasAudio", clip.hasAudio).put("brightness", clip.brightness.toDouble()).put("contrast", clip.contrast.toDouble())
+                    .put("style", clip.style.document()).put("hasAudio", clip.hasAudio).put("brightness", clip.brightness.toDouble()).put("contrast", clip.contrast.toDouble())
             }))
         return json
     }
@@ -84,9 +105,24 @@ internal class Projects(context: Context) {
     fun save(project: Project) {
         val json = document(project)
         val file = file(project)
+        val next = json.toString().encodeToByteArray()
+        val prior = runCatching { file.readFully() }.getOrNull()
+        if (prior != null && prior.contentEquals(next)) return
+        if (prior != null && runCatching { decode(JSONObject(prior.decodeToString())) }.isSuccess) {
+            val dir = historyDir(project.id)
+            check(dir.isDirectory || dir.mkdirs())
+            val previousTime = snapshots(project.id).firstOrNull()?.nameWithoutExtension?.toLongOrNull() ?: 0L
+            val entry = File(dir, "${maxOf(System.currentTimeMillis(), previousTime + 1)}.json")
+            write(AtomicFile(entry),prior)
+        }
+        write(file,next)
+        snapshots(project.id).drop(12).forEach { AtomicFile(it).delete() }
+    }
+
+    private fun write(file: AtomicFile, bytes: ByteArray) {
         val stream = file.startWrite()
         try {
-            stream.write(json.toString().encodeToByteArray())
+            stream.write(bytes)
             file.finishWrite(stream)
         } catch (error: Exception) {
             file.failWrite(stream)
@@ -94,7 +130,11 @@ internal class Projects(context: Context) {
         }
     }
 
-    fun delete(project: Project) = file(project).delete()
+    fun delete(project: Project) {
+        val dir = historyDir(project.id)
+        check(!dir.exists() || dir.deleteRecursively()) { "Could not remove revision history" }
+        file(project).delete()
+    }
     private fun file(project: Project) = AtomicFile(File(directory, "${UUID.fromString(project.id)}.json"))
 
     private fun decode(json: JSONObject): Project {
@@ -102,6 +142,7 @@ internal class Projects(context: Context) {
         val clips = json.getJSONArray("clips")
         return Project(
             id = json.getString("id"),
+            motion = json.optJSONObject("motion")?.decodeMotion(),
             title = json.getString("title"),
             photo = if (json.isNull("photo")) null else Uri.parse(json.getString("photo")),
             adjustments = PhotoEdit(
@@ -118,6 +159,7 @@ internal class Projects(context: Context) {
                 }.orEmpty(),
                 edit.optDouble("warmth", 0.0).toFloat(), edit.optDouble("vignette", 0.0).toFloat(),
                 edit.optDouble("straighten", 0.0).toFloat(), edit.optDouble("aspectRatio", 0.0).toFloat(),
+                decodeGrade(edit.optJSONObject("grade")),
             ),
             overlay = json.optJSONObject("overlay")?.let {
                 VideoOverlay(it.getString("source"), it.getLong("duration"), it.getDouble("scale").toFloat(), it.getBoolean("left"))
@@ -126,7 +168,7 @@ internal class Projects(context: Context) {
                 List(tracks.length()) { index ->
                     val track = tracks.getJSONObject(index)
                     AudioTrack(track.getString("source"), track.getString("title"), track.getLong("duration"),
-                        track.getDouble("volume").toFloat(), track.getLong("start"))
+                        track.getDouble("volume").toFloat(), track.getLong("start"),track.optBoolean("muted"),track.optBoolean("solo"),track.optDouble("pan",0.0).toFloat())
                 }
             }.orEmpty(),
             clips = List(clips.length()) { index ->
@@ -135,7 +177,7 @@ internal class Projects(context: Context) {
                     clip.getLong("end"), clip.getBoolean("mute"), clip.getDouble("saturation").toFloat(),
                     clip.optInt("rotation"), clip.optString("title"), clip.optString("titleAnimation", "Still"),
                     clip.optLong("introMs", 700), clip.optDouble("brightness", 0.0).toFloat(), clip.optDouble("contrast", 0.0).toFloat(),
-                    clip.optBoolean("hasAudio", true))
+                    clip.optBoolean("hasAudio", true), readClipStyle(clip.optJSONObject("style")))
             },
         )
     }

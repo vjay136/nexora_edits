@@ -1,0 +1,29 @@
+package com.nexora.editing
+
+data class Pose(val x: Float=.5f,val y: Float=.5f,val scale: Float=1f,val angle: Float=0f,val alpha: Float=1f) {
+    init { require(x in 0f..1f && y in 0f..1f && scale in .1f..3f && angle in -360f..360f && alpha in 0f..1f) }
+}
+enum class Easing { Linear, EaseIn, EaseOut, Smooth }
+data class MotionKey(val timeMs: Int,val pose: Pose,val easing: Easing=Easing.Linear)
+data class MotionLayer(val id:String,val kind:String,val text:String="",val color:Int=0xffc6b7ff.toInt(),
+    val keys:List<MotionKey> = listOf(MotionKey(0,Pose()))) {
+    init {require(kind in listOf("Circle","Rectangle","Text") && keys.isNotEmpty() && keys.first().timeMs>=0)
+        require(keys.zipWithNext().all { (a,b)->a.timeMs<b.timeMs })}
+    fun at(time:Int):Pose {
+        val index=keys.indexOfFirst {it.timeMs>time}
+        if(index==0)return keys.first().pose
+        if(index<0)return keys.last().pose
+        val a=keys[index-1];val b=keys[index]
+        val t=(time-a.timeMs).toFloat()/(b.timeMs-a.timeMs)
+        val u=when(a.easing){Easing.Linear->t;Easing.EaseIn->t*t;Easing.EaseOut->1f-(1f-t)*(1f-t);Easing.Smooth->t*t*(3f-2f*t)}
+        fun mix(x:Float,y:Float)=x+(y-x)*u
+        return Pose(mix(a.pose.x,b.pose.x),mix(a.pose.y,b.pose.y),mix(a.pose.scale,b.pose.scale),mix(a.pose.angle,b.pose.angle),mix(a.pose.alpha,b.pose.alpha))
+    }
+    fun key(time:Int,pose:Pose,easing:Easing=keys.lastOrNull {it.timeMs<=time}?.easing ?: Easing.Linear)=
+        copy(keys=(keys.filter {it.timeMs!=time}+MotionKey(time,pose,easing)).sortedBy {it.timeMs})
+}
+data class MotionScene(val duration:Int=2000,val background:Int=0xff171824.toInt(),val layers:List<MotionLayer> = emptyList(),
+    val width:Int=384,val height:Int=384) {
+    init {require(duration in 250..30000 && width in 16..1024 && height in 16..1024)
+        require(layers.map {it.id}.distinct().size==layers.size && layers.all {it.keys.last().timeMs<=duration})}
+}
