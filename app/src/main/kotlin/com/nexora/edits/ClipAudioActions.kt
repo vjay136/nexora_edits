@@ -13,6 +13,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.transformer.*
+import androidx.media3.transformer.Composition
 import com.nexora.editing.Clip
 import kotlinx.coroutines.*
 import java.io.File
