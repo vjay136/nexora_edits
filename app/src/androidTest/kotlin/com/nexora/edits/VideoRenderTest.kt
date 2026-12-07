@@ -41,6 +41,45 @@ class VideoRenderTest {
         } finally { if (done.count > 0) instrumentation.runOnMainSync { engine?.cancel() } }
     }
 
+    @Test fun squareFramingCropsPansOrFitsEntireSource() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val files = mutableListOf<File>()
+        try {
+            val still = File.createTempFile("frame-stripes", ".png", context.cacheDir).also(files::add)
+            val bitmap = Bitmap.createBitmap(160, 90, Bitmap.Config.ARGB_8888)
+            for (y in 0 until 90) for (x in 0 until 160) bitmap.setPixel(x,y,if (x < 80) Color.RED else Color.BLUE)
+            try { still.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it)) } }
+            finally { bitmap.recycle() }
+            val source = readClip(context, Uri.fromFile(still)).copy(endMs = 400)
+            for (fit in listOf(true,false)) {
+                val frame = ClipFrame(FrameAspect.SQUARE, fit, if (fit) 1f else 2f, if (fit) 0f else 1f)
+                val clip = source.copy(style = source.style.copy(frame = frame))
+                val project = Project(title = "Square framing", clips = listOf(clip))
+                assertEquals(project, Projects(context).decodeLocal(Projects(context).document(project)))
+                val rendered = File(context.cacheDir,"framing-${System.nanoTime()}.mp4").also(files::add)
+                encode(project, rendered)
+                val reader = MediaMetadataRetriever()
+                try {
+                    reader.setDataSource(rendered.absolutePath)
+                    val pixels = requireNotNull(reader.getFrameAtTime(170000, MediaMetadataRetriever.OPTION_CLOSEST))
+                    try {
+                        assertEquals(pixels.width.toDouble(), pixels.height.toDouble(), 2.0)
+                        val left = pixels.getPixel(pixels.width / 5,pixels.height / 2)
+                        val right = pixels.getPixel(4 * pixels.width / 5,pixels.height / 2)
+                        val upper = pixels.getPixel(pixels.width / 5,pixels.height / 10)
+                        assertTrue(Color.blue(right) > 170 && Color.red(right) < 65)
+                        if (fit) {
+                            assertTrue(Color.red(left) > 170 && Color.blue(left) < 65)
+                            assertTrue(Color.red(upper) < 40 && Color.blue(upper) < 40)
+                        } else {
+                            assertTrue("Fill and pan must select the source's right side", Color.blue(left) > 170 && Color.red(left) < 65)
+                        }
+                    } finally { pixels.recycle() }
+                } finally { reader.release() }
+            }
+        } finally { files.forEach { it.delete() } }
+    }
+
     @Test fun splitScreensAndFreePlacementRenderAtTheirRequestedPositions() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val files = mutableListOf<File>()

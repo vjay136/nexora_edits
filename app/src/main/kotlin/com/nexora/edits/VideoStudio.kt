@@ -35,7 +35,7 @@ import java.util.UUID
 
 private val videoTools = linkedMapOf("Cut" to R.drawable.studio_cut, "Color" to R.drawable.studio_adjust, "Motion" to R.drawable.studio_transform,
     "Titles" to R.drawable.studio_text, "Audio" to R.drawable.studio_audio, "Overlay" to R.drawable.studio_layers, "AI" to R.drawable.studio_ai, "Timing" to R.drawable.studio_histogram,
-    "Transitions" to R.drawable.studio_compare, "Markers" to R.drawable.studio_cut, "Sequence" to R.drawable.studio_layers)
+    "Transitions" to R.drawable.studio_compare, "Markers" to R.drawable.studio_cut, "Sequence" to R.drawable.studio_layers, "Frame" to R.drawable.studio_transform)
 
 @Composable
 internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, modifier: Modifier,
@@ -432,12 +432,17 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         }
                     }
                 }
+                if (tool == "Frame" && clip != null) VideoFramingPanel(clip.style.frame) { replace(clip.copy(style = clip.style.copy(frame = it))) }
                 if (tool == "Timing" && clip != null) {
                         LayerSlider("Base playback speed", clip.style.speed, .1f..10f) { replace(clip.copy(style = clip.style.copy(speed = it))) }
                         VideoSpeedPanel(clip, { (player.currentPosition - clipOffset).coerceIn(0, clip.lengthMs) },
                             { player.seekTo(clipOffset + it) }, ::replace)
                 }
                 if (tool == "Markers" && clip != null) {
+                        key(index,clip.source) { AudioLandmarkPanel(clip,{player.currentPosition-clipOffset},30-clips.size,
+                            {marks -> replace(clip.copy(style=clip.style.copy(markers=marks)))},
+                            {cuts -> val parts=(listOf(clip.startMs)+cuts+clip.endMs).zipWithNext { a,b -> clip.copy(startMs=a,endMs=b) }
+                                update(clips.take(index)+parts+clips.drop(index+1)) }) }
                         VideoActions {
                             TextButton({
                                 val time = clip.sourceTime(player.currentPosition - clipOffset)

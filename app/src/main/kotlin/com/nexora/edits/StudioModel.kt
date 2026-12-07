@@ -32,7 +32,7 @@ internal class StudioModel(application: Application) : AndroidViewModel(applicat
     val canRedo get() = history?.canRedo == true
 
     fun open(project: Project) {
-        history = History(project)
+        history = storage.loadUndo(project)
         active = project
     }
 
@@ -44,7 +44,9 @@ internal class StudioModel(application: Application) : AndroidViewModel(applicat
     fun commit(project: Project) {
         check(active?.id == project.id)
         persist(project)
-        active = requireNotNull(history).commit(project)
+        val stack=requireNotNull(history)
+        active = stack.commit(project)
+        storage.saveUndo(stack)
     }
 
     fun undo() = changeHistory { it.undo() }
@@ -54,6 +56,7 @@ internal class StudioModel(application: Application) : AndroidViewModel(applicat
         val project = update(requireNotNull(history))
         active = project
         persist(project)
+        storage.saveUndo(requireNotNull(history))
     }
 
     var importing by mutableStateOf(false)

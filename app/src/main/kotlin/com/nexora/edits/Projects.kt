@@ -71,6 +71,39 @@ internal class Projects(context: Context) {
         runCatching { entry.nameWithoutExtension.toLong() to decode(JSONObject(AtomicFile(entry).readFully().decodeToString())) }.getOrNull()
     }
 
+    private fun undoIndex(id:String)=AtomicFile(File(historyDir(id),"undo.state"))
+
+    private val fingerprints=java.util.WeakHashMap<Project,String>()
+    private fun fingerprint(project:Project):String = fingerprints.getOrPut(project) {
+        android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256")
+            .digest(document(project).toString().toByteArray()),android.util.Base64.NO_WRAP)
+    }
+
+    fun saveUndo(history:com.nexora.editing.History<Project>) {
+        val head=history.current
+        val dir=historyDir(head.id)
+        check(dir.isDirectory || dir.mkdirs())
+        val json=JSONObject().put("head",fingerprint(head))
+            .put("undo",JSONArray(history.undoStates(12).map(::fingerprint)))
+            .put("redo",JSONArray(history.redoStates(12).map(::fingerprint)))
+        write(undoIndex(head.id),json.toString().toByteArray())
+    }
+
+    fun loadUndo(head:Project):com.nexora.editing.History<Project> {
+        val index=runCatching { JSONObject(undoIndex(head.id).readFully().decodeToString()) }.getOrNull()
+        val older=previous(head.id).map {it.second}
+        if(index==null || index.optString("head")!=fingerprint(head)) {
+            return com.nexora.editing.History(head,older.filter { it!=head }.asReversed())
+        }
+        val states=older.associateBy(::fingerprint)+(fingerprint(head) to head)
+        fun read(name:String):List<Project> {
+            val array=index.optJSONArray(name) ?: return emptyList()
+            // Only restore contiguous reachable history. Older media revisions can age out.
+            return (array.length()-1 downTo 0).map {states[array.optString(it)]}.takeWhile {it!=null}.filterNotNull().asReversed()
+        }
+        return com.nexora.editing.History(head,read("undo"),read("redo"))
+    }
+
     fun list(): List<Project> {
         val live = directory.listFiles().orEmpty().filter { it.name.endsWith(".json") || it.name.endsWith(".json.bak") }
         val ids = (live.sortedByDescending { it.lastModified() }.map { it.name.substringBefore(".json") } +

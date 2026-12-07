@@ -11,6 +11,8 @@ data class PhotoRaster(
     val tolerance: Float = .18f,
     val feather: Float = .15f,
     val background: String = "Transparent",
+    val grain: Float = 0f,
+    val fade: Float = 0f,
 )
 
 /** Keeps original neighborhood rows ahead of in-place writes. Radius tracks the image long edge. */
@@ -23,7 +25,9 @@ fun applyPhotoRaster(width: Int, height: Int, effects: PhotoRaster,
     val green=effects.key=="Green"
     val keyed=green || effects.key=="Blue"
     val spatial=denoise>0 || sharpen>0
-    if(!spatial && sepia==0f && steps==255 && !keyed) return
+    val grain=effects.grain.coerceIn(0f,1f)
+    val fade=effects.fade.coerceIn(0f,1f)
+    if(!spatial && sepia==0f && steps==255 && !keyed && grain==0f && fade==0f) return
     val radius=if(spatial) max(1,(max(width,height)/1080f).roundToInt()) else 0
     val ring=Array(2*radius+1){IntArray(width)}
     val out=IntArray(width)
@@ -102,6 +106,22 @@ fun applyPhotoRaster(width: Int, height: Int, effects: PhotoRaster,
                 r+=(sr-r)*sepia
                 g+=(sg-g)*sepia
                 b+=(sb-b)*sepia
+            }
+            if(fade>0f) {
+                val slope=1f-fade*.43f
+                r=r*slope+fade*52f
+                g=g*slope+fade*52f
+                b=b*slope+fade*52f
+            }
+            if(grain>0f) {
+                // A deterministic monochrome field keeps saved projects reproducible across renders.
+                var hash=x*73856093 xor (y*19349663)
+                hash=(hash xor (hash ushr 16))*0x45d9f3b
+                hash=hash xor (hash ushr 16)
+                val noise=((hash and 65535)/65535f-.5f)*grain*48f
+                r+=noise
+                g+=noise
+                b+=noise
             }
             fun channel(value: Float): Int {
                 val clamped=value.coerceIn(0f,255f)

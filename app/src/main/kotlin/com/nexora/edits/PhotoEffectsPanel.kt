@@ -11,7 +11,7 @@ internal fun encodeRaster(r: PhotoRaster) = JSONObject()
     .put("denoise",r.denoise.toDouble()).put("sharpen",r.sharpen.toDouble())
     .put("sepia",r.sepia.toDouble()).put("posterize",r.posterize.toDouble())
     .put("key",r.key).put("tolerance",r.tolerance.toDouble()).put("feather",r.feather.toDouble())
-    .put("background",r.background)
+    .put("background",r.background).put("grain",r.grain.toDouble()).put("fade",r.fade.toDouble())
 
 internal fun decodeRaster(json: JSONObject?): PhotoRaster {
     if(json==null) return PhotoRaster()
@@ -22,7 +22,8 @@ internal fun decodeRaster(json: JSONObject?): PhotoRaster {
     return PhotoRaster(amount("denoise"),amount("sharpen"),amount("sepia"),amount("posterize"),
         json.optString("key","Off").takeIf {it in listOf("Off","Green","Blue")} ?: "Off",
         amount("tolerance",.18f),amount("feather",.15f),
-        json.optString("background","Transparent").takeIf {it in listOf("Transparent","White","Black")} ?: "Transparent")
+        json.optString("background","Transparent").takeIf {it in listOf("Transparent","White","Black")} ?: "Transparent",
+        amount("grain"),amount("fade"))
 }
 
 @Composable
@@ -46,6 +47,8 @@ internal fun PhotoEffectsPanel(edit:PhotoEdit,preview:(PhotoEdit)->Unit,save:(Ph
         "Color effects" -> {
             control("Sepia (%)",r.sepia,0f){r.copy(sepia=it)}
             control("Posterize (%)",r.posterize,0f){r.copy(posterize=it)}
+            control("Film grain (%)",r.grain,0f){r.copy(grain=it)}
+            control("Fade (%)",r.fade,0f){r.copy(fade=it)}
         }
         else -> {
             Text("Screen color")

@@ -59,7 +59,7 @@ internal fun VideoToolPicker(tools: Map<String, Int>, active: String, choose: (S
     if (open) AlertDialog(onDismissRequest = { open = false }, title = { Text("Video tools") }, text = {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val groups = listOf("Timeline" to listOf("Cut", "Timing", "Transitions", "Markers", "Sequence"),
-                "Composition" to listOf("Color", "Motion", "Titles", "Overlay"), "Sound and assistance" to listOf("Audio", "AI"))
+                "Composition" to listOf("Frame", "Color", "Motion", "Titles", "Overlay"), "Sound and assistance" to listOf("Audio", "AI"))
             for ((name, options) in groups) {
                 Text(name, style = MaterialTheme.typography.titleSmall)
                 VideoActions { options.forEach { tool ->

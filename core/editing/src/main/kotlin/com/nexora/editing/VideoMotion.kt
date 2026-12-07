@@ -49,6 +49,15 @@ data class TransitionEdge(val kind: CutTransition = CutTransition.NONE, val dura
     }
 }
 
+enum class FrameAspect(val label: String, val ratio: Float?) {
+    SOURCE("Source", null), WIDE("16:9", 16f/9), VERTICAL("9:16", 9f/16), SQUARE("1:1", 1f),
+    PORTRAIT("4:5", .8f), CLASSIC("4:3", 4f/3), CINEMA("2.39:1", 2.39f)
+}
+data class ClipFrame(val aspect: FrameAspect = FrameAspect.SOURCE, val fit: Boolean = false,
+    val zoom: Float = 1f, val x: Float = 0f, val y: Float = 0f) {
+    init { require(zoom in 1f..4f && x in -1f..1f && y in -1f..1f) }
+}
+
 data class ClipStyle(
     val effects:List<StudioEffect> = emptyList(),
     val motion: List<MotionPoint> = emptyList(),
@@ -59,6 +68,7 @@ data class ClipStyle(
     val flipX: Boolean = false,
     val flipY: Boolean = false,
     val speed: Float = 1f,
+    val frame: ClipFrame = ClipFrame(),
     val speedPoints: List<SpeedPoint> = emptyList(),
     val entrance: TransitionEdge = TransitionEdge(),
     val exit: TransitionEdge = TransitionEdge(),

@@ -16,6 +16,30 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class MotionProjectTest {
+    @Test fun undoAndRedoReopenAtTheSameEditAndDropSupersededFuture() {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        val store=Projects(context)
+        val a=Project(title="a",motion=MotionScene())
+        try {
+            store.save(a)
+            val stack=store.loadUndo(a)
+            val b=a.copy(title="b")
+            val c=a.copy(title="c")
+            for(project in listOf(b,c)){store.save(project);stack.commit(project);store.saveUndo(stack)}
+            store.save(stack.undo());store.saveUndo(stack)
+            val resumed=Projects(context).loadUndo(b)
+            assertTrue(resumed.canUndo && resumed.canRedo)
+            assertEquals(c,resumed.redo())
+            resumed.undo()
+            val d=b.copy(title="d")
+            store.save(d);resumed.commit(d);store.saveUndo(resumed)
+            val branched=Projects(context).loadUndo(d)
+            assertFalse(branched.canRedo)
+            assertEquals(b,branched.undo())
+            assertEquals(a,branched.undo())
+        } finally {store.delete(a)}
+    }
+
     @Test fun titlePresetsPersistAndRenderDistinctFramesAfterTheirDelay() {
         fun pixels(scene:MotionScene,time:Int):List<Int> {
             val bitmap=Bitmap.createBitmap(180,100,Bitmap.Config.ARGB_8888)

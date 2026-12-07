@@ -51,7 +51,7 @@ data class PhotoEdit(
 )
 
 enum class BrushMode {
-    Clone, Heal, Dodge, Burn, Desaturate, Erase, Restore;
+    Clone, Heal, Dodge, Burn, Desaturate, Blur, Erase, Restore;
     val samplesSource get() = this == Clone || this == Heal
 }
 data class BrushPoint(val x: Float, val y: Float)
@@ -105,9 +105,11 @@ data class Clip(
     }
 }
 
-class History<T>(initial: T) {
-    private val past = ArrayDeque<T>()
-    private val future = ArrayDeque<T>()
+class History<T>(initial: T, undo:List<T> = emptyList(), redo:List<T> = emptyList()) {
+    private val past = ArrayDeque(undo.takeLast(50))
+    private val future = ArrayDeque(redo.takeLast(50))
+    fun undoStates(limit:Int)=past.takeLast(limit)
+    fun redoStates(limit:Int)=future.takeLast(limit)
     var current = initial
         private set
     val canUndo get() = past.isNotEmpty()

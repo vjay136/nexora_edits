@@ -59,6 +59,7 @@ internal fun Clip.videoEffects(): List<Effect> = buildList {
     if (brightness != 0f) add(Brightness(brightness))
     if (contrast != 0f) add(Contrast(contrast))
     if (rotation != 0) add(ScaleAndRotateTransformation.Builder().setRotationDegrees(rotation.toFloat()).build())
+    if (style.frame != com.nexora.editing.ClipFrame()) add(VideoFrameTransform(style.frame))
     addAll(styledEffects())
     if (title.isNotBlank()) {
         val caption = SpannableString(title).apply {
