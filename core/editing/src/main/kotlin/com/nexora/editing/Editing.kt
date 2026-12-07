@@ -27,6 +27,9 @@ data class PhotoEdit(
     val straighten: Float = 0f,
     val aspectRatio: Float = 0f,
     val grade: PhotoGrade = PhotoGrade(),
+    val lutId: String = "",
+    val lutName: String = "",
+    val lutStrength: Float = 1f,
 )
 
 data class Clip(
@@ -57,7 +60,8 @@ data class Clip(
         require(offsetMs in 1 until lengthMs) { "Move the playhead inside the clip" }
         val cut = sourceTime(offsetMs)
         require(cut > startMs && cut < endMs) { "Choose a split point inside the source" }
-        return copy(endMs = cut) to copy(startMs = cut)
+        return copy(endMs = cut, style = style.copy(exit = TransitionEdge())) to
+            copy(startMs = cut, style = style.copy(entrance = TransitionEdge()))
     }
 }
 

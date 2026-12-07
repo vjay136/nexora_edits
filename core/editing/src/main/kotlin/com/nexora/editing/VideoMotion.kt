@@ -40,6 +40,15 @@ data class MotionPoint(
     }
 }
 
+enum class CutTransition { NONE, DIP_BLACK, SLIDE_LEFT, SLIDE_RIGHT, ZOOM }
+data class TransitionEdge(val kind: CutTransition = CutTransition.NONE, val durationMs: Long = 300) {
+    init { require(durationMs in 1..5000) }
+    fun progress(distanceMs: Long): Float {
+        val t = (distanceMs.toFloat() / durationMs).coerceIn(0f, 1f)
+        return 1 - t * t * (3 - 2 * t)
+    }
+}
+
 data class ClipStyle(
     val motion: List<MotionPoint> = emptyList(),
     val markers: List<Long> = emptyList(),
@@ -48,6 +57,8 @@ data class ClipStyle(
     val flipX: Boolean = false,
     val flipY: Boolean = false,
     val speed: Float = 1f,
+    val entrance: TransitionEdge = TransitionEdge(),
+    val exit: TransitionEdge = TransitionEdge(),
 ) {
     init {
         require(motion.size <= 128 && motion.zipWithNext().all { it.first.timeMs < it.second.timeMs })

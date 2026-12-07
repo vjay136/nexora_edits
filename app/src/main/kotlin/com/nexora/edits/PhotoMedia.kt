@@ -85,13 +85,15 @@ internal fun renderPhoto(source: Bitmap, edit: PhotoEdit, context: Context? = nu
         colorFilter = ColorMatrixColorFilter(color)
     })
     if (transformed !== source) transformed.recycle()
-    if (edit.grade != PhotoGrade()) {
-        val grade = PhotoGradeTransform(edit.grade)
+    val lut = if (edit.lutId.isNotBlank() && edit.lutStrength > 0f) PhotoLut.load(requireNotNull(context),edit.lutId) else null
+    if (edit.grade != PhotoGrade() || lut != null) {
+        val grade = edit.grade.takeIf { it != PhotoGrade() }?.let(::PhotoGradeTransform)
         val strip = IntArray(output.width * minOf(32, output.height))
         for (y in 0 until output.height step 32) {
             val rows = minOf(32, output.height - y)
             output.getPixels(strip, 0, output.width, 0, y, output.width, rows)
-            grade.apply(strip, output.width * rows)
+            grade?.apply(strip, output.width * rows)
+            lut?.apply(strip, edit.lutStrength, output.width * rows)
             output.setPixels(strip, 0, output.width, 0, y, output.width, rows)
         }
     }

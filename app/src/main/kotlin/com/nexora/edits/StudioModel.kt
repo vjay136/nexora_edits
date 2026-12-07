@@ -125,7 +125,16 @@ internal class StudioModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    suspend fun sync(project: Project) = cloud.syncProject(project, storage.document(project))
+    suspend fun sync(project: Project, status: CloudIndex, replaceObserved: Boolean = false) =
+        cloud.projects.save(project, storage.document(project), status, replaceObserved)
+
+    suspend fun restoreCloud(head: CloudHead, revision: Long?, status: CloudIndex) {
+        val download = cloud.projects.download(head, revision, status)
+        val restored = storage.fromCloud(download, head.id, projects)
+        val stamp = cloud.projects.selectRevision(head, revision, status)
+        persist(restored)
+        cloud.projects.accept(head.id, stamp, status.owner)
+    }
 
     fun newAnimation() {
         val layer = com.nexora.editing.MotionLayer(java.util.UUID.randomUUID().toString(), "Text", "Nexora",

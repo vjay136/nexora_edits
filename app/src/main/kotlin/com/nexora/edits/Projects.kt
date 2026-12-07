@@ -40,6 +40,7 @@ internal data class Project(
     val audioTracks: List<AudioTrack> = emptyList(),
     val overlay: VideoOverlay? = null,
     val motion: com.nexora.editing.MotionScene? = null,
+    val videoOutput: VideoOutput = VideoOutput(),
 )
 
 internal class Projects(context: Context) {
@@ -69,6 +70,7 @@ internal class Projects(context: Context) {
     fun document(project: Project): JSONObject {
         val edit = project.adjustments
         val json = JSONObject().put("id", project.id).put("title", project.title)
+            .put("videoOutput", project.videoOutput.document())
             .put("motion",project.motion?.encodeMotion() ?: JSONObject.NULL)
             .put("photo", project.photo?.toString() ?: JSONObject.NULL)
             .put("adjustments", JSONObject()
@@ -78,6 +80,7 @@ internal class Projects(context: Context) {
                 .put("warmth", edit.warmth.toDouble()).put("vignette", edit.vignette.toDouble())
                 .put("straighten", edit.straighten.toDouble()).put("aspectRatio", edit.aspectRatio.toDouble())
                 .put("grade", edit.grade.toDocument())
+                .put("lutId",edit.lutId).put("lutName",edit.lutName).put("lutStrength",edit.lutStrength.toDouble())
                 .put("layers", JSONArray(edit.layers.map { layer ->
                     JSONObject().put("type", layer.type).put("text", layer.text).put("source", layer.source)
                         .put("x", layer.x.toDouble()).put("y", layer.y.toDouble()).put("scale", layer.scale.toDouble())
@@ -137,11 +140,31 @@ internal class Projects(context: Context) {
     }
     private fun file(project: Project) = AtomicFile(File(directory, "${UUID.fromString(project.id)}.json"))
 
+    fun fromCloud(json: JSONObject, expectedId: String, local: List<Project>): Project {
+        require(json.getString("id") == UUID.fromString(expectedId).toString()) { "Cloud project identity mismatch" }
+        val incoming = decode(json)
+        fun Project.sources(): Set<String> = buildSet {
+            photo?.toString()?.let { add(it) }
+            clips.forEach { add(it.source) }
+            audioTracks.forEach { add(it.source) }
+            overlay?.source?.let { add(it) }
+            adjustments.layers.forEach { layer ->
+                if (layer.source.isNotBlank()) add(layer.source)
+                if (layer.font.isNotBlank()) add(layer.font)
+            }
+        }
+        val known = local.flatMap { it.sources() }.toMutableSet()
+        previous(expectedId).forEach { (_,old) -> known.addAll(old.sources()) }
+        require(incoming.sources().all { it in known }) { "Import the referenced media or fonts on this device before restoring this version." }
+        return incoming
+    }
+
     private fun decode(json: JSONObject): Project {
         val edit = json.getJSONObject("adjustments")
         val clips = json.getJSONArray("clips")
         return Project(
             id = json.getString("id"),
+            videoOutput = readVideoOutput(json.optJSONObject("videoOutput")),
             motion = json.optJSONObject("motion")?.decodeMotion(),
             title = json.getString("title"),
             photo = if (json.isNull("photo")) null else Uri.parse(json.getString("photo")),
@@ -160,6 +183,7 @@ internal class Projects(context: Context) {
                 edit.optDouble("warmth", 0.0).toFloat(), edit.optDouble("vignette", 0.0).toFloat(),
                 edit.optDouble("straighten", 0.0).toFloat(), edit.optDouble("aspectRatio", 0.0).toFloat(),
                 decodeGrade(edit.optJSONObject("grade")),
+                edit.optString("lutId"), edit.optString("lutName"), edit.optDouble("lutStrength",1.0).toFloat().coerceIn(0f,1f),
             ),
             overlay = json.optJSONObject("overlay")?.let {
                 VideoOverlay(it.getString("source"), it.getLong("duration"), it.getDouble("scale").toFloat(), it.getBoolean("left"))

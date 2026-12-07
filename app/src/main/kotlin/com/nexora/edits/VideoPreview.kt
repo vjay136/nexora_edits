@@ -92,7 +92,8 @@ internal fun previewPlayer(context: Context, project: Project, meter: PreviewMet
     val sink = DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(TeeAudioProcessor(meter))).build()
     val single = project.clips.singleOrNull()
     val renderPreview = project.overlay != null || project.clips.any {
-        it.style.motion.isNotEmpty() || it.style.speed != 1f || it.style.gain != 1f
+        it.style.entrance.kind != com.nexora.editing.CutTransition.NONE || it.style.exit.kind != com.nexora.editing.CutTransition.NONE ||
+            it.style.motion.isNotEmpty() || it.style.speed != 1f || it.style.gain != 1f
     }
     if ((single != null && project.audioTracks.isEmpty()) || renderPreview) {
         val renderers = object : DefaultRenderersFactory(context) {

@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
 import java.io.OutputStream
 
 /** GIF89a with a global RGB332 palette and per-frame LZW dictionary. Streams one raster at a time. */
-internal suspend fun writeMotionGif(scene: MotionScene, fps: Int, loop: Boolean, out: OutputStream, progress: (Float) -> Unit = {}) {
+internal suspend fun writeMotionGif(scene: MotionScene, fps: Int, loop: Boolean, out: OutputStream, media: Map<String,MotionMedia> = emptyMap(), progress: (Float) -> Unit = {}) {
     require(fps in 1..30)
     fun word(n: Int) { out.write(n and 255); out.write(n ushr 8) }
     fun bytes(vararg values: Int) { values.forEach(out::write) }
@@ -35,7 +35,7 @@ internal suspend fun writeMotionGif(scene: MotionScene, fps: Int, loop: Boolean,
             currentCoroutineContext().ensureActive()
             // Sample the final pose on the last frame, distribute centiseconds across the requested runtime.
             val time = if (frames == 1) 0 else (frame.toLong()*scene.duration/(frames-1)).toInt()
-            drawMotion(canvas,scene,time,scene.width.toFloat(),scene.height.toFloat())
+            drawMotion(canvas,scene,time,scene.width.toFloat(),scene.height.toFloat(),media)
             bitmap.getPixels(pixels,0,scene.width,0,0,scene.width,scene.height)
             val delay = ((frame+1L)*scene.duration/(10*frames) - frame.toLong()*scene.duration/(10*frames)).toInt().coerceAtLeast(1)
             bytes(0x21,0xf9,4,4); word(delay); bytes(0,0,0x2c)
@@ -98,7 +98,9 @@ internal suspend fun exportMotion(context: Context, project: Project, fps: Int, 
         }
         val uri = requireNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,metadata))
         try {
-            requireNotNull(resolver.openOutputStream(uri)).buffered().use { writeMotionGif(requireNotNull(project.motion),fps,loop,it,progress) }
+            val scene=requireNotNull(project.motion)
+            val media=scene.layers.filter { it.kind=="Image" || it.kind=="GIF" }.associate { it.source to loadMotionMedia(context,it.source,it.kind) }
+            requireNotNull(resolver.openOutputStream(uri)).buffered().use { writeMotionGif(scene,fps,loop,it,media,progress) }
             currentCoroutineContext().ensureActive()
             check(resolver.update(uri,ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING,0) },null,null)==1)
             uri

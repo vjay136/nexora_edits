@@ -70,4 +70,19 @@ grant execute on function public.save_studio_project_revision(uuid,text,text,jso
 insert into public.app_configuration(name,value) values('beta_access',
   '{"professional_editing":true,"export_watermark_required":false,"payments_enabled":false}'::jsonb)
 on conflict(name) do nothing;
+create or replace function public.studio_sync_status() returns jsonb language sql stable security invoker set search_path='' as $$
+  select jsonb_build_object('revisions',true,'projects',coalesce(jsonb_agg(to_jsonb(p)), '[]'::jsonb))
+  from (select p.id,p.title,p.kind,p.updated_at,
+          (select max(v.revision) from public.project_versions v where v.project_id=p.id) as revision
+        from public.projects p where p.user_id=(select auth.uid()) order by p.updated_at desc,p.id limit 200) p
+$$;
+
+create function public.studio_project_history(project_id uuid,before_revision bigint default null)
+returns jsonb language sql stable security invoker set search_path='' as $$
+    select jsonb_build_object('versions',coalesce(jsonb_agg(to_jsonb(page) order by revision desc),'[]'::jsonb))
+    from (select v.revision,v.title,v.created_at from public.project_versions v where v.project_id=$1
+        and ($2 is null or v.revision<$2) order by v.revision desc limit 20) page
+$$;
+revoke all on function public.studio_project_history(uuid,bigint) from public,anon;
+grant execute on function public.studio_project_history(uuid,bigint) to authenticated;
 commit;

@@ -4,7 +4,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 import com.nexora.editing.*
 
+private fun TransitionEdge.document() = JSONObject().put("kind", kind.name).put("duration", durationMs)
+private fun readEdge(json: JSONObject?) = TransitionEdge(
+    CutTransition.entries.firstOrNull { it.name == json?.optString("kind") } ?: CutTransition.NONE,
+    (json?.optLong("duration", 300) ?: 300L).coerceIn(1, 5000))
+
 internal fun ClipStyle.document() = JSONObject().put("look", look).put("gain", gain.toDouble())
+    .put("entrance", entrance.document()).put("exit", exit.document())
     .put("flipX", flipX).put("flipY", flipY).put("speed", speed.toDouble()).put("markers", JSONArray(markers))
     .put("motion", JSONArray(motion.map { point ->
         val value = point.value
@@ -19,6 +25,7 @@ internal fun readClipStyle(json: JSONObject?): ClipStyle {
     val points = json.optJSONArray("motion") ?: JSONArray()
     val markers = json.optJSONArray("markers") ?: JSONArray()
     return ClipStyle(
+        entrance = readEdge(json.optJSONObject("entrance")), exit = readEdge(json.optJSONObject("exit")),
         motion = List(points.length()) { index ->
             val p = points.getJSONObject(index)
             fun number(key: String, default: Double) = p.optDouble(key, default).toFloat()
@@ -32,4 +39,13 @@ internal fun readClipStyle(json: JSONObject?): ClipStyle {
         flipX = json.optBoolean("flipX"), flipY = json.optBoolean("flipY"),
         speed = json.optDouble("speed", 1.0).toFloat(),
     )
+}
+
+internal fun VideoOutput.document() = JSONObject().put("height", height).put("fps", fpsLimit)
+    .put("mime", mime).put("bitrate", bitrate)
+
+internal fun readVideoOutput(json: JSONObject?): VideoOutput {
+    if (json == null) return VideoOutput()
+    return VideoOutput(json.optInt("height").takeIf { it in 16..4320 }, json.optInt("fps").takeIf { it in 1..240 },
+        json.optString("mime", VideoOutput().mime), json.optInt("bitrate").takeIf { it in 128000..120000000 })
 }

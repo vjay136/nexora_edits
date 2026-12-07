@@ -69,6 +69,10 @@ internal class Cloud(context: Context) {
         }
     }
 
+    suspend fun clipPlan(prompt:String,clip:com.nexora.editing.Clip):JSONObject =
+        call("/functions/v1/ai-plan/video-plan", JSONObject().put("prompt",prompt).put("durationMs",clip.lengthMs)
+            .put("hasAudio",clip.hasAudio),activeSession().access)
+
     suspend fun assistPrompt(prompt: String, jpeg: String? = null): String {
         val body = JSONObject().put("action", if (jpeg == null) "enhance" else "describe").put("prompt", prompt)
         if (jpeg != null) body.put("image", jpeg)
@@ -119,13 +123,7 @@ internal class Cloud(context: Context) {
     internal suspend fun providerRequest(body: JSONObject): JSONObject =
         call("/functions/v1/ai-plan", body, activeSession().access)
 
-    suspend fun syncProject(project: Project, document: JSONObject): JSONObject =
-        call("/rest/v1/rpc/save_studio_project", JSONObject().put("project_id", project.id)
-            .put("project_title", project.title).put("project_kind", if (project.motion != null) "motion" else if (project.photo == null) "video" else "photo")
-            .put("edit_document", document), activeSession().access)
-
-    suspend fun syncStatus(): JSONObject =
-        call("/rest/v1/rpc/studio_sync_status", JSONObject(), activeSession().access)
+    val projects = CloudProjects(context, ::activeSession, ::call)
 
     suspend fun plan(prompt: String): List<PhotoCommand> {
         val reply = call("/functions/v1/ai-plan", JSONObject().put("prompt", prompt), activeSession().access)
@@ -162,20 +160,21 @@ internal class Cloud(context: Context) {
         else remember(call("/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", active.refresh)))
     }
 
-    private suspend fun call(path: String, body: JSONObject, token: String? = null, method: String = "POST"): JSONObject =
+    private suspend fun call(path: String, body: JSONObject, token: String? = null, method: String = "POST", singleRow: Boolean = false): JSONObject =
         withContext(Dispatchers.IO) {
             val connection = (URL(BuildConfig.SUPABASE_URL + path).openConnection() as HttpURLConnection).apply {
                 requestMethod = method
                 connectTimeout = 12_000
                 readTimeout = if (body.optString("action") == "image-generate") 125_000 else 60_000
                 instanceFollowRedirects = false
-                doOutput = true
+                doOutput = method != "GET"
                 setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
                 setRequestProperty("Content-Type", "application/json")
+                if (singleRow) { setRequestProperty("Accept", "application/vnd.pgrst.object+json"); setRequestProperty("Prefer", "return=representation") }
                 token?.let { setRequestProperty("Authorization", "Bearer $it") }
             }
             try {
-                connection.outputStream.use { it.write(body.toString().encodeToByteArray()) }
+                if (method != "GET") connection.outputStream.use { it.write(body.toString().encodeToByteArray()) }
                 val status = connection.responseCode
                 val ok = status in 200..299
                 val content = (if (ok) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { reader ->
@@ -190,6 +189,7 @@ internal class Cloud(context: Context) {
                     }
                 }.orEmpty()
                 val json = runCatching { JSONObject(content) }.getOrElse { JSONObject() }
+                if (!ok && singleRow && status in setOf(406, 409)) error("Cloud copy changed. Refresh status and review the latest version.")
                 check(ok) {
                     listOf("error_description", "msg", "message", "error")
                         .firstNotNullOfOrNull { json.opt(it)?.let { value -> value as? String } }

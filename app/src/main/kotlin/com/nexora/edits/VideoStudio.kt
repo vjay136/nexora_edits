@@ -24,6 +24,8 @@ import androidx.media3.transformer.Composition
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import com.nexora.editing.CutTransition
+import com.nexora.editing.TransitionEdge
 import com.nexora.editing.Clip
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -32,7 +34,7 @@ import java.io.File
 import java.util.UUID
 
 private val videoTools = linkedMapOf("Cut" to R.drawable.studio_cut, "Color" to R.drawable.studio_adjust, "Motion" to R.drawable.studio_transform,
-    "Titles" to R.drawable.studio_text, "Audio" to R.drawable.studio_audio, "Overlay" to R.drawable.studio_layers)
+    "Titles" to R.drawable.studio_text, "Audio" to R.drawable.studio_audio, "Overlay" to R.drawable.studio_layers, "AI" to R.drawable.studio_ai)
 
 @Composable
 internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, modifier: Modifier,
@@ -68,7 +70,6 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
     var transformer by remember { mutableStateOf<Transformer?>(null) }
     var output by remember { mutableStateOf<File?>(null) }
     var outputDialog by remember { mutableStateOf(false) }
-    var profile by remember { mutableStateOf(VideoOutput()) }
     var clipboard by remember { mutableStateOf<Clip?>(null) }
     var snap by remember { mutableStateOf(false) }
     var progress by remember { mutableIntStateOf(-1) }
@@ -112,6 +113,17 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
     }
     fun update(next: List<Clip>) { commit(project.copy(clips = next)) }
     fun replace(next: Clip) = update(clips.toMutableList().apply { set(index, next) })
+    val replacement = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && clip != null) runCatching {
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            val media = readClip(context, uri)
+            val start = clip.startMs.coerceAtMost(media.durationMs - 1)
+            val end = clip.endMs.coerceIn(start + 1, media.durationMs)
+            replace(clip.copy(source = media.source, durationMs = media.durationMs, startMs = start, endMs = end,
+                hasAudio = media.hasAudio, style = clip.style.copy(motion = clip.style.motion.filter { it.timeMs < media.durationMs },
+                    markers = clip.style.markers.filter { it < media.durationMs })))
+        }.onFailure { report(it.message ?: "Could not replace the clip") }
+    }
     fun move(to: Int) {
         update(clips.toMutableList().apply { add(to, removeAt(index)) })
         selection = to
@@ -149,8 +161,8 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
             report(e.message ?: "Video export failed")
         }
     }
-    if (outputDialog) VideoOutputPanel(profile, clips.sumOf { it.lengthMs }, { outputDialog = false }) {
-        profile = it
+    if (outputDialog) VideoOutputPanel(project.videoOutput, clips.sumOf { it.lengthMs }, { outputDialog = false }) {
+        if (it != project.videoOutput) commit(project.copy(videoOutput = it))
         outputDialog = false
         export(it)
     }
@@ -193,7 +205,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         TextButton({
                             val cursor = player.currentPosition - clipOffset
                             val offset = if (snap) clip.timelineOffset(clip.style.closestMarker(clip.sourceTime(cursor), 150)) else cursor
-                            if (offset !in 1 until clip.lengthMs) report("Seek inside the selected clip first")
+                            if (offset !in 1 until clip.lengthMs || clip.sourceTime(offset) !in (clip.startMs + 1) until clip.endMs) report("Seek inside the selected clip first")
                             else {
                                 val (left, right) = clip.split(offset)
                                 update(clips.toMutableList().apply { set(index, left); add(index + 1, right) })
@@ -209,6 +221,35 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
 
                     }
                 }
+                if (tool == "Cut" && clip != null && index < clips.lastIndex) {
+                    val following = clips[index + 1]
+                    val edge = clip.style.exit
+                    fun setEdge(next: TransitionEdge) {
+                        update(clips.toMutableList().apply {
+                            set(index, clip.copy(style = clip.style.copy(exit = next)))
+                            set(index + 1, following.copy(style = following.style.copy(entrance = next)))
+                        })
+                    }
+                    Text("Transition into clip ${index + 2}", style = MaterialTheme.typography.titleMedium)
+                    EditorActions { CutTransition.entries.forEach { kind ->
+                        val name = when (kind) {
+                            CutTransition.NONE -> "Hard cut"
+                            CutTransition.DIP_BLACK -> "Dip to black"
+                            CutTransition.SLIDE_LEFT -> "Slide left"
+                            CutTransition.SLIDE_RIGHT -> "Slide right"
+                            CutTransition.ZOOM -> "Zoom through"
+                        }
+                        FilterChip(edge.kind == kind, { setEdge(edge.copy(kind = kind)) }, { Text(name) })
+                    } }
+                    if (edge.kind != CutTransition.NONE) {
+                        val max = minOf(5000L, clip.lengthMs, following.lengthMs).coerceAtLeast(2).toFloat()
+                        LayerSlider("Duration each side · ms", edge.durationMs.toFloat().coerceIn(1f, max), 1f..max) {
+                            setEdge(edge.copy(durationMs = it.toLong().coerceAtLeast(1)))
+                        }
+                        TextButton({ player.seekTo(clipOffset + (clip.lengthMs - edge.durationMs - 250).coerceAtLeast(0)); player.play() }) { Text("Preview transition") }
+                    }
+                }
+                if(tool=="AI" && clip!=null) key(index,clip){ClipAssistant(clip,::replace)}
                 if (tool == "Motion" && clip != null) {
                     MotionPanel(clip, { (player.currentPosition - clipOffset).coerceIn(0, clip.lengthMs) },
                         { player.seekTo(clipOffset + it) }, { replace(clip.copy(style = it)) })
@@ -224,6 +265,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         } }, enabled = clipboard != null && clips.size < 30) { Text("Paste clip") }
                     }
                     if (clip != null) {
+                        TextButton({ replacement.launch(arrayOf("video/*")) }) { Text("Replace source video") }
                         LayerSlider("Playback speed", clip.style.speed, .1f..10f) { replace(clip.copy(style = clip.style.copy(speed = it))) }
                         EditorActions {
                             FilterChip(clip.style.flipX, { replace(clip.copy(style = clip.style.copy(flipX = !clip.style.flipX))) }, { Text("Mirror horizontally") })

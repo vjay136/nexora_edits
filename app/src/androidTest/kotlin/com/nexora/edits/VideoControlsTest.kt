@@ -74,6 +74,19 @@ class VideoControlsTest {
             click("Cut")
             click("Move earlier")
             ui.runOnIdle { assertTrue(state.value.clips[0].mute); assertEquals(0f, state.value.clips[0].saturation) }
+            click("Add marker")
+            click("Copy clip")
+            click("Paste clip")
+            ui.runOnIdle { assertEquals(3, state.value.clips.size); assertEquals(1, state.value.clips[1].style.markers.size) }
+            click("Undo")
+            click("Clip 1")
+            click("Motion")
+            click("Add keyframe")
+            ui.runOnIdle { assertEquals(1, state.value.clips.first().style.motion.size) }
+            click("Delete keyframe")
+            click("Export MP4")
+            click("Cancel")
+            click("Cut")
             click("Rotate clip 90°")
             click("Titles")
             ui.onNode(hasText("Clip title overlay") and hasSetTextAction()).performScrollTo().performTextInput("Intro")

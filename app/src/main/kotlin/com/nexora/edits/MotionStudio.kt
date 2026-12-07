@@ -43,6 +43,31 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
     fun save(value: MotionScene) = commit(project.copy(motion=value))
     fun update(value: MotionLayer) { save(scene.copy(layers=scene.layers.map { if(it.id==value.id) value else it })) }
     fun applyPose(value: Pose) { layer?.let { update(it.key(cursor,value)) }; pending=null }
+    val sources=scene.layers.filter {it.kind=="Image" || it.kind=="GIF"}.map {it.source to it.kind}.distinct()
+    var assets by remember {mutableStateOf<Map<String,MotionMedia>>(emptyMap())}
+    LaunchedEffect(sources){
+        val keep=assets.filterKeys {id->sources.any {it.first==id}}.toMutableMap()
+        for((source,kind) in sources) if(source !in keep){
+            try {keep[source]=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){loadMotionMedia(context,source,kind)}}
+            catch(e:CancellationException){throw e}catch(e:Exception){report(e.message ?: "Unable to open layer media")}
+        }
+        assets=keep
+    }
+    val newest by rememberUpdatedState(scene)
+    var pickKind by rememberSaveable {mutableStateOf("Image")}
+    val pick=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null) scope.launch {
+            try {
+                val kind=pickKind
+                val item=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
+                    context.contentResolver.takePersistableUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    loadMotionMedia(context,uri.toString(),kind)
+                }
+                val next=MotionLayer(UUID.randomUUID().toString(),kind,source=uri.toString())
+                assets=assets+(next.source to item);save(newest.copy(layers=newest.layers+next));selection=next.id
+            } catch(e:CancellationException){throw e}catch(e:Exception){report(e.message ?: "Unable to import media")}
+        }
+    }
     var outputJob by remember { mutableStateOf<Job?>(null) }
     var progress by remember { mutableFloatStateOf(0f) }
     var fps by rememberSaveable { mutableIntStateOf(15) }
@@ -62,10 +87,13 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 when(tab) {
                     "Layers" -> {
-                        EditorActions { listOf("Text","Circle","Rectangle").forEach { kind ->
+                        EditorActions { listOf("Text","Circle","Rectangle","Star","Heart","Arrow","Frame").forEach { kind ->
                             OutlinedButton({ val next=MotionLayer(UUID.randomUUID().toString(),kind,if(kind=="Text") "Title" else "")
                                 save(scene.copy(layers=scene.layers+next));selection=next.id }) { Text("Add "+kind) }
                         } }
+                        EditorActions {listOf("Image","GIF").forEach {kind->
+                            OutlinedButton({pickKind=kind;pick.launch(arrayOf(if(kind=="GIF") "image/gif" else "image/*"))}){Text("Import $kind")}
+                        }}
                         scene.layers.asReversed().forEachIndexed { i,row ->
                             FilterChip(layer?.id==row.id,{selection=row.id},{Text("${scene.layers.size-i} · ${row.text.ifBlank { row.kind }}")})
                         }
@@ -142,7 +170,7 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                             change.consume()
                             drag=drag.copy(x=(drag.x+delta.x/size.width).coerceIn(0f,1f),y=(drag.y+delta.y/size.height).coerceIn(0f,1f));pending=drag
                         }
-                    }) {drawMotion(drawContext.canvas.nativeCanvas,display,cursor,size.width,size.height)}
+                    }) {drawMotion(drawContext.canvas.nativeCanvas,display,cursor,size.width,size.height,assets)}
             }
             Row(verticalAlignment=Alignment.CenterVertically) {
                 TextButton({running=!running}){Text(if(running) "Pause" else "Play")}

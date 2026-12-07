@@ -11,6 +11,7 @@ import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.effect.*
+import com.nexora.editing.CutTransition
 import com.nexora.editing.Clip
 
 internal data class VideoOutput(
@@ -38,22 +39,44 @@ internal fun Clip.styledEffects(): List<Effect> = buildList {
         "Warm" -> add(RgbAdjustment.Builder().setRedScale(1.15f).setBlueScale(.85f).build())
         "Cool" -> add(RgbAdjustment.Builder().setBlueScale(1.15f).setRedScale(.85f).build())
     }
-    if (style.motion.isNotEmpty() || style.flipX || style.flipY) {
+    val edges = style.entrance.kind != CutTransition.NONE || style.exit.kind != CutTransition.NONE
+    if (style.motion.isNotEmpty() || style.flipX || style.flipY || edges) {
         var firstUs: Long? = null
-        fun state(timeUs: Long) = style.at(startMs + (timeUs - (firstUs ?: timeUs.also { firstUs = it })) / 1000)
+        fun sourceMs(timeUs: Long) = startMs + (timeUs - (firstUs ?: timeUs.also { firstUs = it })) / 1000
+        fun edgePosition(timeMs: Long, entrance: Boolean): Float {
+            val edge = if (entrance) style.entrance else style.exit
+            return edge.progress(if (entrance) timelineOffset(timeMs) else lengthMs - timelineOffset(timeMs))
+        }
         val matrix = Matrix()
         add(MatrixTransformation { time ->
-            val transform = state(time)
+            val source = sourceMs(time)
+            val transform = style.at(source)
+            var pan = 0f
+            var zoom = 1f
+            for (entrance in listOf(true, false)) {
+                val kind = if (entrance) style.entrance.kind else style.exit.kind
+                val t = edgePosition(source, entrance)
+                val direction = if (entrance) 1f else -1f
+                when (kind) {
+                    CutTransition.SLIDE_LEFT -> pan += direction * t * 2
+                    CutTransition.SLIDE_RIGHT -> pan -= direction * t * 2
+                    CutTransition.ZOOM -> zoom += t * .65f
+                    else -> Unit
+                }
+            }
             matrix.reset()
-            matrix.setScale(transform.scale * if (style.flipX) -1 else 1, transform.scale * if (style.flipY) -1 else 1)
+            matrix.setScale(transform.scale * zoom * (if (style.flipX) -1f else 1f), transform.scale * zoom * (if (style.flipY) -1f else 1f))
             matrix.postRotate(transform.angle)
-            matrix.postTranslate(transform.x * 2, -transform.y * 2)
+            matrix.postTranslate(transform.x * 2 + pan, -transform.y * 2)
             matrix
         })
-        if (style.motion.any { it.value.opacity != 1f }) {
+        if (style.motion.any { it.value.opacity != 1f } || style.entrance.kind == CutTransition.DIP_BLACK || style.exit.kind == CutTransition.DIP_BLACK) {
             val rgb = FloatArray(16).apply { this[15] = 1f }
             add(RgbMatrix { time, _ ->
-                val opacity = state(time).opacity
+                val source = sourceMs(time)
+                var opacity = style.at(source).opacity
+                if (style.entrance.kind == CutTransition.DIP_BLACK) opacity *= 1f - edgePosition(source, true)
+                if (style.exit.kind == CutTransition.DIP_BLACK) opacity *= 1f - edgePosition(source, false)
                 rgb[0] = opacity; rgb[5] = opacity; rgb[10] = opacity
                 rgb
             })

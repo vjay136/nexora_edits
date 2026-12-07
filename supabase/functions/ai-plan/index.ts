@@ -1,4 +1,5 @@
 import { Failure, boundedJSON, validatePlan, validateStoryboard } from "./logic.mjs"
+import { clipPlan } from "./clip-plan.mjs"
 import { assist } from "./assist.mjs"
 import { imageAction } from "./image.mjs"
 import { adminAction, sharedConfig } from "./admin.mjs"
@@ -46,6 +47,9 @@ Deno.serve(async req => {
     const user = await verified.json()
     if (!user.email_confirmed_at || !user.id) throw new Failure(403,"Verify your email")
     const uid = user.id
+    if (new URL(req.url).pathname.endsWith("/video-plan")) {
+      return reply(await clipPlan(await boundedJSON(req, 8192), () => sharedConfig("gemini",rpc,env), () => reserve(uid,"plan"),provider))
+    }
     if (new URL(req.url).pathname.endsWith("/assist")) {
       const input = await boundedJSON(req, 360000)
       return reply(await assist(input, () => sharedConfig("gemini",rpc,env),

@@ -29,11 +29,18 @@ class PhotoGradeExportTest {
         val original=input.readBytes()
         val grade=PhotoGrade(exposure=.35f,tint=.25f,vibrance=.3f,shadows=.2f,highlights=-.1f,red=ToneCurve(mid=142),
             bands=List(6){i->if(i==5)ColorBand(hue=12f,saturation=-.15f) else ColorBand()})
-        val project=Project(title="Pro grade QA",photo=Uri.fromFile(input),adjustments=PhotoEdit(grade=grade))
+        val cube=File.createTempFile("swap-", ".cube", context.cacheDir)
+        cube.writeText(buildString {
+            appendLine("LUT_3D_SIZE 2")
+            for (b in 0..1) for(g in 0..1) for(r in 0..1) appendLine("$b $g $r")
+        })
+        val (id,name)=try { PhotoLut.importFile(context,Uri.fromFile(cube)) } finally { cube.delete() }
+        val project=Project(title="Pro grade QA",photo=Uri.fromFile(input),
+            adjustments=PhotoEdit(grade=grade,lutId=id,lutName=name,lutStrength=.75f))
         val store=Projects(context)
         try {
             store.save(project)
-            assertEquals(grade,store.list().first{it.id==project.id}.adjustments.grade)
+            assertEquals(project.adjustments,store.list().first{it.id==project.id}.adjustments)
             assertEquals(PhotoGrade(),decodeGrade(null))
             val source=decodePhoto(context,project.photo!!,64)
             val preview=renderPhoto(source,project.adjustments,context)

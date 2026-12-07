@@ -65,11 +65,12 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
                 when (tab) {
                     "Adjust" -> {
                         var group by rememberSaveable { mutableStateOf("Basic") }
-                        EditorActions { listOf("Basic","Pro grade","Curves","HSL").forEach { name ->
+                        EditorActions { listOf("Basic","Pro grade","Curves","HSL","LUT").forEach { name ->
                             FilterChip(group == name, { group = name }, { Text(name) })
                         } }
                         if (group == "Basic") PhotoAdjustmentPanel(edit, { edit = it }, ::save)
                         else if (group == "HSL") PhotoHslPanel(edit, { edit = it }, ::save)
+                        else if (group == "LUT") PhotoLutPanel(edit, { edit = it }, ::save, report)
                         else PhotoGradingPanel(edit, group == "Curves", { edit = it }, ::save)
                         EditorActions {
                             OutlinedButton({ save(edit.copy(saturation = 0f)) }) { Text("Monochrome") }
