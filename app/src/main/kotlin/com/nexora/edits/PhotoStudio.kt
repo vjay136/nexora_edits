@@ -95,7 +95,9 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
         } else PhotoMonitor(source, preview, undo, redo, canUndo, canRedo, area)
     }
     val inspector: @Composable (Modifier) -> Unit = { panel ->
-        Column(panel.background(creativePanel)) {
+        BoxWithConstraints(panel.background(creativePanel)) {
+            val compactTools=maxHeight < 235.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.35f
+            Column(Modifier.fillMaxSize()) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(key(tab) { rememberScrollState() })
                 .padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 when (tab) {
@@ -194,7 +196,8 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
                     }
                 }
             }
-            PhotoDock(tab) { tab = it; paintingMask=false }
+            PhotoDock(tab,compactTools) { tab = it; paintingMask=false }
+            }
         }
     }
     BoxWithConstraints(modifier.fillMaxSize().imePadding()) {
@@ -205,7 +208,7 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                monitor(Modifier.weight(1.25f).fillMaxWidth())
+                monitor(Modifier.weight(.90f).fillMaxWidth())
                 inspector(Modifier.weight(1f).fillMaxWidth())
             }
         }

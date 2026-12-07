@@ -110,6 +110,22 @@ internal fun AccountScreen(cloud: Cloud, modifier: Modifier, report: (String) ->
             } }) { Text("Sign out") }
         } else {
             AccountBanner()
+            if(mode==AccountMode.SignIn || mode==AccountMode.SignUp) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    val signingIn=mode==AccountMode.SignIn
+                    if(signingIn){
+                        Surface(Modifier.weight(1f),shape=MaterialTheme.shapes.medium,color=MaterialTheme.colorScheme.primaryContainer){
+                            Box(Modifier.heightIn(min=48.dp),contentAlignment=Alignment.Center){Text("Sign in")}
+                        }
+                        OutlinedButton({mode=AccountMode.SignUp},Modifier.weight(1f).heightIn(min=48.dp),enabled=!busy){Text("Create account")}
+                    } else {
+                        OutlinedButton({mode=AccountMode.SignIn;code="";password=""},Modifier.weight(1f).heightIn(min=48.dp),enabled=!busy){Text("Back to sign in")}
+                        Surface(Modifier.weight(1f),shape=MaterialTheme.shapes.medium,color=MaterialTheme.colorScheme.primaryContainer){
+                            Box(Modifier.heightIn(min=48.dp),contentAlignment=Alignment.Center){Text("Sign up")}
+                        }
+                    }
+                }
+            }
             WorkspaceCard {
             Heading(mode.heading, when (mode) {
                 AccountMode.Verify -> "Enter the verification code from your email."
@@ -162,10 +178,10 @@ internal fun AccountScreen(cloud: Cloud, modifier: Modifier, report: (String) ->
             } }) { Text(if (busy) "Please wait…" else if (mode == AccountMode.Recover) "Send recovery code" else mode.heading) }
             }
             if (mode == AccountMode.SignIn) {
-                OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = { mode = AccountMode.SignUp }) { Text("Create account") }
+
                 TextButton(enabled = !busy, onClick = { mode = AccountMode.Recover }) { Text("Forgot password?") }
                 TextButton(enabled = !busy, onClick = { mode = AccountMode.Verify }) { Text("Enter verification code") }
-            } else if (mode != AccountMode.NewPassword) {
+            } else if (mode != AccountMode.NewPassword && mode != AccountMode.SignUp) {
                 TextButton(enabled = !busy, onClick = { mode = AccountMode.SignIn; code = ""; password = "" }) {
                     Text("Back to sign in")
                 }

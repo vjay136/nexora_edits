@@ -35,7 +35,7 @@ internal val motionTemplates = listOf(
 
 @Composable
 internal fun MotionTemplates(modifier: Modifier, create: (String, MotionScene) -> Unit) {
-    LazyVerticalGrid(GridCells.Adaptive(144.dp),modifier.background(CreativeInk),contentPadding=PaddingValues(14.dp),
+    LazyVerticalGrid(GridCells.Adaptive(128.dp),modifier.background(CreativeInk),contentPadding=PaddingValues(14.dp),
         horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         item(span={GridItemSpan(maxLineSpan)}) { Heading("Motion templates") }
         items(motionTemplates) { template ->

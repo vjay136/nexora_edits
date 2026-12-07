@@ -40,8 +40,9 @@ private val photoTools = linkedMapOf("Adjust" to R.drawable.studio_adjust, "Tran
     "Retouch" to R.drawable.studio_retouch, "Effects" to R.drawable.studio_adjust, "Export" to R.drawable.studio_export)
 
 @Composable
-internal fun PhotoDock(selected: String, choose: (String) -> Unit) {
-    CreativeTileGrid(photoTools, selected, choose)
+internal fun PhotoDock(selected: String, compact:Boolean, choose: (String) -> Unit) {
+    if(compact) StudioToolRail(photoTools,selected,choose)
+    else CreativeTileGrid(photoTools, selected, choose)
 }
 
 @Composable

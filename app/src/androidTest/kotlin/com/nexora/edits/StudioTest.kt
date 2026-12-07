@@ -52,6 +52,7 @@ class StudioTest {
         studio.onNodeWithText("Animate").performClick()
         studio.onNodeWithText("Keyframes · Text").assertExists()
         studio.onNodeWithContentDescription("Vertical position over time").performScrollTo().assertIsDisplayed()
+        studio.onRoot().captureToImage()
         captureStudioScreen("motion-keyframes")
         studio.onNodeWithText("Back").performClick()
     }
@@ -103,10 +104,10 @@ class StudioTest {
         studio.onNodeWithText("Edit photo").performClick()
         studio.onNodeWithText("Photo edit assistant").assertIsDisplayed()
         studio.onNodeWithText("Account").performClick()
-        studio.onNodeWithText("Create account").performClick()
+        studio.onNodeWithText("Create account").performScrollTo().performClick()
         studio.onNode(hasText("Create account") and hasClickAction()).assertIsNotEnabled()
-        studio.onNodeWithText("Back to sign in").performClick()
-        studio.onNodeWithText("Forgot password?").performClick()
+        studio.onNodeWithText("Back to sign in").performScrollTo().performClick()
+        studio.onNodeWithText("Forgot password?").performScrollTo().performClick()
         studio.onNodeWithText("Send recovery code").assertIsNotEnabled()
     }
 
