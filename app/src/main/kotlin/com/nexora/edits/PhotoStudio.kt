@@ -58,11 +58,19 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
         }
     }
     fun save(next: PhotoEdit) { edit = next; commit(project.copy(adjustments = next)) }
+    val brush = remember(project.photo) { BrushSettings() }
+    val monitor: @Composable (Modifier) -> Unit = { area ->
+        if (tab == "Retouch") RetouchCanvas(source, edit.retouch, brush, area) { stroke ->
+            if (edit.retouch.size < MAX_RETOUCH_STROKES) save(edit.copy(retouch = edit.retouch + stroke))
+            else report("This project has reached its $MAX_RETOUCH_STROKES-stroke limit")
+        } else PhotoMonitor(source, preview, undo, redo, canUndo, canRedo, area)
+    }
     val inspector: @Composable (Modifier) -> Unit = { panel ->
         Column(panel.background(MaterialTheme.colorScheme.surface)) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(key(tab) { rememberScrollState() })
                 .padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 when (tab) {
+                    "Retouch" -> RetouchPanel(brush, undo, redo, canUndo, canRedo)
                     "Adjust" -> {
                         var group by rememberSaveable { mutableStateOf("Basic") }
                         EditorActions { listOf("Basic","Pro grade","Curves","HSL","LUT").forEach { name ->
@@ -155,12 +163,12 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
     BoxWithConstraints(modifier.fillMaxSize().imePadding()) {
         if (maxWidth > maxHeight && maxWidth >= 530.dp) {
             Row(Modifier.fillMaxSize()) {
-                PhotoMonitor(source, preview, undo, redo, canUndo, canRedo, Modifier.weight(1.15f).fillMaxHeight())
+                monitor(Modifier.weight(1.15f).fillMaxHeight())
                 inspector(Modifier.weight(1f).fillMaxHeight())
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                PhotoMonitor(source, preview, undo, redo, canUndo, canRedo, Modifier.weight(1.25f).fillMaxWidth())
+                monitor(Modifier.weight(1.25f).fillMaxWidth())
                 inspector(Modifier.weight(1f).fillMaxWidth())
             }
         }

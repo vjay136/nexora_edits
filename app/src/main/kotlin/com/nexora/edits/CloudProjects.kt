@@ -27,8 +27,8 @@ internal class CloudProjects(
             .getString("sub")).toString()
     }
 
-    private suspend fun active(owner: String): Session = session().also {
-        check(owner(it) == owner) { "The signed-in account changed. Refresh status." }
+    private suspend fun active(expectedOwner: String): Session = session().also {
+        check(owner(it) == expectedOwner) { "The signed-in account changed. Refresh status." }
     }
 
     private fun stamp(row: JSONObject) = CloudStamp(
@@ -110,3 +110,4 @@ internal class CloudProjects(
             active(index.owner).access,"POST",false))
     }
 }
+

@@ -91,7 +91,7 @@ internal class PreviewMeter : TeeAudioProcessor.AudioBufferSink {
 internal fun previewPlayer(context: Context, project: Project, meter: PreviewMeter): Player {
     val sink = DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(TeeAudioProcessor(meter))).build()
     val single = project.clips.singleOrNull()
-    val renderPreview = project.overlay != null || project.clips.any {
+    val renderPreview = project.audioTracks.any {it.offsetMs>0 || it.fadeInMs>0 || it.fadeOutMs>0} || project.overlays.any { it.visible } || project.clips.any {
         it.style.entrance.kind != com.nexora.editing.CutTransition.NONE || it.style.exit.kind != com.nexora.editing.CutTransition.NONE ||
             it.style.motion.isNotEmpty() || it.style.speed != 1f || it.style.gain != 1f
     }
@@ -115,7 +115,7 @@ internal fun previewPlayer(context: Context, project: Project, meter: PreviewMet
         return exo
     }
     return CompositionPlayer.Builder(context).setAudioSink(sink).build().apply {
-        if (project.clips.isNotEmpty()) setComposition(videoComposition(project.clips, project.audioTracks, project.overlay))
+        if (project.clips.isNotEmpty()) setComposition(videoComposition(project.clips, project.audioTracks, project.overlays))
     }
 }
 
@@ -134,7 +134,7 @@ private class OverlayPreview(
     private var pendingSeek = 0L
 
     init {
-        val identity = listOf("preview-v1", project.id, project.clips, project.audioTracks, project.overlay).toString()
+        val identity = listOf("preview-v2", project.id, project.clips, project.audioTracks, project.overlays).toString()
         val digest = MessageDigest.getInstance("SHA-256").digest(identity.encodeToByteArray())
         val name = digest.joinToString("") { "%02x".format(it) }
         output = File(directory, name + ".mp4")
@@ -151,7 +151,7 @@ private class OverlayPreview(
         if (output.isFile && output.length() > 0) { openPreview(); return }
         meter.status = "Preparing edited preview…"
         try {
-            val composition = videoComposition(project.clips, project.audioTracks, project.overlay, previewHeight = 480)
+            val composition = videoComposition(project.clips, project.audioTracks, project.overlays, previewHeight = 480)
             encoder = timelineEncoder(context, project.clips).addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     encoder = null

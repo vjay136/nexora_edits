@@ -18,8 +18,9 @@ internal data class AudioTrack(
     val volume: Float = 1f,
     val startMs: Long = 0,
     val muted: Boolean = false, val solo: Boolean = false, val pan: Float = 0f,
+    val endMs: Long = durationMs, val offsetMs: Long = 0L, val fadeInMs: Long=0L, val fadeOutMs: Long=0L,
 ) {
-    init { require(durationMs > 0 && startMs in 0 until durationMs && volume in 0f..1f && pan in -1f..1f) }
+    init { require(durationMs > 0 && startMs in 0 until durationMs && volume in 0f..1f && pan in -1f..1f && endMs in (startMs+1)..durationMs && offsetMs>=0 && fadeInMs>=0 && fadeOutMs>=0) }
 }
 
 internal data class VideoOverlay(
@@ -27,8 +28,15 @@ internal data class VideoOverlay(
     val durationMs: Long,
     val scale: Float = .35f,
     val left: Boolean = false,
+    val bottom: Boolean = false,
+    val visible: Boolean = true,
+    val opacity: Float = 1f,
+    val name: String = "Overlay",
+    val locked: Boolean = false,
+    val inMs: Long = 0,
+    val outMs: Long = Long.MAX_VALUE,
 ) {
-    init { require(durationMs > 0 && scale in .15f..0.8f) }
+    init { require(durationMs > 0 && scale in .15f..0.8f && opacity in 0f..1f && inMs >= 0 && outMs > inMs) }
 }
 
 internal data class Project(
@@ -38,7 +46,7 @@ internal data class Project(
     val adjustments: PhotoEdit = PhotoEdit(),
     val clips: List<Clip> = emptyList(),
     val audioTracks: List<AudioTrack> = emptyList(),
-    val overlay: VideoOverlay? = null,
+    val overlays: List<VideoOverlay> = emptyList(),
     val motion: com.nexora.editing.MotionScene? = null,
     val videoOutput: VideoOutput = VideoOutput(),
 )
@@ -81,17 +89,17 @@ internal class Projects(context: Context) {
                 .put("straighten", edit.straighten.toDouble()).put("aspectRatio", edit.aspectRatio.toDouble())
                 .put("grade", edit.grade.toDocument())
                 .put("lutId",edit.lutId).put("lutName",edit.lutName).put("lutStrength",edit.lutStrength.toDouble())
+                .put("retouch", encodeRetouch(edit.retouch))
                 .put("layers", JSONArray(edit.layers.map { layer ->
                     JSONObject().put("type", layer.type).put("text", layer.text).put("source", layer.source)
                         .put("x", layer.x.toDouble()).put("y", layer.y.toDouble()).put("scale", layer.scale.toDouble())
                         .put("opacity", layer.opacity.toDouble()).put("color", layer.color).put("font", layer.font).put("blend", layer.blend)
                 })))
-            .put("overlay", project.overlay?.let {
-                JSONObject().put("source", it.source).put("duration", it.durationMs).put("scale", it.scale.toDouble()).put("left", it.left)
-            } ?: JSONObject.NULL)
+            .put("overlays", JSONArray(project.overlays.map { it.document() }))
             .put("audioTracks", JSONArray(project.audioTracks.map { track ->
                 JSONObject().put("source", track.source).put("title", track.title)
                     .put("duration", track.durationMs).put("volume", track.volume.toDouble()).put("start", track.startMs)
+                    .put("end",track.endMs).put("offset",track.offsetMs).put("fadeIn",track.fadeInMs).put("fadeOut",track.fadeOutMs)
                     .put("muted",track.muted).put("solo",track.solo).put("pan",track.pan.toDouble())
             }))
             .put("clips", JSONArray(project.clips.map { clip ->
@@ -147,17 +155,21 @@ internal class Projects(context: Context) {
             photo?.toString()?.let { add(it) }
             clips.forEach { add(it.source) }
             audioTracks.forEach { add(it.source) }
-            overlay?.source?.let { add(it) }
+            overlays.forEach { add(it.source) }
+            motion?.layers?.forEach { layer -> if (layer.source.isNotBlank()) add(layer.source) }
+            if (adjustments.lutId.isNotBlank()) add("lut:" + adjustments.lutId)
             adjustments.layers.forEach { layer ->
                 if (layer.source.isNotBlank()) add(layer.source)
-                if (layer.font.isNotBlank()) add(layer.font)
+                if (layer.font.isNotBlank()) add("font:" + layer.font)
             }
         }
-        val known = local.flatMap { it.sources() }.toMutableSet()
+        val known = local.firstOrNull { it.id == expectedId }?.sources().orEmpty().toMutableSet()
         previous(expectedId).forEach { (_,old) -> known.addAll(old.sources()) }
-        require(incoming.sources().all { it in known }) { "Import the referenced media or fonts on this device before restoring this version." }
+        require(incoming.sources().all { it in known }) { "This revision uses media, fonts or LUTs unavailable in this device’s project history." }
         return incoming
     }
+
+    internal fun decodeLocal(json:JSONObject):Project=decode(json)
 
     private fun decode(json: JSONObject): Project {
         val edit = json.getJSONObject("adjustments")
@@ -184,15 +196,17 @@ internal class Projects(context: Context) {
                 edit.optDouble("straighten", 0.0).toFloat(), edit.optDouble("aspectRatio", 0.0).toFloat(),
                 decodeGrade(edit.optJSONObject("grade")),
                 edit.optString("lutId"), edit.optString("lutName"), edit.optDouble("lutStrength",1.0).toFloat().coerceIn(0f,1f),
+                decodeRetouch(edit.optJSONArray("retouch")),
             ),
-            overlay = json.optJSONObject("overlay")?.let {
-                VideoOverlay(it.getString("source"), it.getLong("duration"), it.getDouble("scale").toFloat(), it.getBoolean("left"))
-            },
+            overlays = json.optJSONArray("overlays")?.let { layers ->
+                require(layers.length() <= 4)
+                List(layers.length()) { readVideoOverlay(layers.getJSONObject(it)) }
+            } ?: listOfNotNull(json.optJSONObject("overlay")?.let(::readVideoOverlay)),
             audioTracks = json.optJSONArray("audioTracks")?.let { tracks ->
                 List(tracks.length()) { index ->
                     val track = tracks.getJSONObject(index)
                     AudioTrack(track.getString("source"), track.getString("title"), track.getLong("duration"),
-                        track.getDouble("volume").toFloat(), track.getLong("start"),track.optBoolean("muted"),track.optBoolean("solo"),track.optDouble("pan",0.0).toFloat())
+                        track.getDouble("volume").toFloat(), track.getLong("start"),track.optBoolean("muted"),track.optBoolean("solo"),track.optDouble("pan",0.0).toFloat(),track.optLong("end",track.getLong("duration")), track.optLong("offset"),track.optLong("fadeIn"),track.optLong("fadeOut"))
                 }
             }.orEmpty(),
             clips = List(clips.length()) { index ->

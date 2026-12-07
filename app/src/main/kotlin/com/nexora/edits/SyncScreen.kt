@@ -3,51 +3,119 @@ package com.nexora.edits
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import org.json.JSONObject
+
+private data class SyncAction(val title: String, val detail: String, val execute: suspend () -> Unit)
 
 @Composable
 internal fun SyncScreen(model: StudioModel, modifier: Modifier, account: () -> Unit) {
-    var cloud by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var message by remember { mutableStateOf("") }
+    val cloud = model.cloud.projects
+    val email = model.cloud.session?.email
+    var index by remember(email) { mutableStateOf<CloudIndex?>(null) }
+    var message by remember(email) { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var action by remember(email) { mutableStateOf<SyncAction?>(null) }
+    var viewing by remember(email) { mutableStateOf<CloudHead?>(null) }
+    var versions by remember { mutableStateOf(emptyList<CloudVersion>()) }
+    var more by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    fun refresh(project: Project? = null) {
+    fun perform(done: String, work: suspend () -> Unit) {
         if (busy) return
         busy = true
         scope.launch {
             try {
-                project?.let { model.sync(it) }
-                val rows = model.cloud.syncStatus().getJSONArray("projects")
-                cloud = buildMap {
-                    repeat(rows.length()) {
-                        val row = rows.getJSONObject(it)
-                        put(row.getString("id"), row.getString("updated_at"))
-                    }
-                }
-                message = if (project == null) "Cloud records refreshed" else "Editing metadata saved"
-            } catch (e: Exception) { message = e.message ?: "Sync failed" }
+                work()
+                message = done
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { message = e.message ?: "Cloud request failed" }
             finally { busy = false }
         }
     }
-    LaunchedEffect(Unit) { if (model.cloud.session != null) refresh() }
+    fun refresh() = perform("Cloud records refreshed") { index = cloud.status() }
+    fun restore(head: CloudHead, version: Long?, status: CloudIndex) {
+        val historical = version != null && version != head.stamp.revision
+        action = SyncAction(if (historical) "Restore revision $version?" else "Load cloud copy?",
+            if (historical) "Replace the local draft and save this revision as the latest cloud copy."
+            else "Replace this device’s draft with the selected cloud copy.") {
+            model.restoreCloud(head,version,status)
+            index = cloud.status()
+        }
+    }
+    fun loadVersions(head: CloudHead, status: CloudIndex, cursor: Long?) = perform("Revision history loaded") {
+        val page = cloud.history(head,status,cursor)
+        versions = if (cursor == null) page else versions + page
+        more = page.size == 20
+        viewing = head
+    }
+    LaunchedEffect(email) { if (email != null) refresh() }
     LazyColumn(modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Heading("Cloud sync", "Save a project's edit settings to your account. Source media stays on this device.") }
-        if (model.cloud.session == null) item { Button(onClick = account) { Text("Sign in to sync") } }
+        item { Heading("Cloud sync", "Save edit settings to your account. Source media stays on this device.") }
+        if (email == null) item { Button(onClick = account) { Text("Sign in to sync") } }
         else {
             item {
                 OutlinedButton(onClick = { refresh() }, enabled = !busy) { Text("Refresh status") }
                 Text(if (busy) "Contacting Supabase…" else message)
             }
-            items(model.projects, key = { it.id }) { project ->
-                ListItem(headlineContent = { Text(project.title) },
-                    supportingContent = { Text(cloud[project.id]?.let { "Last cloud save $it" } ?: "Local draft") },
-                    trailingContent = { TextButton(onClick = { refresh(project) }, enabled = !busy) { Text("Save to cloud") } })
+            val status = index
+            if (status != null) {
+                if (!status.revisions) item { Text("Cloud saves use timestamp checks. Motion sync and revision history require the project-history database update.") }
+                val local = model.projects.associateBy { it.id }
+                items((local.keys + status.heads.keys).toList(), key = { it }) { id ->
+                    val project = local[id]
+                    val head = status.heads[id]
+                    val baseline = cloud.baseline(status.owner,id)
+                    val different = head != null && baseline?.updatedAt != head.stamp.updatedAt
+                    Column {
+                        Text(project?.title ?: head?.title.orEmpty(), style = MaterialTheme.typography.titleMedium)
+                        Text(when {
+                            head == null -> "Local draft"
+                            project == null -> "Available in cloud"
+                            different -> "Cloud copy available for review"
+                            else -> "Last cloud save ${head.stamp.updatedAt}"
+                        })
+                        Row {
+                            if (project != null) TextButton(enabled = !busy, onClick = {
+                                if (different) action = SyncAction("Replace cloud copy?", "Save this local draft over the cloud copy you reviewed.") {
+                                    model.sync(project,status,true)
+                                    index = cloud.status()
+                                } else perform("Editing metadata saved") {
+                                    model.sync(project,status)
+                                    index = cloud.status()
+                                }
+                            }) { Text("Save to cloud") }
+                            if (head != null) TextButton(enabled = !busy, onClick = { restore(head,null,status) }) { Text("Load latest") }
+                            if (head != null && status.revisions) TextButton(enabled = !busy, onClick = {
+                                loadVersions(head,status,null)
+                            }) { Text("Versions") }
+                        }
+                    }
+                }
             }
         }
+    }
+    viewing?.let { head ->
+        val status = index ?: return@let
+        AlertDialog(onDismissRequest = { viewing = null }, title = { Text("Cloud revisions") },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+                versions.forEach { version ->
+                    TextButton(onClick = { viewing = null; restore(head,version.revision,status) }, enabled = !busy) {
+                        Text("Revision ${version.revision} · ${version.title}\n${version.createdAt}")
+                    }
+                }
+                if (more) TextButton(onClick = { loadVersions(head,status,versions.last().revision) }, enabled = !busy) { Text("Load older revisions") }
+            } }, confirmButton = { TextButton(onClick = { viewing = null }) { Text("Close") } })
+    }
+    action?.let { selected ->
+        AlertDialog(onDismissRequest = { action = null }, title = { Text(selected.title) },
+            text = { Text(selected.detail) }, confirmButton = {
+                TextButton(onClick = { action = null; perform("Project synchronized",selected.execute) }) { Text("Confirm") }
+            }, dismissButton = { TextButton(onClick = { action = null }) { Text("Cancel") } })
     }
 }

@@ -22,3 +22,5 @@ The pending development migration accepts `motion` alongside `photo` and `video`
 ### Architectural tradeoffs
 
 Local atomic JSON avoids migrating functioning draft formats and keeps editing available without sign-in. Hilt, Room, DataStore and WorkManager are future candidates for dependency injection, indexed media catalogs, preferences and durable background exports. Introduce a module when it owns a measurable responsibility and test boundary. [Rendering engine](RENDERING_ENGINE.md) · [Export pipeline](EXPORT_PIPELINE.md)
+
+Android negotiates support through studio_sync_status. On the previous schema, new projects use inserts and updates match the saved timestamp. On the Pro schema, saves and restores check revisions. Bookmarks use the authenticated account ID and project ID. Loading metadata requires source references that this device already knows.

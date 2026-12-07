@@ -79,6 +79,23 @@ class PhotoControlsTest {
             ui.runOnIdle { assertEquals(.75f,project.value.adjustments.grade.exposure,0.0001f) }
             click("Undo")
             ui.runOnIdle { assertEquals(0f,project.value.adjustments.grade.exposure,0.0001f) }
+            click("Retouch")
+            val brushCanvas=ui.onNodeWithTag("Retouch source canvas")
+            brushCanvas.performTouchInput { swipe(center,center+androidx.compose.ui.geometry.Offset(15f,0f)) }
+            ui.runOnIdle {
+                val stroke=project.value.adjustments.retouch.single()
+                assertEquals(.5f,stroke.points.first().x,.02f)
+                assertEquals(.5f,stroke.points.first().y,.02f)
+                assertTrue(stroke.points.last().x > stroke.points.first().x)
+            }
+            click("Undo")
+            ui.runOnIdle { assertTrue(project.value.adjustments.retouch.isEmpty()) }
+            click("Redo")
+            click("Clone")
+            brushCanvas.performTouchInput { click(center) }
+            ui.runOnIdle { assertEquals(1,project.value.adjustments.retouch.size) }
+            brushCanvas.performTouchInput { click(center+androidx.compose.ui.geometry.Offset(10f,0f)) }
+            ui.runOnIdle { assertEquals(.5f,project.value.adjustments.retouch.last().anchor!!.x,.02f) }
             click("Transform")
             click("Rotate 90°")
             ui.runOnIdle { assertEquals(90, project.value.adjustments.rotation) }

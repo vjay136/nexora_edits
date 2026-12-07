@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.SystemClock
 import android.util.LruCache
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import kotlin.math.roundToInt
@@ -58,7 +59,7 @@ private fun timecode(ms: Long) = String.format(Locale.ROOT, "%02d:%02d.%01d", ms
 @Composable
 internal fun VideoDock(player: Player, meter: PreviewMeter, clips: List<Clip>, selected: Int,
     select: (Int) -> Unit, playerHeight: Dp, add: () -> Unit, previous: () -> Unit, next: () -> Unit,
-    canUndo: Boolean, canRedo: Boolean, exportLabel: String, exportEnabled: Boolean, reorder: (Int, Int) -> Unit, export: () -> Unit) {
+    canUndo: Boolean, canRedo: Boolean, batchSelection: Set<Int>, exportLabel: String, exportEnabled: Boolean, trim: (Int, Boolean, Long) -> Unit, reorder: (Int, Int) -> Unit, export: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
         val context = LocalContext.current
         var rendered by remember(player) { mutableStateOf(false) }
@@ -116,7 +117,7 @@ internal fun VideoDock(player: Player, meter: PreviewMeter, clips: List<Clip>, s
         },
             contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             itemsIndexed(clips) { index, clip ->
-                ClipTile(clip, index, index == selected, zoom, { delta -> reorder(index, (index + delta).coerceIn(clips.indices)) }) { select(index) }
+                ClipTile(clip, index, if (batchSelection.isEmpty()) index == selected else index in batchSelection, zoom, { start, shift -> trim(index, start, shift) }, { delta -> reorder(index, (index + delta).coerceIn(clips.indices)) }) { select(index) }
             }
         }
     }
@@ -243,7 +244,7 @@ private fun TimelineScrubber(value: Float, duration: Long, onDrag: (Float) -> Un
 }
 
 @Composable
-private fun ClipTile(clip: Clip, index: Int, selected: Boolean, zoom: Float, move: (Int) -> Unit, select: () -> Unit) {
+private fun ClipTile(clip: Clip, index: Int, selected: Boolean, zoom: Float, trim: (Boolean, Long) -> Unit, move: (Int) -> Unit, select: () -> Unit) {
     val context = LocalContext.current
     val cacheKey = "${clip.source}#${clip.startMs}"
     val frame by produceState<Bitmap?>(initialValue = thumbnailCache.get(cacheKey), cacheKey) {
@@ -262,7 +263,9 @@ private fun ClipTile(clip: Clip, index: Int, selected: Boolean, zoom: Float, mov
     }
     val shape = RoundedCornerShape(7.dp)
     val currentMove by rememberUpdatedState(move)
-    Box(Modifier.height(55.dp).width(((76 + clip.lengthMs / 200).coerceIn(84L, 165L) * zoom).dp)
+    val currentTrim by rememberUpdatedState(trim)
+    val tileWidth = ((76 + clip.lengthMs / 200).coerceIn(84L, 165L) * zoom).dp
+    Box(Modifier.height(55.dp).width(tileWidth)
         .pointerInput(index, zoom) {
             var dx = 0f
             detectDragGesturesAfterLongPress(onDragStart = { dx = 0f }, onDragEnd = {
@@ -283,5 +286,20 @@ private fun ClipTile(clip: Clip, index: Int, selected: Boolean, zoom: Float, mov
         }
         Text("Clip ${index + 1}", Modifier.align(Alignment.BottomStart).padding(4.dp),
             color = Color.White, style = MaterialTheme.typography.labelMedium)
+        if (selected) {
+            for (left in listOf(true, false)) {
+                val align = if (left) Alignment.CenterStart else Alignment.CenterEnd
+                Box(Modifier.align(align).width(14.dp).fillMaxHeight()
+                    .pointerInput(clip, zoom) {
+                        var distance = 0f
+                        detectHorizontalDragGestures(onDragStart = { distance = 0f }, onDragEnd = {
+                            val changeMs = (distance / tileWidth.toPx() * (clip.endMs - clip.startMs)).toLong()
+                            if (changeMs != 0L) currentTrim(left, changeMs)
+                        }) { change, amount -> distance += amount; change.consume() }
+                    }, contentAlignment = align) {
+                    Spacer(Modifier.width(3.dp).height(16.dp).background(Color.White, RoundedCornerShape(2.dp)))
+                }
+            }
+        }
     }
 }

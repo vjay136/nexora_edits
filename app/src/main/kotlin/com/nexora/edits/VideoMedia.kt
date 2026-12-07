@@ -102,7 +102,7 @@ internal fun importAudio(context: Context, uri: Uri): AudioTrack {
     } finally { retriever.release() }
 }
 
-internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> = emptyList(), overlay: VideoOverlay? = null, previewHeight: Int? = null, output: VideoOutput = VideoOutput()): Composition {
+internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> = emptyList(), overlays: List<VideoOverlay> = emptyList(), previewHeight: Int? = null, output: VideoOutput = VideoOutput()): Composition {
     require(clips.isNotEmpty()) { "Add a video clip first" }
     val solo = audioTracks.any { it.solo }
     val edits = clips.map { clip ->
@@ -114,7 +114,8 @@ internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> =
     val timelineMs = clips.sumOf { it.lengthMs }
     for (track in audioTracks) {
         val trackGain = if (track.muted || (solo && !track.solo)) 0f else track.volume
-        val end = minOf(track.durationMs, track.startMs + timelineMs)
+        if(track.offsetMs>=timelineMs)continue
+        val end = minOf(track.endMs, track.startMs + timelineMs-track.offsetMs)
         val media = MediaItem.Builder().setUri(track.source).setClippingConfiguration(
             MediaItem.ClippingConfiguration.Builder().setStartPositionMs(track.startMs).setEndPositionMs(end).build()
         ).build()
@@ -130,37 +131,48 @@ internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> =
             }
         }
         val audio = EditedMediaItem.Builder(media).setDurationUs(track.durationMs * 1000).setRemoveVideo(true)
-            .setEffects(Effects(listOf(gain), emptyList())).build()
-        sequences.add(EditedMediaItemSequence(listOf(audio)))
+            .setEffects(Effects(buildList {
+                add(gain)
+                if(track.fadeInMs>0 || track.fadeOutMs>0) add(TrackEnvelope(end-track.startMs,track.fadeInMs,track.fadeOutMs))
+            }, emptyList())).build()
+        val sequence=EditedMediaItemSequence.Builder()
+        if(track.offsetMs>0)sequence.addGap(track.offsetMs*1000)
+        sequences.add(sequence.addItem(audio).build())
     }
     // Only synthesize audio if this sequence starts silent and gains an audio stream later.
     val firstClip = clips.first()
     val needsLeadingSilence = (!firstClip.hasAudio || firstClip.mute) &&
         clips.drop(1).any { it.hasAudio && !it.mute }
     val finalEffects = Effects(emptyList(), (if (previewHeight == null) output else output.copy(height = previewHeight)).effects())
-    if (overlay == null) return Composition.Builder(sequences).experimentalSetForceAudioTrack(needsLeadingSilence)
+    // The first input is drawn on top and supplies the composition clock.
+    // The project stores the frontmost layer first, followed by its lower layers.
+    val active = overlays.filter { it.visible && it.inMs < timelineMs }
+    if (active.isEmpty()) return Composition.Builder(sequences).experimentalSetForceAudioTrack(needsLeadingSilence)
         .setEffects(finalEffects).build()
-    val overlayItems = mutableListOf<EditedMediaItem>()
-    var remainingMs = timelineMs
-    require(1 + (timelineMs - 1) / overlay.durationMs <= 512) { "Use a longer overlay video for this timeline" }
-    while (remainingMs > 0) {
-        val length = minOf(remainingMs, overlay.durationMs)
-        val overlayClip = Clip(overlay.source, overlay.durationMs, endMs = length)
-        overlayItems += EditedMediaItem.Builder(overlayClip.mediaItem()).setDurationUs(overlay.durationMs * 1000)
-            .setRemoveAudio(true).build()
-        remainingMs -= length
+    val overlaySequences = active.map { overlay ->
+        val items = mutableListOf<EditedMediaItem>()
+        var remaining = timelineMs
+        require(1 + (timelineMs - 1) / overlay.durationMs <= 512) { "Use a longer overlay video for this timeline" }
+        while (remaining > 0) {
+            val length = minOf(remaining, overlay.durationMs)
+            val clip = Clip(overlay.source, overlay.durationMs, endMs = length)
+            items += EditedMediaItem.Builder(clip.mediaItem()).setDurationUs(overlay.durationMs * 1000).setRemoveAudio(true).build()
+            remaining -= length
+        }
+        EditedMediaItemSequence(items)
     }
-    // Media3 draws the first sequence last and derives timing from that input.
-    sequences.add(0, EditedMediaItemSequence(overlayItems))
+    sequences.addAll(0, overlaySequences)
     val settings = object : VideoCompositorSettings {
-        override fun getOutputSize(inputSizes: List<Size>): Size = inputSizes.getOrElse(1) { inputSizes.first() }
+        override fun getOutputSize(inputSizes: List<Size>): Size = inputSizes.getOrElse(active.size) { inputSizes.first() }
         override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
             return StaticOverlaySettings.Builder().apply {
-                if (inputId == 0) {
-                    val side = if (overlay.left) -1f else 1f
-                    setOverlayFrameAnchor(side, 1f)
-                    setBackgroundFrameAnchor(side * .95f, .95f)
-                    setScale(overlay.scale, overlay.scale)
+                active.getOrNull(inputId)?.let { layer ->
+                    val x = if (layer.left) -1f else 1f
+                    val y = if (layer.bottom) -1f else 1f
+                    setOverlayFrameAnchor(x, y)
+                    setBackgroundFrameAnchor(x * .95f, y * .95f)
+                    setScale(layer.scale, layer.scale)
+                    setAlphaScale(if (presentationTimeUs / 1000 in layer.inMs until layer.outMs) layer.opacity else 0f)
                 }
             }.build()
         }

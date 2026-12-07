@@ -30,7 +30,7 @@ class VideoRenderTest {
         try {
             instrumentation.context.assets.open("timeline.mp4").use { input -> source.outputStream().use { input.copyTo(it) } }
             val raw = readClip(context, Uri.fromFile(source))
-            val clip = raw.copy(style = ClipStyle(speed = 2f, gain = .8f, motion = listOf(
+            val clip = raw.copy(style = ClipStyle(speed = 2f, gain = .8f, exit = TransitionEdge(CutTransition.DIP_BLACK, 250), motion = listOf(
                 MotionPoint(0, Transform(opacity = 0f)), MotionPoint(650, Transform(opacity = 0f)),
                 MotionPoint(900, Transform()), MotionPoint(1500, Transform()))))
             val profile = VideoOutput(height = 240, fpsLimit = 24, bitrate = 1000000)
@@ -69,6 +69,8 @@ class VideoRenderTest {
                 val black = average(requireNotNull(reader.getFrameAtTime(100000, MediaMetadataRetriever.OPTION_CLOSEST)))
                 val visible = average(requireNotNull(reader.getFrameAtTime(700000, MediaMetadataRetriever.OPTION_CLOSEST)))
                 assertTrue("Expected black and visible frames, measured $black and $visible", black < 12 && visible > black + 20)
+                val lastFade = average(requireNotNull(reader.getFrameAtTime((clip.lengthMs - 55) * 1000, MediaMetadataRetriever.OPTION_CLOSEST)))
+                assertTrue("Dip to black failed: last=$lastFade, before=$visible", lastFade < visible * .55f)
                 val saved = readClip(context, Uri.fromFile(output))
                 assertTrue("Speed-adjusted audio was silent", measurePreview(Project(title = "Rendered motion", clips = listOf(saved))) > .004f)
             } finally { reader.release() }

@@ -1,0 +1,105 @@
+package com.nexora.edits
+
+import android.content.ContentValues
+import android.content.Context
+import android.net.Uri
+import android.provider.MediaStore
+import android.util.AtomicFile
+import androidx.media3.transformer.*
+import androidx.work.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+internal const val EXPORT_QUEUE="studio-export-queue"
+
+private fun queueFile(context: Context, id: UUID): File =
+    File(File(context.filesDir,"export-queue").apply {mkdirs()}, "$id.json")
+
+internal suspend fun enqueueDraft(context: Context,project:Project): UUID=withContext(Dispatchers.IO) {
+    val request=OneTimeWorkRequestBuilder<StudioExportWorker>().addTag(EXPORT_QUEUE)
+        .addTag("title="+project.title.take(80)).setConstraints(Constraints.Builder().setRequiresStorageNotLow(true).build()).build()
+    val file=AtomicFile(queueFile(context,request.id))
+    val stream=file.startWrite()
+    try {stream.write(Projects(context).document(project).toString().toByteArray());file.finishWrite(stream)}
+    catch(e:Exception){file.failWrite(stream);throw e}
+    try {WorkManager.getInstance(context).enqueue(request).result.get()}
+    catch(e:Exception){file.delete();throw e}
+    request.id
+}
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+class StudioExportWorker(context:Context,params:WorkerParameters):CoroutineWorker(context,params) {
+    companion object { private val render=Mutex() }
+    override suspend fun doWork():Result=withContext(Dispatchers.IO) {
+        val snapshot=queueFile(applicationContext,id)
+        val temp=File(applicationContext.cacheDir,"queue-$id.mp4")
+        var uri:Uri?=null
+        try {
+            render.withLock {
+                val doc=Projects(applicationContext).decodeLocal(JSONObject(AtomicFile(snapshot).readFully().decodeToString()))
+                val video=doc.motion==null && doc.photo==null
+                val mime=if(video)"video/mp4" else if(doc.motion!=null)"image/gif" else "image/png"
+                val extension=mime.substringAfter('/')
+                val collection=if(video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                val resolver=applicationContext.contentResolver
+                val prefix=doc.title.replace(Regex("[^\\p{L}\\p{N} _-]"),"_").take(48)
+                val name="$prefix-$id.$extension"
+                val relative=(if(video)"Movies" else "Pictures")+"/Nexora Edits/"
+                val storage=MediaStore.setIncludePending(collection)
+                val existing=resolver.query(storage,arrayOf("_id","is_pending"),"_display_name=? AND relative_path=?",arrayOf(name,relative),null)?.use { rows->
+                    if(rows.moveToFirst()) android.content.ContentUris.withAppendedId(collection,rows.getLong(0)) to rows.getInt(1) else null
+                }
+                if(existing?.second==0) return@withLock Result.success(workDataOf("uri" to existing.first.toString()))
+                val destination=existing?.first ?: requireNotNull(resolver.insert(collection,ContentValues().apply {
+                    put("_display_name",name);put("mime_type",mime);put("relative_path",relative);put("is_pending",1)
+                }))
+                uri=destination
+                requireNotNull(resolver.openOutputStream(destination,"wt")).buffered().use {out->
+                    when {
+                        doc.motion!=null -> {
+                            val assets=doc.motion.layers.filter {it.source.isNotEmpty()}.associate {it.source to loadMotionMedia(applicationContext,it.source,it.kind)}
+                            writeMotionGif(doc.motion,15,true,out,assets)
+                        }
+                        doc.photo!=null -> {
+                            val source=decodePhoto(applicationContext,doc.photo,4096,export=true)
+                            val bitmap=try {renderPhoto(source,doc.adjustments,applicationContext)} finally {source.recycle()}
+                            try {check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out))}finally{bitmap.recycle()}
+                        }
+                        else -> {
+                            temp.delete()
+                            renderVideo(doc,temp)
+                            temp.inputStream().use {it.copyTo(out)}
+                        }
+                    }
+                }
+                currentCoroutineContext().ensureActive()
+                check(resolver.update(destination,ContentValues().apply {put("is_pending",0)},null,null)==1)
+                uri=null
+                Result.success(workDataOf("uri" to destination.toString()))
+            }
+        } catch(e:CancellationException) {
+            uri?.let {applicationContext.contentResolver.delete(it,null,null)}
+            throw e
+        } catch(e:Exception) {
+            uri?.let {applicationContext.contentResolver.delete(it,null,null)}
+            Result.failure(workDataOf("error" to (e.message ?: "Export failed").take(250)))
+        } finally {temp.delete()}
+    }
+
+    private suspend fun renderVideo(project:Project,file:File)=withContext(Dispatchers.Main.immediate) {
+        suspendCancellableCoroutine<Unit> {cont->
+            val engine=timelineEncoder(applicationContext,project.clips,project.videoOutput).addListener(object: Transformer.Listener {
+                override fun onCompleted(composition: Composition, exportResult: ExportResult){if(cont.isActive)cont.resume(Unit)}
+                override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException){if(cont.isActive)cont.resumeWithException(exportException)}
+            }).build()
+            cont.invokeOnCancellation {android.os.Handler(android.os.Looper.getMainLooper()).post {engine.cancel()}}
+            engine.start(videoComposition(project.clips,project.audioTracks,project.overlays,output=project.videoOutput),file.absolutePath)
+        }
+    }
+}

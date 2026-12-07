@@ -1,0 +1,90 @@
+package com.nexora.edits
+
+import android.graphics.*
+import com.nexora.editing.*
+import kotlin.math.*
+import org.json.JSONArray
+import org.json.JSONObject
+
+internal const val MAX_RETOUCH_STROKES = 120
+internal const val MAX_BRUSH_POINTS = 512
+private fun BrushPoint.json() = JSONArray().put(x.toDouble()).put(y.toDouble())
+private fun JSONArray.point(): BrushPoint? {
+    val x = optDouble(0)
+    val y = optDouble(1)
+    return if (x in 0.0..1.0 && y in 0.0..1.0) BrushPoint(x.toFloat(), y.toFloat()) else null
+}
+
+internal fun encodeRetouch(strokes: List<RetouchStroke>) = JSONArray().apply {
+    strokes.forEach { stroke ->
+        put(JSONObject().put("mode", stroke.mode.name).put("radius", stroke.radius.toDouble())
+            .put("strength", stroke.strength.toDouble()).put("anchor", stroke.anchor?.json())
+            .put("points", JSONArray().apply { stroke.points.forEach { put(it.json()) } }))
+    }
+}
+
+internal fun decodeRetouch(json: JSONArray?) = buildList {
+    if (json == null) return@buildList
+    for (i in 0 until min(json.length(), MAX_RETOUCH_STROKES)) {
+        val obj = json.optJSONObject(i) ?: continue
+        val mode = BrushMode.entries.find { it.name == obj.optString("mode") } ?: continue
+        val radius = obj.optDouble("radius")
+        val strength = obj.optDouble("strength")
+        val path = obj.optJSONArray("points") ?: continue
+        if (radius !in .002..0.251 || strength !in 0.0..1.0 || path.length() !in 1..MAX_BRUSH_POINTS) continue
+        val points = (0 until path.length()).mapNotNull { path.optJSONArray(it)?.point() }
+        val anchor = obj.optJSONArray("anchor")?.point()
+        if (points.size == path.length() && (mode != BrushMode.Clone || anchor != null))
+            add(RetouchStroke(mode, radius.toFloat(), strength.toFloat(), points, anchor))
+    }
+}
+
+internal fun renderRetouch(source: Bitmap, strokes: List<RetouchStroke>): Bitmap {
+    if (strokes.isEmpty()) return source
+    val result = source.copy(Bitmap.Config.ARGB_8888, true)
+    val canvas = Canvas(result)
+    for (s in strokes) {
+        if (s.points.isEmpty() || s.strength <= 0f) continue
+        val w = result.width.toFloat()
+        val h = result.height.toFloat()
+        val radius = max(.5f, s.radius * min(w, h))
+        val head = s.points.first()
+        val path = Path().apply {
+            moveTo(head.x*w, head.y*h)
+            for (i in 1 until s.points.size) lineTo(s.points[i].x*w, s.points[i].y*h)
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            strokeWidth = 2*radius
+            maskFilter = BlurMaskFilter(max(.2f, radius*.16f), BlurMaskFilter.Blur.NORMAL)
+            color = if (s.mode == BrushMode.Dodge) Color.WHITE else Color.BLACK
+            alpha = (255*s.strength*(if (s.mode == BrushMode.Clone) 1f else .65f)).roundToInt()
+            blendMode = BlendMode.SRC_ATOP
+        }
+        var sample: Bitmap? = null
+        if (s.mode == BrushMode.Clone) {
+            val anchor = s.anchor ?: continue
+            val dx = (anchor.x-head.x)*w
+            val dy = (anchor.y-head.y)*h
+            val margin = radius*2+2f
+            val left = floor(s.points.minOf { it.x }*w + dx-margin).toInt().coerceIn(0,result.width-1)
+            val top = floor(s.points.minOf { it.y }*h + dy-margin).toInt().coerceIn(0,result.height-1)
+            val right = ceil(s.points.maxOf { it.x }*w + dx+margin).toInt().coerceIn(left+1,result.width)
+            val bottom = ceil(s.points.maxOf { it.y }*h + dy+margin).toInt().coerceIn(top+1,result.height)
+            // Freeze the sampled pixels before painting so overlapping clone paths cannot feed back.
+            val captured = Bitmap.createBitmap(result, left, top, right-left, bottom-top)
+            sample = if (captured === result) captured.copy(Bitmap.Config.ARGB_8888,false) else captured
+            paint.shader = BitmapShader(sample, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                setLocalMatrix(Matrix().apply { setTranslate(left-dx,top-dy) })
+            }
+        }
+        if (s.points.size == 1) {
+            paint.style = Paint.Style.FILL
+            canvas.drawCircle(head.x*w, head.y*h, radius, paint)
+        } else canvas.drawPath(path,paint)
+        sample?.recycle()
+    }
+    return result
+}

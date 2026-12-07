@@ -127,6 +127,7 @@ private fun NexoraStudio(model: StudioModel) {
                     VideoStudio(active, model.canUndo, model.canRedo, width, model::commit, model::undo, model::redo,
                         { videoPicker.launch(arrayOf("video/*")) }, { exported = it to "video/mp4" }, { message = it })
                 }
+                page == "Queue" -> ExportQueue(model,width){message=it}
                 page == "Library" -> LibraryScreen(model, width) { message = it }
                 page == "Sync" -> SyncScreen(model, width) { page = "Account" }
                 page == "Account" -> AccountScreen(model.cloud, width) { message = it }
@@ -151,6 +152,7 @@ private fun NexoraStudio(model: StudioModel) {
                         EditorActions {
                             OutlinedButton(onClick = { page = "Library" }) { Text("Media library") }
                             OutlinedButton(onClick = { page = "Sync" }) { Text("Cloud sync") }
+                            OutlinedButton({page="Queue"}) {Text("Export queue")}
                         }
                     }
                     item {

@@ -178,6 +178,16 @@ test('motion documents, immutable version history, stale saves, owner restore an
     await assert.rejects(db.query("update public.project_versions set document='{}' where project_id=$1",[project]),/permission denied/);
     await login(other);
     assert.equal((await db.query("select revision from public.project_versions where project_id=$1",[project])).rows.length,0);
+    const history = async before => (await db.query("select public.studio_project_history($1,$2) as result",[project,before])).rows[0].result.versions;
+    assert.deepEqual(await history(null),[]);
+    await login(owner);
+    const status = (await db.query("select public.studio_sync_status() as result")).rows[0].result;
+    assert.equal(status.revisions,true);
+    assert.equal(status.projects[0].revision,3);
+    assert.equal(status.projects[0].kind,'motion');
+    assert.deepEqual((await history(null)).map(row=>row.revision),[3,2,1]);
+    assert.deepEqual((await history(2)).map(row=>row.revision),[1]);
+    await login(other);
     await assert.rejects(restore(3),/Revision unavailable/);
     await assert.rejects(save({frames:10},3),/revision changed/);
     await db.exec('reset role; set role anon');

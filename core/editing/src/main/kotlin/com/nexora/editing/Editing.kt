@@ -30,7 +30,13 @@ data class PhotoEdit(
     val lutId: String = "",
     val lutName: String = "",
     val lutStrength: Float = 1f,
+    val retouch: List<RetouchStroke> = emptyList(),
 )
+
+enum class BrushMode { Clone, Dodge, Burn }
+data class BrushPoint(val x: Float, val y: Float)
+data class RetouchStroke(val mode: BrushMode, val radius: Float, val strength: Float,
+    val points: List<BrushPoint>, val anchor: BrushPoint? = null)
 
 data class Clip(
     val source: String,

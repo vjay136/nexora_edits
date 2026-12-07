@@ -74,6 +74,9 @@ class VideoControlsTest {
             click("Cut")
             click("Move earlier")
             ui.runOnIdle { assertTrue(state.value.clips[0].mute); assertEquals(0f, state.value.clips[0].saturation) }
+            click("Dip to black")
+            ui.runOnIdle { assertEquals(state.value.clips[0].style.exit, state.value.clips[1].style.entrance) }
+            click("Hard cut")
             click("Add marker")
             click("Copy clip")
             click("Paste clip")

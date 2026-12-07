@@ -124,13 +124,14 @@ class MediaPipelineTest {
             AudioTrack(original.source, "Voice", original.durationMs, .5f),
             AudioTrack(original.source, "Bed", original.durationMs, .25f, 250),
         ) else emptyList()
-        val overlay = if (multitrack) VideoOverlay(original.source, original.durationMs) else null
+        val overlays = if (multitrack) listOf(VideoOverlay(original.source, original.durationMs),
+            VideoOverlay(original.source, original.durationMs, left = true, bottom = true, name = "Lower left")) else emptyList()
         val completed = CountDownLatch(1)
         var error: Throwable? = null
         var transformer: Transformer? = null
         try {
             if (multitrack) {
-                val preview = Project(title = "Timeline mix", clips = listOf(right, left), audioTracks = audio, overlay = overlay)
+                val preview = Project(title = "Timeline mix", clips = listOf(right, left), audioTracks = audio, overlays = overlays)
                 assertTrue("Mixed preview PCM was silent", measurePreview(preview) > .008f)
             }
             instrumentation.runOnMainSync {
@@ -142,7 +143,7 @@ class MediaPipelineTest {
                             completed.countDown()
                         }
                     }).build()
-                requireNotNull(transformer).start(videoComposition(listOf(right, left), audio, overlay), output.absolutePath)
+                requireNotNull(transformer).start(videoComposition(listOf(right, left), audio, overlays), output.absolutePath)
             }
             assertTrue("Encoder timed out", completed.await(90, TimeUnit.SECONDS))
             error?.let { throw AssertionError("Media3 export failed", it) }
@@ -170,7 +171,13 @@ class MediaPipelineTest {
                             val sample = frame.getPixel(x, y)
                             if (abs(Color.red(sample) - Color.green(sample)) > 35 || abs(Color.green(sample) - Color.blue(sample)) > 35) colored++
                         }
-                        assertTrue("Colored picture-in-picture content missing", colored > 30)
+                        assertTrue("Upper right video layer missing", colored > 30)
+                            var lower = 0
+                            for (x in 0 until frame.width / 3) for (y in frame.height * 2 / 3 until frame.height) {
+                                val sample = frame.getPixel(x, y)
+                                if (abs(Color.red(sample) - Color.green(sample)) > 35 || abs(Color.green(sample) - Color.blue(sample)) > 35) lower++
+                            }
+                            assertTrue("Lower left video layer missing", lower > 30)
                     }
                 } finally { retriever.release() }
             } finally { context.contentResolver.delete(uri, null, null) }

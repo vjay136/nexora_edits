@@ -51,18 +51,26 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
         if (uri != null) runCatching { commit(project.copy(audioTracks = tracks + importAudio(context, uri))) }
             .onFailure { report(it.message ?: "Could not add audio") }
     }
-    val overlay = project.overlay
+    val overlays = project.overlays
+    var replaceLayer by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(-1) }
     val overlayPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             val item = readClip(context, uri)
-            val next = VideoOverlay(item.source, item.durationMs)
+            val next = overlays.toMutableList()
+            if (replaceLayer in next.indices) {
+                next[replaceLayer] = next[replaceLayer].copy(source = item.source, durationMs = item.durationMs)
+            } else {
+                require(next.size < 4) { "Four overlay layers are already in use." }
+                next.add(0, VideoOverlay(item.source, item.durationMs, left = next.size % 2 == 1,
+                    bottom = next.size >= 2, name = "Overlay ${next.size + 1}"))
+            }
             videoComposition(clips, tracks, next)
-            commit(project.copy(overlay = next))
+            commit(project.copy(overlays = next))
         }.onFailure { report(it.message ?: "Could not add video overlay") }
     }
-    val meter = remember(clips, tracks, overlay) { PreviewMeter() }
-    val player = remember(clips, tracks, overlay) { previewPlayer(context, project, meter) }
+    val meter = remember(clips, tracks, overlays) { PreviewMeter() }
+    val player = remember(clips, tracks, overlays) { previewPlayer(context, project, meter) }
     var resumePosition by remember { mutableLongStateOf(0L) }
     var resumePlaying by remember { mutableStateOf(false) }
     var tool by remember { mutableStateOf("Cut") }
@@ -71,6 +79,8 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
     var output by remember { mutableStateOf<File?>(null) }
     var outputDialog by remember { mutableStateOf(false) }
     var clipboard by remember { mutableStateOf<Clip?>(null) }
+    var batchSelection by remember(clips) { mutableStateOf(setOf<Int>()) }
+    var multiSelect by remember { mutableStateOf(false) }
     var snap by remember { mutableStateOf(false) }
     var progress by remember { mutableIntStateOf(-1) }
     LaunchedEffect(transformer) {
@@ -152,7 +162,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                     }
                 }).build()
             transformer = engine
-            engine.start(videoComposition(clips, tracks, overlay, output = settings), file.absolutePath)
+            engine.start(videoComposition(clips, tracks, overlays, output = settings), file.absolutePath)
         } catch (e: Exception) {
             transformer?.cancel()
             transformer = null
@@ -169,10 +179,18 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
     val dock: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { height ->
         VideoDock(player, meter, clips, index, { target ->
             selection = target
+            if (multiSelect) batchSelection = if (target in batchSelection) batchSelection - target else batchSelection + target
             player.seekTo(clips.take(target).sumOf { it.lengthMs })
-        }, height, add, undo, redo, canUndo, canRedo,
+        }, height, add, undo, redo, canUndo, canRedo, if (multiSelect) batchSelection else emptySet(),
             when { publishing -> "Saving…"; transformer != null -> if (progress < 0) "Cancel export" else "Cancel · $progress%"; else -> "Export MP4" },
-            clips.isNotEmpty() && !publishing, { from, to ->
+            clips.isNotEmpty() && !publishing, { target, start, delta ->
+                val item = clips[target]
+                val raw = (if (start) item.startMs else item.endMs) + delta
+                val time = if (snap) item.style.closestMarker(raw, 150) else raw
+                val revised = if (start) item.copy(startMs = time.coerceIn(0, item.endMs - 1))
+                    else item.copy(endMs = time.coerceIn(item.startMs + 1, item.durationMs))
+                update(clips.toMutableList().apply { set(target, revised) })
+            }, { from, to ->
                 if (from != to) {
                     update(clips.toMutableList().apply { add(to, removeAt(from)) })
                     selection = to
@@ -255,6 +273,26 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         { player.seekTo(clipOffset + it) }, { replace(clip.copy(style = it)) })
                 }
                 if (tool == "Cut") {
+                    if (clips.size > 1) {
+                        EditorActions {
+                            FilterChip(multiSelect, {
+                                multiSelect = !multiSelect
+                                batchSelection = if (multiSelect) setOf(index) else emptySet()
+                            }, { Text("Select multiple") })
+                            if (multiSelect) {
+                                TextButton({
+                                    update(clips.filterIndexed { i, _ -> i !in batchSelection })
+                                    multiSelect = false
+                                }, enabled = batchSelection.isNotEmpty()) { Text("Delete selected (${batchSelection.size})") }
+                                TextButton({
+                                    val copied = clips.filterIndexed { i, _ -> i in batchSelection }
+                                    val at = (batchSelection.maxOrNull() ?: index) + 1
+                                    update(clips.toMutableList().apply { addAll(at, copied) })
+                                    multiSelect = false
+                                }, enabled = batchSelection.isNotEmpty() && clips.size + batchSelection.size <= 30) { Text("Duplicate selected") }
+                            }
+                        }
+                    }
                     EditorActions {
                         TextButton({ clipboard = clip }, enabled = clip != null) { Text("Copy clip") }
                         TextButton({ clipboard = clip; update(clips.filterIndexed { i, _ -> i != index }) }, enabled = clip != null) { Text("Cut clip") }
@@ -322,22 +360,10 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         onValueChangeFinished = { replace(clip.copy(contrast = contrast)) })
                 }
                 if (tool == "Overlay") {
-                    Heading("Video overlay", "A second video can loop as a picture-in-picture layer.")
-                    EditorActions {
-                        OutlinedButton({ overlayPicker.launch(arrayOf("video/*")) }, enabled = clips.isNotEmpty()) {
-                            Text(if (overlay == null) "Add overlay video" else "Replace overlay")
-                        }
-                        if (overlay != null) TextButton({ commit(project.copy(overlay = null)) }) { Text("Remove overlay") }
-                    }
-                    if (overlay != null) {
-                        var size by remember(overlay) { mutableFloatStateOf(overlay.scale) }
-                        Text("Overlay size  ${(size * 100).toInt()}%")
-                        Slider(size, { size = it }, valueRange = .15f..0.8f,
-                            onValueChangeFinished = { commit(project.copy(overlay = overlay.copy(scale = size))) })
-                        OutlinedButton({ commit(project.copy(overlay = overlay.copy(left = !overlay.left))) }) {
-                            Text(if (overlay.left) "Move overlay right" else "Move overlay left")
-                        }
-                    }
+                    VideoLayersPanel(overlays, clips.sumOf { it.lengthMs }, { requested ->
+                        replaceLayer = requested
+                        overlayPicker.launch(arrayOf("video/*"))
+                    }, { commit(project.copy(overlays = it)) })
                 }
                 if (tool == "Audio") {
                     if (clip != null) {
@@ -367,8 +393,20 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         Slider(pan,{pan=it},valueRange=-1f..1f,onValueChangeFinished={updateTrack(track.copy(pan=pan))})
                         Slider(gain, { gain = it }, onValueChangeFinished = { updateTrack(track.copy(volume = gain)) })
                         Text("Start from  ${"%.2f".format(start / 1000f)} s")
-                        Slider(start, { start = it }, valueRange = 0f..maxOf(1f, (track.durationMs - 1).toFloat()),
-                            onValueChangeFinished = { updateTrack(track.copy(startMs = start.toLong().coerceIn(0, track.durationMs - 1))) })
+                        Slider(start, { start = it }, valueRange = 0f..maxOf(1f, (track.endMs - 1).toFloat()),
+                            onValueChangeFinished = { updateTrack(track.copy(startMs = start.toLong().coerceIn(0, track.endMs - 1))) })
+                        AudioTimingControls(track, clips.sumOf {it.lengthMs}, ::updateTrack)
+                        TextButton({
+                            val split=player.currentPosition-track.offsetMs
+                            if(split !in 1 until (track.endMs-track.startMs))report("Move the playhead into this track before splitting.")
+                            else {
+                                val cut=track.startMs+split
+                                val updated=tracks.toMutableList()
+                                updated[trackIndex]=track.copy(endMs=cut,fadeOutMs=0)
+                                updated.add(trackIndex+1,track.copy(startMs=cut,offsetMs=track.offsetMs+split,fadeInMs=0))
+                                commit(project.copy(audioTracks=updated))
+                            }
+                        },enabled=tracks.size<4){Text("Split audio at playhead")}
                         TextButton({ commit(project.copy(audioTracks = tracks.toMutableList().apply { removeAt(trackIndex) })) }) {
                             Text("Remove audio track ${trackIndex + 1}")
                         }

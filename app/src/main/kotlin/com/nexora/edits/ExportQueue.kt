@@ -1,0 +1,69 @@
+package com.nexora.edits
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.work.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+@Composable
+internal fun ExportQueue(model:StudioModel,modifier:Modifier,report:(String)->Unit) {
+    val ctx=LocalContext.current
+    val scope=rememberCoroutineScope()
+    val manager=remember{WorkManager.getInstance(ctx)}
+    val jobs by remember {manager.getWorkInfosByTagFlow(EXPORT_QUEUE)}.collectAsState(emptyList())
+    var adding by remember{mutableStateOf(false)}
+    var selected by remember{mutableStateOf(setOf<String>())}
+    var submitting by remember{mutableStateOf(false)}
+    LazyColumn(modifier.padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        item {Heading("Export queue","Queue a saved version for background rendering. Output goes to your Nexora Edits gallery album.")}
+        item {Button({adding=true},enabled=model.projects.isNotEmpty()){Text("Queue projects")}}
+        if(jobs.isEmpty())item{Text("No queued exports")}
+        items(jobs,key={it.id}) {job->
+            val title=job.tags.find {it.startsWith("title=")}?.removePrefix("title=") ?: "Export"
+            val label=when(job.state){
+                WorkInfo.State.ENQUEUED->"Queued";WorkInfo.State.RUNNING->"Rendering";WorkInfo.State.SUCCEEDED->"Saved"
+                WorkInfo.State.FAILED->job.outputData.getString("error") ?: "Failed"
+                WorkInfo.State.BLOCKED->"Waiting";WorkInfo.State.CANCELLED->"Cancelled"
+            }
+            ListItem(headlineContent={Text(title)},supportingContent={Text(label)},trailingContent={
+                if(!job.state.isFinished) TextButton({manager.cancelWorkById(job.id)}){Text("Cancel")}
+                else if(job.state==WorkInfo.State.SUCCEEDED)TextButton({
+                    runCatching {ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(job.outputData.getString("uri"))).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))}
+                        .onFailure{report("No viewer available")}
+                }){Text("Open")} else TextButton({
+                    scope.launch {runCatching {retryQueued(ctx,job)}.onFailure {report(it.message ?: "Retry failed")}}
+                }){Text("Retry")}
+            })
+        }
+    }
+    if(adding)AlertDialog(onDismissRequest={if(!submitting)adding=false},title={Text("Queue saved projects")},text={
+        Column {
+            Text("Photo · PNG up to 4096 px. Animation · 15 fps GIF. Video · saved export profile.")
+            LazyColumn(Modifier.heightIn(max=260.dp)) {items(model.projects,key={it.id}) {p->
+                FilterChip(p.id in selected,{selected=if(p.id in selected) selected-p.id else selected+p.id},{Text(p.title)})
+            }}
+        }
+    },confirmButton={Button({
+        submitting=true
+        scope.launch {
+            try { for(p in model.projects.filter {it.id in selected}){enqueueDraft(ctx,p);selected=selected-p.id};adding=false }
+            catch(e:Exception){report(e.message ?: "Could not queue export")}finally{submitting=false}
+        }
+    },enabled=selected.isNotEmpty() && !submitting){Text("Queue selected")}},dismissButton={TextButton({adding=false},enabled=!submitting){Text("Close")}})
+}
+
+private suspend fun retryQueued(context: Context,job:WorkInfo)=withContext(Dispatchers.IO){
+    val file=java.io.File(context.filesDir,"export-queue/${job.id}.json")
+    enqueueDraft(context,Projects(context).decodeLocal(JSONObject(android.util.AtomicFile(file).readFully().decodeToString())))
+}

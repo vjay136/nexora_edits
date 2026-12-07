@@ -57,8 +57,10 @@ internal fun renderPhoto(source: Bitmap, edit: PhotoEdit, context: Context? = nu
         setScale(if (edit.flipped) -1f else 1f, 1f)
         postRotate(edit.rotation + edit.straighten)
     }
-    val rotated = Bitmap.createBitmap(source, (source.width - width) / 2, (source.height - height) / 2,
+    val retouched = renderRetouch(source, edit.retouch)
+    val rotated = Bitmap.createBitmap(retouched, (source.width - width) / 2, (source.height - height) / 2,
         width, height, transform, true)
+    if (retouched !== source && retouched !== rotated) retouched.recycle()
     val transformed = if (edit.straighten == 0f) rotated else {
         val radians = Math.toRadians(kotlin.math.abs(edit.straighten.toDouble()))
         val sin = kotlin.math.sin(radians)
