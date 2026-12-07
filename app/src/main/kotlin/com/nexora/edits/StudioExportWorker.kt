@@ -79,9 +79,9 @@ class StudioExportWorker(context:Context,params:WorkerParameters):CoroutineWorke
     override suspend fun doWork():Result=withContext(Dispatchers.IO) {
         val snapshot=queueFile(applicationContext,id)
         val temp=File(applicationContext.cacheDir,"queue-$id.mp4")
-        var uri:Uri?=null
-        try {
-            render.withLock {
+        render.withLock {
+            var uri:Uri?=null
+            try {
                 val doc=Projects(applicationContext).decodeLocal(JSONObject(AtomicFile(snapshot).readFully().decodeToString()))
                 if(doc.clips.sumOf { it.lengthMs } >= 60_000L || doc.motion?.let { it.width.toLong()*it.height*it.duration >= 2_000_000_000L } == true) {
                     setForeground(exportNotification(doc.title))
@@ -123,14 +123,15 @@ class StudioExportWorker(context:Context,params:WorkerParameters):CoroutineWorke
                 check(resolver.update(destination,ContentValues().apply {put("is_pending",0)},null,null)==1)
                 uri=null
                 Result.success(workDataOf("uri" to destination.toString()))
+            } catch(e:CancellationException) {
+                throw e
+            } catch(e:Exception) {
+                Result.failure(workDataOf("error" to (e.message ?: "Export failed").take(250)))
+            } finally {
+                uri?.let { applicationContext.contentResolver.delete(it,null,null) }
+                temp.delete()
             }
-        } catch(e:CancellationException) {
-            uri?.let {applicationContext.contentResolver.delete(it,null,null)}
-            throw e
-        } catch(e:Exception) {
-            uri?.let {applicationContext.contentResolver.delete(it,null,null)}
-            Result.failure(workDataOf("error" to (e.message ?: "Export failed").take(250)))
-        } finally {temp.delete()}
+        }
     }
 
     private suspend fun renderVideo(project:Project,file:File)=withContext(Dispatchers.Main.immediate) {
