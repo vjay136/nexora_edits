@@ -21,6 +21,8 @@ android {
         buildConfigField("String", "SUPABASE_URL", "\"$url\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"$key\"")
     }
+    // Install the Pro pilot alongside the older CI-signed app so existing drafts remain accessible.
+    buildTypes.getByName("debug") { applicationIdSuffix = ".pro" }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }

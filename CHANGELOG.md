@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 Pro development build
+
+- Create layered motion projects, place keyframes, import animated GIFs, and render animated gallery exports.
+- Mix stills, video, audio and timed overlays. Edit speed, transition edges, transforms, source captions and frame freezes.
+- Grade photos with curves, HSL and .cube LUTs. Paint clone, dodge and burn strokes. Style and rotate text layers.
+- Queue frozen project snapshots for background export, restore local revisions, record voiceover and use device-local narration.
+- Search and favorite assets, capture camera media, and inspect source metadata. The debug package installs separately from the original pilot.
+
 ## 0.3.0
 
 - The photo and video viewers stay on screen while tools scroll. Landscape uses a side-by-side workspace.

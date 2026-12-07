@@ -1,6 +1,8 @@
-# Nexora Edits
+# Nexora Edits Pro
 
 Nexora is a native Android photo and video editing studio. Open the root project in Android Studio using JDK 17 and Android SDK 35. Android 10 or later is required. Local editing is available offline. Cloud sync and AI require a verified Supabase account and a configured backend.
+
+The 0.4.0 debug pilot installs alongside the earlier Nexora Edits APK. Android isolates drafts and sessions between the two apps. Import source media through the system picker. The release build retains the original application ID. [Pro specification coverage](docs/PRO_SPEC_COVERAGE.md)
 
 ## Build
 
