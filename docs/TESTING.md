@@ -1,5 +1,13 @@
 # Test coverage
 
+## 0.6.0 Android pilot
+
+Release commit `ea4591b` passed 77 Android 15 instrumentation tests, 35 editing-engine JVM tests, 33 database and gateway tests, and one web dashboard test. There were zero failed or skipped Android tests. Phone layout cases exercised a 240 dp photo inspector, a 300 dp workspace at 165% text, and a 320 dp video editor at 125% text. Device tests decoded exported H.264 frames, AAC audio, gallery images, GIFs and extracted WAV samples.
+
+The debug APK is 34,689,356 bytes. Its SHA-256 is `bb885a3ca8c05346857133327558bab32a34d1f19234b86174a32fe7a922e707`. Version code 7 uses the separate debug application ID `com.nexora.edits.pro.pilot06`. Source bundles can transfer drafts from 0.5.0. Live model output, physical-device performance and 10,000-user concurrency remain unverified. The coverage tracker records 433 implemented, 162 partial and 194 open capabilities. Each implemented row identifies a reachable path. The automated suites exercise groups of related capabilities.
+
+[Android test run](https://github.com/vjay136/nexora_edits/actions/runs/47780785590) · [Backend and web test run](https://github.com/vjay136/nexora_edits/actions/runs/47780785755)
+
 ## 0.6.0 cloud and operator acceptance
 
 The PostgreSQL and gateway suite passed 33 tests. A synthetic private project ZIP on the production project passed owner upload, ordered listing, byte-identical SHA-256 download and deletion. A separate ordinary account could neither list nor download it. The support-request check passed submission, replay idempotence, owner listing, cross-account isolation and operator denial. Each test removed and verified the absence of its temporary accounts. Local PostgreSQL tests also checked operator replies, immutable ticket resolution, private notifications, permitted read-state updates and service-only audit records.
@@ -41,3 +49,5 @@ The API 35 emulator passed all 11 photo instrumentation cases in the December 7 
 The later API 35 run passed all 12 photo instrumentation cases, including a selective-blur sample across a black/white edge and export with grain and fade. [Test reports](https://github.com/vjay136/nexora_edits/actions/runs/47776911356)
 
 Two primary-grading JVM tests verify all 256 neutral gray inputs, alpha preservation and known output values. At code value 64, gamma 2 produces 128. Gain 1.5 maps 128 to 192, and lift 0.25 maps black to 64 while leaving white at 255. The shadow and highlight wheels independently tint opposite ends of a gray ramp. Away from channel clipping, their measured weighted luma differs by less than one code value.
+
+All 14 photo instrumentation cases passed on Android 15 in the eyedropper build, with zero skipped. The tests sampled rendered RGB and alpha, rejected letterbox touches, applied a sample to a layer, toggled the original preview, reset exposure, and checked a quantized slider. They also covered editable three-way grading and output from all four portrait brushes. Portrait protection was tested on synthetic pixel fixtures. Physical-device testing across a representative set of portraits is outstanding. [Individual test reports](https://github.com/vjay136/nexora_edits/actions/runs/47779816831)
