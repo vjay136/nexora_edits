@@ -13,7 +13,7 @@ import com.nexora.editing.PhotoLayer
 
 @Composable
 internal fun PhotoLayers(layers: List<PhotoLayer>, preview: (List<PhotoLayer>) -> Unit, update: (List<PhotoLayer>) -> Unit,
-    report: (String) -> Unit, selection:Int, select:(Int)->Unit, paintMask:()->Unit) {
+    report: (String) -> Unit, selection:Int, select:(Int)->Unit, paintMask:()->Unit, sampleColor:()->Unit) {
     val context = LocalContext.current
     val index = selection.coerceIn(0, layers.lastIndex.coerceAtLeast(0))
     val current = layers.getOrNull(index)
@@ -67,6 +67,7 @@ internal fun PhotoLayers(layers: List<PhotoLayer>, preview: (List<PhotoLayer>) -
     if (current == null) return
     WrapActions {
         OutlinedButton(paintMask) {Text("Paint layer mask")}
+        if(current.type!="Image") OutlinedButton(sampleColor) {Text("Sample layer color")}
         if(index>0) FilterChip(current.clipToBelow,{replace(current.copy(clipToBelow=!current.clipToBelow))},{Text("Clip to layer below")})
         if(current.mask.isNotEmpty()) TextButton({replace(current.copy(mask=emptyList()))}) {Text("Clear layer mask")}
     }

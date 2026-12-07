@@ -19,6 +19,8 @@ internal data class VideoOutput(
     val fpsLimit: Int? = null,
     val mime: String = MimeTypes.VIDEO_H264,
     val bitrate: Int? = null,
+    val audioBitrate: Int? = null,
+    val audioSampleRate: Int? = null,
 ) {
     fun effects(): List<Effect> = buildList {
         height?.let { add(Presentation.createForHeight(it)) }

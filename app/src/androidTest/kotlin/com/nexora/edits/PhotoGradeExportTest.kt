@@ -17,6 +17,21 @@ import kotlin.math.abs
 
 @RunWith(AndroidJUnit4::class)
 class PhotoGradeExportTest {
+    @Test fun eyedropperReadsRenderedAlphaAndIgnoresLetterboxBars() {
+        val source=Bitmap.createBitmap(4,2,Bitmap.Config.ARGB_8888)
+        source.eraseColor(Color.rgb(12,45,98))
+        source.setPixel(2,1,Color.argb(150,70,110,50))
+        val rendered=renderPhoto(source,PhotoEdit(brightness=.1f))
+        try {
+            assertNull(samplePhotoPreview(rendered,4f,10f,200,200))
+            val sample=requireNotNull(samplePhotoPreview(rendered,125f,125f,200,200))
+            assertEquals(2,sample.x)
+            assertEquals(1,sample.y)
+            assertEquals(rendered.getPixel(2,1),sample.color)
+            assertNotEquals(source.getPixel(2,1),sample.color)
+            assertEquals(150,Color.alpha(sample.color))
+        } finally {rendered.recycle();source.recycle()}
+    }
     @Test fun gradeSurvivesProjectRestoreAndPngAndWebpMatchPreviewWithTransparency() {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val input=File.createTempFile("pro-grade-", ".png", context.cacheDir)

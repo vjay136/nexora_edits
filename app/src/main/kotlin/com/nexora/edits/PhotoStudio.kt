@@ -65,6 +65,19 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
     var paintingMask by rememberSaveable(project.id){mutableStateOf(false)}
     val maskIndex=selectedLayer.coerceIn(0,edit.layers.lastIndex.coerceAtLeast(0))
     val maskLayer=edit.layers.getOrNull(maskIndex)
+    var colorSample by remember(project.id){mutableStateOf<Bitmap?>(null)}
+    var sampleLayer by remember(project.id){mutableIntStateOf(-1)}
+    fun openSampler(layer:Int) {sampleLayer=layer;colorSample=preview}
+    colorSample?.let {frame->
+        val target=edit.layers.getOrNull(sampleLayer)
+        val applyColor:((Int)->Unit)?=if(target==null) null else {color->
+            val layers=edit.layers.toMutableList()
+            layers[sampleLayer]=target.copy(color=color or 0xff000000.toInt(),opacity=(color ushr 24)/255f)
+            save(edit.copy(layers=layers))
+            colorSample=null
+        }
+        PhotoEyedropper(frame,applyColor,{colorSample=null})
+    }
     val monitor: @Composable (Modifier) -> Unit = { area ->
         if (tab=="Layers" && paintingMask && maskLayer!=null) {
             RetouchCanvas(preview,emptyList(),maskBrush,area,"Layer mask canvas") {stroke ->
@@ -99,6 +112,7 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
                         else if (group == "LUT") PhotoLutPanel(edit, { edit = it }, ::save, report)
                         else PhotoGradingPanel(edit, group == "Curves", { edit = it }, ::save)
                         WrapActions {
+                            OutlinedButton({openSampler(-1)},enabled=preview!=null){Text("Preview eyedropper")}
                             OutlinedButton({ save(edit.copy(saturation = 0f)) }) { Text("Monochrome") }
                             OutlinedButton({ save(edit.copy(saturation = 1.4f, contrast = 1.15f)) }) { Text("Vivid") }
                             TextButton({ save(PhotoEdit()) }) { Text("Reset edits") }
@@ -124,7 +138,7 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
                         Button({paintingMask=false}) {Text("Done masking")}
                         RetouchPanel(maskBrush,undo,redo,canUndo,canRedo,"Mask · ${maskIndex+1} · ${maskLayer.type}")
                     } else PhotoLayers(edit.layers, { edit = edit.copy(layers = it) }, { save(edit.copy(layers = it)) }, report,
-                        maskIndex,{selectedLayer=it},{paintingMask=true})
+                        maskIndex,{selectedLayer=it},{paintingMask=true},{openSampler(maskIndex)})
                     "Text" -> {
                         OutlinedTextField(edit.caption, { edit = edit.copy(caption = it.take(80)) }, label = { Text("Caption") }, singleLine = true)
                         Button({ save(edit) }, enabled = edit.caption != saved.caption) { Text("Save caption") }

@@ -38,5 +38,8 @@ class PhotoResponsiveTest {
         ui.onNode(hasText("Value") and hasSetTextAction()).performTextReplacement("65")
         ui.onNodeWithText("Apply value").performClick()
         ui.runOnIdle {assertEquals(.65f,state.value.raster.denoise,.001f)}
+        val control=ui.onNodeWithContentDescription("Edge-preserving denoise (%) slider")
+        control.performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) {it(43.37f)}
+        ui.runOnIdle {assertEquals(.43f,state.value.raster.denoise,.001f)}
     }
 }

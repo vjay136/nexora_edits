@@ -47,7 +47,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Media browser with thumbnails | Open | Acceptance outstanding |
 | File details and metadata | Implemented | Media details uses platform metadata readers |
 | Duration, dimensions, frame rate and codec information | Implemented | Project menu → Media details reads available track metadata |
-| Media relinking | Open | Acceptance outstanding |
+| Media relinking | Partial | Replace project photos or individual video and still clip sources while preserving trim and edits. |
 | Duplicate asset detection | Open | Acceptance outstanding |
 | Proxy generation for large media | Open | Acceptance outstanding |
 | Project templates | Open | Acceptance outstanding |
@@ -692,24 +692,24 @@ This inventory preserves the individual product requests for acceptance tracking
 | Accurate numeric readout | Implemented | VideoValueSlider, exact trim, range validation and editable photo inspector |
 | Minimum and maximum | Implemented | VideoValueSlider, exact trim, range validation and editable photo inspector |
 | Fine adjustment | Implemented | VideoValueSlider, exact trim, range validation and editable photo inspector |
-| Reset action | Open | Acceptance outstanding |
+| Reset action | Partial | Precise photo numeric controls reset to their neutral settings; photo effects and all edits also have resets |
 | Double-tap reset where appropriate | Open | Acceptance outstanding |
 | Haptic feedback where appropriate | Open | Acceptance outstanding |
 | Touch precision | Open | Acceptance outstanding |
 | Drag responsiveness | Open | Acceptance outstanding |
-| Snap points for relevant values | Open | Acceptance outstanding |
+| Snap points for relevant values | Partial | Precise photo sliders quantize drags to each control's step; freehand layer geometry has no snap guides |
 | Keyboard entry for precise values | Implemented | VideoValueSlider, exact trim, range validation and editable photo inspector |
 | Consistent visual states | Open | Acceptance outstanding |
 | Colour wheel | Implemented | ColorPicker wheel and validated HSL input with preserved alpha |
 | Colour picker | Implemented | Motion and photo color picker |
-| Eyedropper where supported | Open | Acceptance outstanding |
+| Eyedropper where supported | Implemented | Photo inspector samples composited preview pixels, copies ARGB, and applies sampled color and alpha to text or shape layers |
 | HEX input | Implemented | Motion and photo color picker |
 | RGB input | Implemented | Motion and photo color picker |
 | HSL input | Implemented | ColorPicker wheel and validated HSL input with preserved alpha |
 | Alpha control | Implemented | Motion and photo color picker |
 | Gradient editor | Open | Acceptance outstanding |
 | Colour presets | Partial | PhotoLayers / PhotoMedia |
-| Before/after preview | Open | Acceptance outstanding |
+| Before/after preview | Implemented | PhotoMonitor toggles between decoded original and current rendered preview; also supports hold-to-compare |
 | Drag-to-move | Implemented | Motion and overlay gestures in the preview |
 | Edge-to-trim | Implemented | VideoDock trim handles |
 | Pinch-to-zoom | Implemented | VideoDock two-pointer timeline zoom |
@@ -730,10 +730,10 @@ This inventory preserves the individual product requests for acceptance tracking
 | MOV where supported | Open | Acceptance outstanding |
 | GIF | Implemented | StudioExportWorker / ExportQueue / MotionGif |
 | Other formats only when the device pipeline and codec support them | Open | Acceptance outstanding |
-| H.264 | Open | Acceptance outstanding |
-| H.265/HEVC where supported | Partial | VideoOutputPanel / StudioExportWorker |
-| AV1 where supported | Partial | VideoOutputPanel / StudioExportWorker |
-| AAC audio | Open | Acceptance outstanding |
+| H.264 | Implemented | MediaCodec encoder discovery and Media3 MP4 export |
+| H.265/HEVC where supported | Partial | Offered when a HEVC encoder is advertised. Device-specific render validation remains open |
+| AV1 where supported | Partial | Offered when an AV1 encoder is advertised. Device-specific render validation remains open |
+| AAC audio | Implemented | MP4 uses an AAC audio track when the composition includes sound |
 | Other supported audio codecs | Open | Acceptance outstanding |
 | 480p | Partial | VideoOutputPanel / StudioExportWorker |
 | 720p | Partial | VideoOutputPanel / StudioExportWorker |
@@ -741,19 +741,19 @@ This inventory preserves the individual product requests for acceptance tracking
 | 1440p | Partial | VideoOutputPanel / StudioExportWorker |
 | 4K | Partial | VideoOutputPanel / StudioExportWorker |
 | Original resolution | Partial | Video source dimension profile; photo long-edge limit applies |
-| 24 fps | Open | Acceptance outstanding |
-| 25 fps | Open | Acceptance outstanding |
-| 30 fps | Open | Acceptance outstanding |
-| 50 fps | Open | Acceptance outstanding |
-| 60 fps | Open | Acceptance outstanding |
-| Source frame rate | Partial | VideoOutputPanel / StudioExportWorker |
-| Low | Open | Acceptance outstanding |
-| Medium | Open | Acceptance outstanding |
-| High | Open | Acceptance outstanding |
-| Custom bitrate | Partial | VideoOutputPanel / StudioExportWorker |
+| 24 fps | Partial | Caps output at 24 fps using FrameDropEffect. Lower-cadence sources retain their cadence |
+| 25 fps | Partial | Caps output at 25 fps using FrameDropEffect. Lower-cadence sources retain their cadence |
+| 30 fps | Partial | Caps output at 30 fps using FrameDropEffect. Lower-cadence sources retain their cadence |
+| 50 fps | Partial | Caps output at 50 fps using FrameDropEffect. Lower-cadence sources retain their cadence |
+| 60 fps | Partial | Caps output at 60 fps using FrameDropEffect. Lower-cadence sources retain their cadence |
+| Source frame rate | Implemented | Source option disables the frame-drop effect |
+| Low | Implemented | Small, 480p at 1.2 Mbps with a 30 fps ceiling |
+| Medium | Implemented | Balanced, 720p at 3.5 Mbps with a 30 fps ceiling |
+| High | Implemented | High detail, 1080p at 8 Mbps with a 30 fps ceiling |
+| Custom bitrate | Implemented | MediaCodec bitrate-range validation and target video encoder setting |
 | Quality presets | Implemented | Encoder-aware Small, Balanced and High detail MP4 presets |
-| Audio bitrate | Open | Acceptance outstanding |
-| Audio sample rate | Open | Acceptance outstanding |
+| Audio bitrate | Implemented | Automatic or encoder-supported AAC targets from 64 to 320 kbps. Actual bitrate depends on the encoder |
+| Audio sample rate | Implemented | Automatic or encoder-supported 32, 44.1 and 48 kHz. Sonic resamples the final audio mix |
 | Aspect ratio | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | File size estimate | Partial | Custom bitrate estimates video payload before audio and container overhead |
 | Export destination | Partial | Post-export system document picker for named copies |
@@ -797,7 +797,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Undo history persistence where practical | Implemented | Recent local snapshots and saved undo/redo stacks, with head validation |
 | Recovery after app restart | Implemented | StudioModel / Projects / CloudProjects |
 | Recovery after unexpected shutdown | Open | Acceptance outstanding |
-| Media relinking | Open | Acceptance outstanding |
+| Media relinking | Partial | Replace project photos or individual video and still clip sources while preserving trim and edits. |
 | Local backup | Partial | Twelve recoverable revisions on this device |
 | Cloud backup | Implemented | Sync can upload, list, restore and delete private 50 MiB project bundles with source media. |
 | Sync status | Implemented | StudioModel / Projects / CloudProjects |

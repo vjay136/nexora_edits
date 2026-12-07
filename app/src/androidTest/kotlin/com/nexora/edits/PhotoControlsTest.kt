@@ -71,12 +71,18 @@ class PhotoControlsTest {
             ui.onNodeWithContentDescription("Photo preview").performTouchInput { doubleClick() }
             click("Fit")
             click("Histogram")
+            click("Compare original")
+            ui.onNodeWithText("Original").assertIsDisplayed()
+            click("Compare original")
             captureStudioScreen("photo-workspace")
             click("Pro grade")
             click("Enter Exposure EV value")
             ui.onNode(hasText("Value") and hasSetTextAction()).performTextReplacement("0.75")
             click("Apply value")
             ui.runOnIdle { assertEquals(.75f,project.value.adjustments.grade.exposure,0.0001f) }
+            click("Reset Exposure EV")
+            ui.runOnIdle {assertEquals(0f,project.value.adjustments.grade.exposure,.0001f)}
+            click("Undo")
             click("Undo")
             ui.runOnIdle { assertEquals(0f,project.value.adjustments.grade.exposure,0.0001f) }
             click("Primaries")
@@ -139,6 +145,10 @@ class PhotoControlsTest {
             click("Layers")
             click("Add Circle")
             click("Violet")
+            click("Sample layer color")
+            ui.onNodeWithTag("Eyedropper image").performTouchInput {click(center)}
+            ui.onNodeWithText("ARGB ",substring=true).assertIsDisplayed()
+            click("Use color and alpha")
             click("Paint layer mask")
             ui.onNodeWithTag("Layer mask canvas").performTouchInput {click(center)}
             ui.runOnIdle {

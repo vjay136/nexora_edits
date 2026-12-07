@@ -16,6 +16,12 @@ import org.junit.Test
 
 class WorkspaceLayoutTest {
     @get:Rule val ui=createComposeRule()
+    @Test fun relinkPreservesTrimAndGradeAndRejectsShortSources() {
+        val source=com.nexora.editing.Clip("old",5000,startMs=1000,endMs=4500,brightness=.2f)
+        val replacement=com.nexora.editing.Clip("new",4600,hasAudio=false)
+        assertEquals(source.copy(source="new",durationMs=4600,hasAudio=false),source.relinkSource(replacement))
+        assertTrue(runCatching {source.relinkSource(replacement.copy(durationMs=4000,endMs=4000))}.isFailure)
+    }
     @Test fun creationControlsReflowAtLargeFontAndStayClickable() {
         var clicked=""
         var scale by mutableFloatStateOf(1f)

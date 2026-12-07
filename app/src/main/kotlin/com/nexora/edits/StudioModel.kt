@@ -172,6 +172,17 @@ internal class StudioModel(application: Application) : AndroidViewModel(applicat
         open(project)
     }
 
+    fun relinkClip(id:String,index:Int,expectedSource:String,uri:Uri,report:(String)->Unit)=prepareImport(report) {
+        val replacement=withContext(Dispatchers.IO){retain(uri);readClip(context,uri)}
+        val current=projects.firstOrNull {it.id==id} ?: error("Project is unavailable")
+        val original=current.clips.getOrNull(index)
+        require(original!=null && original.source==expectedSource){"The selected clip changed. Select it again."}
+        val relinked=original.relinkSource(replacement)
+        open(current)
+        commit(current.copy(clips=current.clips.toMutableList().apply {set(index,relinked)}))
+        report("Clip source updated")
+    }
+
     fun relinkPhoto(project:Project,uri:Uri,report:(String)->Unit)=prepareImport(report) {
         withContext(Dispatchers.IO){retain(uri);decodePhoto(context,uri,128).recycle()}
         val current=projects.firstOrNull {it.id==project.id && it.photo!=null} ?: error("Project is unavailable")

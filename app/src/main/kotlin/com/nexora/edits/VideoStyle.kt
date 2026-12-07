@@ -61,12 +61,14 @@ internal fun readClipStyle(json: JSONObject?): ClipStyle {
 }
 
 internal fun VideoOutput.document() = JSONObject().put("height", height).put("fps", fpsLimit)
-    .put("mime", mime).put("bitrate", bitrate)
+    .put("mime", mime).put("bitrate", bitrate).put("audioBitrate", audioBitrate).put("audioSampleRate", audioSampleRate)
 
 internal fun readVideoOutput(json: JSONObject?): VideoOutput {
     if (json == null) return VideoOutput()
     return VideoOutput(json.optInt("height").takeIf { it in 16..4320 }, json.optInt("fps").takeIf { it in 1..240 },
-        json.optString("mime", VideoOutput().mime), json.optInt("bitrate").takeIf { it in 128000..120000000 })
+        json.optString("mime", VideoOutput().mime), json.optInt("bitrate").takeIf { it in 128000..120000000 },
+        json.optInt("audioBitrate").takeIf { it in 32000..320000 },
+        json.optInt("audioSampleRate").takeIf { it in setOf(32000,44100,48000) })
 }
 
 internal fun VideoOverlay.document() = JSONObject().put("source", source).put("duration", durationMs)

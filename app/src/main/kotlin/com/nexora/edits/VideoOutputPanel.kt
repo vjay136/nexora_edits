@@ -19,6 +19,15 @@ internal fun VideoOutputPanel(value: VideoOutput, duration: Long, cancel: () -> 
             .filter { it.isEncoder && it.supportedTypes.any { type -> type.equals(draft.mime, true) } }
             .mapNotNull { runCatching { it.getCapabilitiesForType(draft.mime).videoCapabilities?.bitrateRange }.getOrNull() }
     }
+    val aac = remember {
+        val mime = android.media.MediaFormat.MIMETYPE_AUDIO_AAC
+        android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos
+            .filter { it.isEncoder && it.supportedTypes.any { type -> type.equals(mime,true) } }
+            .mapNotNull { runCatching { it.getCapabilitiesForType(mime).audioCapabilities }.getOrNull() }
+    }
+    fun supportsAudio(kbps: Int?, hz: Int?) = (kbps == null && hz == null) || aac.any { caps ->
+        (kbps == null || caps.bitrateRange.contains(kbps)) && (hz == null || caps.isSampleRateSupported(hz))
+    }
     val valid = custom.isBlank() || rate != null && rate in 128..120000 && ranges.any { it.contains(rate * 1000) }
     AlertDialog(onDismissRequest = cancel, title = { Text("Video export") }, text = {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -46,12 +55,28 @@ internal fun VideoOutputPanel(value: VideoOutput, duration: Long, cancel: () -> 
                 placeholder = { Text("Automatic") }, isError = !valid, singleLine = true)
             if (!valid) Text("Choose a bitrate supported by this encoder" +
                 (ranges.joinToString(" or ") { "${(it.lower+999)/1000}–${it.upper/1000} kbps" }.takeIf { it.isNotEmpty() }?.let { " ($it)." } ?: "."))
+            Text("AAC target bitrate")
+            WrapActions {
+                listOf(null,64000,96000,128000,192000,256000,320000).forEach { bits ->
+                    FilterChip(draft.audioBitrate == bits, { draft = draft.copy(audioBitrate = bits) },
+                        { Text(bits?.let { "${it/1000} kbps" } ?: "Automatic") },
+                        enabled = bits == null || supportsAudio(bits,draft.audioSampleRate))
+                }
+            }
+            Text("Audio sample rate")
+            WrapActions {
+                listOf(null,32000,44100,48000).forEach { hz ->
+                    FilterChip(draft.audioSampleRate == hz, { draft = draft.copy(audioSampleRate = hz) },
+                        { Text(hz?.let { "$it Hz" } ?: "Automatic") },
+                        enabled = hz == null || supportsAudio(draft.audioBitrate,hz))
+                }
+            }
             if (valid && rate != null) {
                 val videoMiB = rate.toDouble() * duration / (8 * 1024 * 1024)
                 Text("Estimated video size · ${"%.1f".format(videoMiB)} MiB before audio and MP4 overhead")
             }
         }
-    }, confirmButton = { Button({ start(draft.copy(bitrate = rate?.times(1000))) }, enabled = valid && draft.mime in encoders.values) {
+    }, confirmButton = { Button({ start(draft.copy(bitrate = rate?.times(1000))) }, enabled = valid && supportsAudio(draft.audioBitrate,draft.audioSampleRate) && draft.mime in encoders.values) {
         Text("Render MP4")
     } }, dismissButton = { TextButton(cancel) { Text("Cancel") } })
 }

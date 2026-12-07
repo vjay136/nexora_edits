@@ -69,6 +69,9 @@ private fun NexoraStudio(model: StudioModel) {
     var newDesign by rememberSaveable { mutableStateOf(false) }
     var details by remember {mutableStateOf<Project?>(null)}
     var relinkId by rememberSaveable {mutableStateOf("")}
+    var relinkClips by remember { mutableStateOf<Project?>(null) }
+    var clipIndex by rememberSaveable { mutableIntStateOf(-1) }
+    var clipSource by rememberSaveable { mutableStateOf("") }
     var revisionProject by remember { mutableStateOf<Project?>(null) }
     val active = model.active
 
@@ -81,8 +84,10 @@ private fun NexoraStudio(model: StudioModel) {
         if(uri!=null)model.restoreBundle(uri){message=it}
     }
     val relink=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
-        if(uri!=null)model.projects.firstOrNull {it.id==relinkId}?.let {p->model.relinkPhoto(p,uri){message=it}}
-        relinkId=""
+        if(uri!=null)model.projects.firstOrNull {it.id==relinkId}?.let {p->
+            if(clipIndex>=0)model.relinkClip(p.id,clipIndex,clipSource,uri){message=it}
+            else model.relinkPhoto(p,uri){message=it}}
+        clipIndex=-1;clipSource="";relinkId=""
     }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) model.importPhoto(uri) { message = it }
@@ -186,6 +191,7 @@ private fun NexoraStudio(model: StudioModel) {
                                         DropdownMenuItem({Text("Back up with source media")},{menu=false;bundleId=project.id;saveBundle.launch(project.title.take(60)+".nexora.zip")})
                                         DropdownMenuItem({Text("Media details")},{menu=false;details=project})
                                         if(project.photo!=null)DropdownMenuItem({Text("Relink photo")},{menu=false;relinkId=project.id;relink.launch(arrayOf("image/*"))})
+                                        if(project.clips.any {it.children.isEmpty()})DropdownMenuItem({Text("Relink clip source")},{menu=false;relinkClips=project})
                                         DropdownMenuItem({Text("Version history")},{menu=false;revisionProject=project})
                                         DropdownMenuItem({Text("Duplicate project")},{menu=false;model.duplicate(project)})
                                         DropdownMenuItem({Text("Delete project")},{menu=false;delete=project})
@@ -198,6 +204,20 @@ private fun NexoraStudio(model: StudioModel) {
                 }
             }
         }
+    }
+    relinkClips?.let { project->
+        AlertDialog(onDismissRequest={relinkClips=null},title={Text("Select clip to relink")},text={
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                project.clips.forEachIndexed {index,clip->
+                    if(clip.children.isEmpty())OutlinedButton({
+                        relinkId=project.id;clipIndex=index;clipSource=clip.source;relinkClips=null
+                        relink.launch(arrayOf(if(clip.imageMime==null)"video/*" else "image/*"))
+                    },Modifier.fillMaxWidth()){
+                        Text("Clip ${index+1} · ${clip.title.ifBlank {Uri.parse(clip.source).lastPathSegment.orEmpty()}}",maxLines=2,overflow=TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        },confirmButton={TextButton({relinkClips=null}){Text("Cancel")}})
     }
     if(workspaceMenu) WorkspaceMenu({workspaceMenu=false},{page=it}) {loadBundle.launch(arrayOf("application/zip","application/octet-stream"))}
     details?.let {MediaDetails(it){details=null}}

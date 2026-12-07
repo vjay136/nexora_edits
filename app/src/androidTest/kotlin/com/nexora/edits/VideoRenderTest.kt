@@ -459,7 +459,7 @@ class VideoRenderTest {
             val clip = raw.copy(style = ClipStyle(speed = 2f, gain = .8f, exit = TransitionEdge(CutTransition.DIP_BLACK, 250), motion = listOf(
                 MotionPoint(0, Transform(opacity = 0f)), MotionPoint(650, Transform(opacity = 0f)),
                 MotionPoint(900, Transform()), MotionPoint(1500, Transform()))))
-            val profile = VideoOutput(height = 240, fpsLimit = 24, bitrate = 1000000)
+            val profile = VideoOutput(height = 240, fpsLimit = 24, bitrate = 1000000, audioBitrate = 96000, audioSampleRate = 32000)
             val logo = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
             logo.eraseColor(Color.rgb(255, 0, 255))
             try { image.outputStream().use { assertTrue(logo.compress(Bitmap.CompressFormat.PNG, 100, it)) } } finally { logo.recycle() }
@@ -469,6 +469,14 @@ class VideoRenderTest {
             val storage = Projects(context)
             try { storage.save(project); assertEquals(project, storage.list().single { it.id == project.id }) } finally { storage.delete(project) }
             encode(project, output)
+            val audioReader = android.media.MediaExtractor()
+            try {
+                audioReader.setDataSource(output.absolutePath)
+                val aac = (0 until audioReader.trackCount).map(audioReader::getTrackFormat).single {
+                    it.getString(android.media.MediaFormat.KEY_MIME) == android.media.MediaFormat.MIMETYPE_AUDIO_AAC
+                }
+                assertEquals(32000,aac.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE))
+            } finally { audioReader.release() }
             val reader = MediaMetadataRetriever()
             try {
                 reader.setDataSource(output.absolutePath)

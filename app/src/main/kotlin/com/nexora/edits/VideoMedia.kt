@@ -48,6 +48,14 @@ internal fun readClip(context: Context, uri: Uri): Clip {
     }
 }
 
+internal fun Clip.relinkSource(replacement:Clip):Clip {
+    require(children.isEmpty()){"Open the nested sequence to change its source"}
+    require((imageMime==null)==(replacement.imageMime==null)){"Choose the same type of media as the original clip"}
+    require(imageMime!=null || replacement.durationMs>=endMs){"The replacement must cover the selected trim range"}
+    return copy(source=replacement.source,durationMs=if(imageMime==null)replacement.durationMs else durationMs,
+        imageMime=replacement.imageMime,hasAudio=replacement.hasAudio)
+}
+
 internal fun Clip.mediaItem(): MediaItem = MediaItem.Builder().setUri(Uri.parse(source)).apply {
     if (imageMime == null) setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
         .setStartPositionMs(startMs).setEndPositionMs(endMs).build())
@@ -152,7 +160,10 @@ internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> =
     val firstClip = clips.first()
     val needsLeadingSilence = (!firstClip.hasAudio || firstClip.mute) &&
         clips.drop(1).any { it.hasAudio && !it.mute }
-    val finalEffects = Effects(emptyList(), (if (previewHeight == null) output else output.copy(height = previewHeight)).effects())
+    val resampler = output.audioSampleRate?.let { rate ->
+        androidx.media3.common.audio.SonicAudioProcessor().apply { setOutputSampleRateHz(rate) }
+    }
+    val finalEffects = Effects(listOfNotNull(resampler), (if (previewHeight == null) output else output.copy(height = previewHeight)).effects())
     // The first input is drawn on top and supplies the composition clock.
     // The project stores the frontmost layer first, followed by its lower layers.
     val active = overlays.filter { it.visible && it.inMs < timelineMs }
@@ -187,10 +198,13 @@ internal fun timelineEncoder(context: Context, clips: List<Clip>, output: VideoO
     val muxer = androidx.media3.transformer.InAppMp4Muxer.Factory().setVideoDurationUs(durationUs)
     return androidx.media3.transformer.Transformer.Builder(context).setMuxerFactory(muxer)
         .apply {
-            output.bitrate?.let { rate ->
-                setEncoderFactory(androidx.media3.transformer.DefaultEncoderFactory.Builder(context)
-                    .setRequestedVideoEncoderSettings(androidx.media3.transformer.VideoEncoderSettings.Builder()
-                        .setBitrate(rate).build()).build())
+            if (output.bitrate != null || output.audioBitrate != null) {
+                val factory = androidx.media3.transformer.DefaultEncoderFactory.Builder(context)
+                output.bitrate?.let { factory.setRequestedVideoEncoderSettings(
+                    androidx.media3.transformer.VideoEncoderSettings.Builder().setBitrate(it).build()) }
+                output.audioBitrate?.let { factory.setRequestedAudioEncoderSettings(
+                    androidx.media3.transformer.AudioEncoderSettings.Builder().setBitrate(it).build()) }
+                setEncoderFactory(factory.build())
             }
         }.setVideoMimeType(output.mime)
         .setAudioMimeType(androidx.media3.common.MimeTypes.AUDIO_AAC)
