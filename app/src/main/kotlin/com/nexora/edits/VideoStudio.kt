@@ -56,11 +56,11 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
             commit(project.copy(overlay = next))
         }.onFailure { report(it.message ?: "Could not add video overlay") }
     }
-    val player = remember(clips, tracks, overlay) {
-        CompositionPlayer.Builder(context).apply {
-            if (overlay != null) setPreviewingVideoGraphFactory(PreviewingMultipleInputVideoGraph.Factory())
-        }.build()
-    }
+    val meter = remember(clips, tracks, overlay) { PreviewMeter() }
+    val player = remember(clips, tracks, overlay) { previewPlayer(context, project, meter) }
+    var resumePosition by remember { mutableLongStateOf(0L) }
+    var resumePlaying by remember { mutableStateOf(false) }
+    var tool by remember { mutableStateOf("Cut") }
     val clipOffset = clips.take(index).sumOf { it.lengthMs }
     var transformer by remember { mutableStateOf<Transformer?>(null) }
     var output by remember { mutableStateOf<File?>(null) }
@@ -73,13 +73,15 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
             override fun onPlayerError(error: PlaybackException) { report(error.message ?: "Preview failed") }
         })
         if (clips.isNotEmpty()) runCatching {
-            player.setComposition(videoComposition(clips, tracks, overlay))
             player.prepare()
+            player.seekTo(resumePosition.coerceIn(0, (clips.sumOf { it.lengthMs } - 1).coerceAtLeast(0)))
+            player.playWhenReady = resumePlaying
         }.onFailure { report(it.message ?: "Preview failed") }
-        onDispose { player.release() }
-    }
-    LaunchedEffect(player, index) {
-        if (clip != null) player.seekTo(clipOffset)
+        onDispose {
+            resumePosition = player.currentPosition.coerceAtLeast(0)
+            resumePlaying = player.playWhenReady && player.playbackState != Player.STATE_ENDED
+            player.release()
+        }
     }
     fun update(next: List<Clip>) { commit(project.copy(clips = next)) }
     fun replace(next: Clip) = update(clips.toMutableList().apply { set(index, next) })
@@ -120,20 +122,33 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
             report(e.message ?: "Video export failed")
         }
     }
-    Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AndroidView(factory = { PlayerView(it) }, update = { it.player = player }, modifier = Modifier.fillMaxWidth().height(220.dp))
-        Heading("Timeline", "${clips.size} clips · ${"%.1f".format(clips.sumOf { it.lengthMs } / 1000.0)} seconds")
-        EditorActions {
-            clips.forEachIndexed { position, _ ->
-                FilterChip(index == position, { selection = position }, { Text("Clip ${position + 1}") })
+    val dock: @Composable (androidx.compose.ui.unit.Dp) -> Unit = { height ->
+        VideoDock(player, meter, clips, index, { target ->
+            selection = target
+            player.seekTo(clips.take(target).sumOf { it.lengthMs })
+        }, height, add, undo, redo, canUndo, canRedo,
+            when { publishing -> "Saving…"; transformer != null -> "Cancel export"; else -> "Export MP4" },
+            clips.isNotEmpty() && !publishing) {
+                if (transformer == null) export() else {
+                    transformer?.cancel()
+                    transformer = null
+                    output?.delete()
+                    output = null
+                }
             }
-        }
-        EditorActions {
-            OutlinedButton(add, enabled = clips.size < 30) { Text("Add clips") }
-            TextButton(undo, enabled = canUndo) { Text("Undo") }
-            TextButton(redo, enabled = canRedo) { Text("Redo") }
-        }
-        if (clip != null) {
+    }
+    val inspector: @Composable () -> Unit = {
+        Column(Modifier.fillMaxSize()) {
+            EditorActions {
+                listOf("Cut", "Color", "Titles", "Audio", "Overlay").forEach { name ->
+                    FilterChip(tool == name, { tool = name }, { Text(name) })
+                }
+            }
+            HorizontalDivider()
+            key(tool) {
+            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (tool == "Cut" && clip != null) {
             var start by remember(index, clip) { mutableFloatStateOf(clip.startMs.toFloat()) }
             var end by remember(index, clip) { mutableFloatStateOf(clip.endMs.toFloat()) }
             Text("Trim start  ${"%.2f".format(start / 1000)} s")
@@ -157,19 +172,16 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
             EditorActions {
                 TextButton({ move(index - 1) }, enabled = index > 0) { Text("Move earlier") }
                 TextButton({ move(index + 1) }, enabled = index < clips.lastIndex) { Text("Move later") }
-                FilterChip(clip.mute, { replace(clip.copy(mute = !clip.mute)) }, { Text("Mute audio") })
-                FilterChip(clip.saturation == 0f, { replace(clip.copy(saturation = if (clip.saturation == 0f) 1f else 0f)) }, { Text("Monochrome") })
+                TextButton({ replace(clip.copy(rotation = (clip.rotation + 90) % 360)) }) { Text("Rotate clip 90°") }
+
             }
         }
-        if (clip != null) {
+        if (tool == "Titles" && clip != null) {
             var title by remember(index, clip.title) { mutableStateOf(clip.title) }
             OutlinedTextField(title, { title = it.take(80) }, label = { Text("Clip title overlay") }, singleLine = true)
             EditorActions {
                 TextButton({ replace(clip.copy(title = title)) }, enabled = title != clip.title) { Text("Save title") }
-                TextButton({ replace(clip.copy(rotation = (clip.rotation + 90) % 360)) }) { Text("Rotate clip 90°") }
             }
-        }
-        if (clip != null) {
             if (clip.title.isNotBlank()) {
                 Text("Title animation")
                 EditorActions {
@@ -184,6 +196,9 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         onValueChangeFinished = { replace(clip.copy(introMs = intro.toLong())) })
                 }
             }
+        }
+        if (tool == "Color" && clip != null) {
+                FilterChip(clip.saturation == 0f, { replace(clip.copy(saturation = if (clip.saturation == 0f) 1f else 0f)) }, { Text("Monochrome") })
             var brightness by remember(clip) { mutableFloatStateOf(clip.brightness) }
             var contrast by remember(clip) { mutableFloatStateOf(clip.contrast) }
             Text("Clip brightness  ${"%.2f".format(brightness)}")
@@ -193,6 +208,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
             Slider(contrast, { contrast = it }, valueRange = -.9f..0.9f,
                 onValueChangeFinished = { replace(clip.copy(contrast = contrast)) })
         }
+        if (tool == "Overlay") {
         Heading("Video overlay", "A second video can loop as a picture-in-picture layer.")
         EditorActions {
             OutlinedButton({ overlayPicker.launch(arrayOf("video/*")) }, enabled = clips.isNotEmpty()) {
@@ -208,6 +224,13 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
             OutlinedButton({ commit(project.copy(overlay = overlay.copy(left = !overlay.left))) }) {
                 Text(if (overlay.left) "Move overlay right" else "Move overlay left")
             }
+        }
+        }
+        if (tool == "Audio") {
+        if (clip != null) {
+            Text("Clip ${index + 1} audio")
+            if (clip.hasAudio) FilterChip(clip.mute, { replace(clip.copy(mute = !clip.mute)) }, { Text("Mute audio") })
+            else Text("This source has no audio track.")
         }
         Heading("Audio tracks")
         tracks.forEachIndexed { trackIndex, track ->
@@ -229,11 +252,22 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
         OutlinedButton({ audioPicker.launch(arrayOf("audio/*", "video/*")) }, enabled = tracks.size < 4 && clips.isNotEmpty()) {
             Text("Add audio track")
         }
-        if (transformer == null) {
-            Button({ export() }, enabled = clips.isNotEmpty() && !publishing) { Text(if (publishing) "Saving…" else "Export MP4") }
+        }
+            }
+            }
+        }
+    }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        if (maxWidth > maxHeight * 1.35f) {
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1.15f)) { dock((maxHeight - 160.dp).coerceIn(56.dp, 320.dp)) }
+                Box(Modifier.weight(1f)) { inspector() }
+            }
         } else {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-            OutlinedButton({ transformer?.cancel(); transformer = null; output?.delete(); output = null }) { Text("Cancel export") }
+            Column(Modifier.fillMaxSize()) {
+                dock((maxHeight * .34f).coerceIn(74.dp, 310.dp))
+                Box(Modifier.weight(1f).padding(horizontal = 8.dp)) { inspector() }
+            }
         }
     }
 }

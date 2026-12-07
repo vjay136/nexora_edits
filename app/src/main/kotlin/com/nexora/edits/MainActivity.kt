@@ -30,11 +30,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
-private val Night = Color(0xFF100E15)
-private val Panel = Color(0xFF1D1926)
+private val Night = Color(0xFF101113)
+private val Panel = Color(0xFF1E2024)
 private val Accent = Color(0xFFD5B7FF)
 private val Soft = Color(0xFFC9BDD5)
-private val Line = Color(0xFF40364B)
+private val Line = Color(0xFF44454D)
 private val Mint = Color(0xFFA3E6D4)
 internal val StudioColors = darkColorScheme(primary = Accent, onPrimary = Color(0xFF26143B),
     secondary = Mint, background = Night, surface = Panel, onSurface = Color(0xFFF4EEF9),
@@ -107,7 +107,7 @@ private fun NexoraStudio(model: StudioModel) {
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-            val width = Modifier.widthIn(max = 760.dp).fillMaxWidth()
+            val width = if (active == null) Modifier.widthIn(max = 760.dp).fillMaxWidth() else Modifier.fillMaxWidth()
             when {
                 active?.photo != null -> key(active.id) {
                     PhotoStudio(active, model.canUndo, model.canRedo, model.cloud, width, model::commit,
@@ -122,33 +122,19 @@ private fun NexoraStudio(model: StudioModel) {
                 page == "Account" -> AccountScreen(model.cloud, width) { message = it }
                 page == "AI" -> AiStudio(model, width, { photoPicker.launch(arrayOf("image/*")) }, { page = "Account" }, { message = it })
                 else -> LazyColumn(width.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { page = "Library" }) { Text("Media library") }
-                            TextButton(onClick = { page = "Sync" }) { Text("Cloud sync") }
+                    if (page == "Studio") {
+                        item { Heading("Create a project") }
+                        item {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                NewProjectTile(false, Modifier.weight(1f)) { videoPicker.launch(arrayOf("video/*")) }
+                                NewProjectTile(true, Modifier.weight(1f)) { photoPicker.launch(arrayOf("image/*")) }
+                            }
                         }
                     }
-                    if (page == "Studio") {
-                        item {
-                            Column(Modifier.fillMaxWidth().background(
-                                Brush.linearGradient(listOf(Color(0xFF38274D), Color(0xFF1D1828), Color(0xFF102A2B))),
-                                MaterialTheme.shapes.large).padding(24.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text("CREATIVE STUDIO", color = Mint, fontFamily = FontFamily.Monospace, letterSpacing = 2.sp)
-                                Text("One Studio.\nInfinite Creativity.", style = MaterialTheme.typography.displaySmall,
-                                    fontWeight = FontWeight.ExtraBold, lineHeight = 42.sp)
-                                Text("Edit photos and assemble videos from your own media.", color = Soft)
-                            }
-                        }
-                        item {
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Button(onClick = { photoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f)) {
-                                    Text("New Photo")
-                                }
-                                OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/*")) }, modifier = Modifier.weight(1f)) {
-                                    Text("New Video")
-                                }
-                            }
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedButton(onClick = { page = "Library" }) { Text("Media library") }
+                            OutlinedButton(onClick = { page = "Sync" }) { Text("Cloud sync") }
                         }
                     }
                     item {
@@ -159,6 +145,7 @@ private fun NexoraStudio(model: StudioModel) {
                         Surface(color = Panel, shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, Line)) {
                             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
+                                DraftThumbnail(project)
                                 TextButton(onClick = { model.open(project) }, modifier = Modifier.weight(1f)) {
                                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(project.title, maxLines = 1, overflow = TextOverflow.Ellipsis)

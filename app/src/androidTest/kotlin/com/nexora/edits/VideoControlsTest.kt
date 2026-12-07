@@ -40,7 +40,7 @@ class VideoControlsTest {
                 }
             }
             fun click(label: String) {
-                ui.onNode(hasText(label) and hasClickAction()).performScrollTo().assertIsEnabled()
+                ui.onNode(hasText(label) and hasClickAction()).assertIsEnabled()
                     .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             }
             click("Add clips")
@@ -48,11 +48,15 @@ class VideoControlsTest {
             click("Duplicate")
             ui.runOnIdle { assertEquals(2, state.value.clips.size) }
             click("Clip 2")
+            click("Audio")
             click("Mute audio")
+            click("Color")
             click("Monochrome")
+            click("Cut")
             click("Move earlier")
             ui.runOnIdle { assertTrue(state.value.clips[0].mute); assertEquals(0f, state.value.clips[0].saturation) }
             click("Rotate clip 90°")
+            click("Titles")
             ui.onNode(hasText("Clip title overlay") and hasSetTextAction()).performScrollTo().performTextInput("Intro")
             click("Save title")
             click("Fade")
@@ -61,6 +65,9 @@ class VideoControlsTest {
                 assertEquals("Intro", state.value.clips[0].title)
                 assertEquals(90, state.value.clips[0].rotation)
             }
+            ui.onNodeWithTag("video-preview").assertIsDisplayed()
+            ui.onNodeWithTag("video-timeline").assertIsDisplayed()
+            click("Cut")
             click("Remove clip")
             ui.runOnIdle { assertEquals(1, state.value.clips.size) }
             click("Undo")

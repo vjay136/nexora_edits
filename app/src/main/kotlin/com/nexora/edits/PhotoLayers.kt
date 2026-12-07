@@ -12,7 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.nexora.editing.PhotoLayer
 
 @Composable
-internal fun PhotoLayers(layers: List<PhotoLayer>, update: (List<PhotoLayer>) -> Unit, report: (String) -> Unit) {
+internal fun PhotoLayers(layers: List<PhotoLayer>, preview: (List<PhotoLayer>) -> Unit, update: (List<PhotoLayer>) -> Unit, report: (String) -> Unit) {
     val context = LocalContext.current
     var selection by remember { mutableIntStateOf(0) }
     val index = selection.coerceIn(0, layers.lastIndex.coerceAtLeast(0))
@@ -22,8 +22,8 @@ internal fun PhotoLayers(layers: List<PhotoLayer>, update: (List<PhotoLayer>) ->
         selection = next.lastIndex
         update(next)
     }
-    fun replace(layer: PhotoLayer) {
-        if (index in layers.indices) update(layers.toMutableList().apply { set(index, layer) })
+    fun replace(layer: PhotoLayer, apply: (List<PhotoLayer>) -> Unit = update) {
+        if (index in layers.indices) apply(layers.toMutableList().apply { set(index, layer) })
     }
     fun move(to: Int) {
         if (to !in layers.indices || index == to) return
@@ -74,10 +74,10 @@ internal fun PhotoLayers(layers: List<PhotoLayer>, update: (List<PhotoLayer>) ->
             if (current.font.isNotBlank()) TextButton({ replace(current.copy(font = "")) }) { Text("Default font") }
         }
     }
-    LayerSlider("Horizontal position", current.x, 0f..1f) { replace(current.copy(x = it)) }
-    LayerSlider("Vertical position", current.y, 0f..1f) { replace(current.copy(y = it)) }
-    LayerSlider("Size", current.scale, .05f..1f) { replace(current.copy(scale = it)) }
-    LayerSlider("Opacity", current.opacity, 0f..1f) { replace(current.copy(opacity = it)) }
+    LayerSlider("Horizontal position", current.x, 0f..1f, preview = { replace(current.copy(x = it), preview) }) { replace(current.copy(x = it)) }
+    LayerSlider("Vertical position", current.y, 0f..1f, preview = { replace(current.copy(y = it), preview) }) { replace(current.copy(y = it)) }
+    LayerSlider("Size", current.scale, .05f..1f, preview = { replace(current.copy(scale = it), preview) }) { replace(current.copy(scale = it)) }
+    LayerSlider("Opacity", current.opacity, 0f..1f, preview = { replace(current.copy(opacity = it), preview) }) { replace(current.copy(opacity = it)) }
     if (current.type != "Image") EditorActions {
         mapOf("White" to -1, "Black" to 0xff000000.toInt(), "Violet" to 0xffb397ff.toInt(),
             "Amber" to 0xffffbc59.toInt(), "Mint" to 0xff83f1cd.toInt()).forEach { (name, color) ->
@@ -97,9 +97,9 @@ internal fun PhotoLayers(layers: List<PhotoLayer>, update: (List<PhotoLayer>) ->
 }
 
 @Composable
-internal fun LayerSlider(label: String, saved: Float, range: ClosedFloatingPointRange<Float>, save: (Float) -> Unit) {
+internal fun LayerSlider(label: String, saved: Float, range: ClosedFloatingPointRange<Float>, preview: (Float) -> Unit = {}, save: (Float) -> Unit) {
     var value by remember(saved) { mutableFloatStateOf(saved) }
     Text("$label  ${"%.2f".format(value)}")
-    Slider(value, { value = it }, modifier = Modifier.fillMaxWidth(), valueRange = range,
+    Slider(value, { value = it; preview(it) }, modifier = Modifier.fillMaxWidth(), valueRange = range,
         onValueChangeFinished = { save(value) })
 }

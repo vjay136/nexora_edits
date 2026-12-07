@@ -2,16 +2,17 @@ package com.nexora.edits
 
 import android.graphics.Bitmap
 import android.net.Uri
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.collect
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.nexora.editing.PhotoCommand
@@ -32,13 +33,12 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
     val scope = rememberCoroutineScope()
     val saved = project.adjustments
     var edit by remember(saved) { mutableStateOf(saved) }
-    var original by remember { mutableStateOf(false) }
     var source by remember { mutableStateOf<Bitmap?>(null) }
     var preview by remember { mutableStateOf<Bitmap?>(null) }
     var busy by remember { mutableStateOf(false) }
     var prompt by remember { mutableStateOf("") }
     var plan by remember(saved) { mutableStateOf(emptyList<PhotoCommand>()) }
-    var tab by remember { mutableStateOf("Adjust") }
+    var tab by rememberSaveable { mutableStateOf("Adjust") }
     var png by remember { mutableStateOf(false) }
     var edge by remember { mutableIntStateOf(4096) }
     var quality by remember { mutableIntStateOf(94) }
@@ -47,115 +47,147 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
         runCatching { withContext(Dispatchers.IO) { decodePhoto(context, requireNotNull(project.photo), 1080) } }
             .onSuccess { source = it }.onFailure { report(it.message ?: "Could not open photo") }
     }
-    LaunchedEffect(source, proposed) {
+    val currentProposal by rememberUpdatedState(proposed)
+    LaunchedEffect(source) {
         source?.let { bitmap ->
-            try { preview = withContext(Dispatchers.Default) { renderPhoto(bitmap, proposed, context) } }
-            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-            catch (error: Exception) { preview = null; report(error.message ?: "Unable to preview this edit") }
+            snapshotFlow { currentProposal }.conflate().collect { change ->
+                try { preview = withContext(Dispatchers.Default) { renderPhoto(bitmap, change, context) } }
+                catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                catch (error: Exception) { report(error.message ?: "Unable to preview this edit") }
+            }
         }
     }
     fun save(next: PhotoEdit) { edit = next; commit(project.copy(adjustments = next)) }
-    Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val picture = if (original) source else preview
-        Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.Center) {
-            picture?.let { Image(it.asImageBitmap(), "Photo preview", Modifier.fillMaxSize()) }
-        }
-        EditorActions {
-            TextButton({ original = !original }) { Text(if (original) "Show edits" else "Compare original") }
-            TextButton(undo, enabled = canUndo) { Text("Undo") }
-            TextButton(redo, enabled = canRedo) { Text("Redo") }
-        }
-        EditorActions {
-            listOf("Adjust", "Transform", "Text", "Layers", "AI", "Export").forEach {
-                FilterChip(selected = tab == it, onClick = { tab = it }, label = { Text(it) })
-            }
-        }
-        when (tab) {
-            "Adjust" -> {
-                for (setting in listOf("Brightness", "Contrast", "Saturation")) {
-                    val value = when (setting) { "Brightness" -> edit.brightness; "Contrast" -> edit.contrast; else -> edit.saturation }
-                    Text("$setting  ${"%.2f".format(value)}")
-                    Slider(value, { edit = when (setting) {
-                        "Brightness" -> edit.copy(brightness = it)
-                        "Contrast" -> edit.copy(contrast = it)
-                        else -> edit.copy(saturation = it)
-                    } }, onValueChangeFinished = { save(edit) }, valueRange = when (setting) {
-                        "Brightness" -> -.5f..0.5f; "Contrast" -> .5f..2f; else -> 0f..2f
-                    })
-                }
-                LayerSlider("Warmth", edit.warmth, -1f..1f) { save(edit.copy(warmth = it)) }
-                LayerSlider("Vignette", edit.vignette, 0f..1f) { save(edit.copy(vignette = it)) }
-                EditorActions {
-                    OutlinedButton({ save(edit.copy(saturation = 0f)) }) { Text("Monochrome") }
-                    OutlinedButton({ save(edit.copy(saturation = 1.4f, contrast = 1.15f)) }) { Text("Vivid") }
-                    TextButton({ save(PhotoEdit()) }) { Text("Reset edits") }
-                }
-            }
-            "Transform" -> {
-                EditorActions {
-                    OutlinedButton({ save(edit.copy(rotation = (edit.rotation + 90) % 360)) }) { Text("Rotate 90°") }
-                    OutlinedButton({ save(edit.copy(flipped = !edit.flipped)) }) { Text("Flip horizontally") }
-                }
-                Text("Aspect ratio")
-                EditorActions {
-                    mapOf("Original" to 0f, "Square" to 1f, "4:5" to .8f, "9:16" to 9f/16, "16:9" to 16f/9).forEach { (name, ratio) ->
-                        FilterChip(edit.aspectRatio == ratio, { save(edit.copy(aspectRatio = ratio)) }, { Text(name) })
+    val inspector: @Composable (Modifier) -> Unit = { panel ->
+        Column(panel.background(MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(key(tab) { rememberScrollState() })
+                .padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                when (tab) {
+                    "Adjust" -> {
+                        PhotoAdjustmentPanel(edit, { edit = it }, ::save)
+                        EditorActions {
+                            OutlinedButton({ save(edit.copy(saturation = 0f)) }) { Text("Monochrome") }
+                            OutlinedButton({ save(edit.copy(saturation = 1.4f, contrast = 1.15f)) }) { Text("Vivid") }
+                            TextButton({ save(PhotoEdit()) }) { Text("Reset edits") }
+                        }
+                    }
+                    "Transform" -> {
+                        EditorActions {
+                            OutlinedButton({ save(edit.copy(rotation = (edit.rotation + 90) % 360)) }) { Text("Rotate 90°") }
+                            OutlinedButton({ save(edit.copy(flipped = !edit.flipped)) }) { Text("Flip horizontally") }
+                        }
+                        Text("Aspect ratio")
+                        EditorActions {
+                            mapOf("Original" to 0f, "Square" to 1f, "4:5" to .8f, "9:16" to 9f/16, "16:9" to 16f/9).forEach { (name, ratio) ->
+                                FilterChip(edit.aspectRatio == ratio, { save(edit.copy(aspectRatio = ratio)) }, { Text(name) })
+                            }
+                        }
+                        LayerSlider("Straighten", edit.straighten, -15f..15f, preview = { edit = edit.copy(straighten = it) }) { save(edit.copy(straighten = it)) }
+                        Text("Center crop  ${(100 * edit.crop).toInt()}%")
+                        Slider(edit.crop, { edit = edit.copy(crop = it) }, valueRange = .25f..1f, onValueChangeFinished = { save(edit) })
+                    }
+                    "Layers" -> PhotoLayers(edit.layers, { edit = edit.copy(layers = it) }, { save(edit.copy(layers = it)) }, report)
+                    "Text" -> {
+                        OutlinedTextField(edit.caption, { edit = edit.copy(caption = it.take(80)) }, label = { Text("Caption") }, singleLine = true)
+                        Button({ save(edit) }, enabled = edit.caption != saved.caption) { Text("Save caption") }
+                    }
+                    "AI" -> {
+                        Text("Describe a photo adjustment. Only your instructions are sent.")
+                        OutlinedTextField(prompt, { prompt = it.take(1500); plan = emptyList() }, enabled = !busy, label = { Text("Editing instructions") })
+                        Dictate(!busy, { words ->
+                            prompt = listOf(prompt, words).filter(String::isNotBlank).joinToString(" ").take(1500)
+                            plan = emptyList()
+                        }, report)
+                        Button({ busy = true; scope.launch {
+                            try { plan = cloud.plan(prompt) }
+                            catch (e: Exception) { report(e.message ?: "Unable to create a plan") }
+                            finally { busy = false }
+                        } }, enabled = !busy && prompt.isNotBlank() && source != null && cloud.session != null) {
+                            Text(if (busy) "Preparing…" else "Preview AI edits")
+                        }
+                        if (cloud.session == null) Text("Sign in under Account to use AI.")
+                    }
+                    "Export" -> {
+                        EditorActions {
+                            FilterChip(!png, { png = false }, { Text("JPEG") })
+                            FilterChip(png, { png = true }, { Text("PNG") })
+                        }
+                        Text("Maximum long edge")
+                        EditorActions {
+                            listOf(720, 1080, 2048, 4096).forEach { size ->
+                                FilterChip(edge == size, { edge = size }, { Text("$size px") })
+                            }
+                        }
+                        if (!png) {
+                            Text("JPEG quality  $quality")
+                            Slider(quality.toFloat(), { quality = it.toInt() }, valueRange = 50f..100f)
+                        }
+                        Button({ busy = true; scope.launch {
+                            try { exported(withContext(Dispatchers.IO) { exportPhoto(context, project.copy(adjustments = edit), png, edge, quality) }) }
+                            catch (e: Exception) { report(e.message ?: "Export failed") }
+                            finally { busy = false }
+                        } }, enabled = !busy && source != null && plan.isEmpty()) { Text(if (busy) "Exporting…" else "Save to gallery") }
                     }
                 }
-                LayerSlider("Straighten", edit.straighten, -15f..15f) { save(edit.copy(straighten = it)) }
-                Text("Center crop  ${(100 * edit.crop).toInt()}%")
-                Slider(edit.crop, { edit = edit.copy(crop = it) }, valueRange = .25f..1f, onValueChangeFinished = { save(edit) })
-            }
-            "Layers" -> PhotoLayers(edit.layers, { save(edit.copy(layers = it)) }, report)
-            "Text" -> {
-                OutlinedTextField(edit.caption, { edit = edit.copy(caption = it.take(80)) }, label = { Text("Caption") }, singleLine = true)
-                Button({ save(edit) }, enabled = edit.caption != saved.caption) { Text("Save caption") }
-            }
-            "AI" -> {
-                Text("Describe a photo adjustment. Only your instructions are sent.")
-                OutlinedTextField(prompt, { prompt = it.take(1500); plan = emptyList() }, enabled = !busy, label = { Text("Editing instructions") })
-                Dictate(!busy, { words ->
-                    prompt = listOf(prompt, words).filter(String::isNotBlank).joinToString(" ").take(1500)
-                    plan = emptyList()
-                }, report)
-                Button({ busy = true; scope.launch {
-                    try { plan = cloud.plan(prompt); original = false }
-                    catch (e: Exception) { report(e.message ?: "Unable to create a plan") }
-                    finally { busy = false }
-                } }, enabled = !busy && prompt.isNotBlank() && source != null && cloud.session != null) {
-                    Text(if (busy) "Preparing…" else "Preview AI edits")
-                }
-                if (cloud.session == null) Text("Sign in under Account to use AI.")
-            }
-            "Export" -> {
-                EditorActions {
-                    FilterChip(!png, { png = false }, { Text("JPEG") })
-                    FilterChip(png, { png = true }, { Text("PNG") })
-                }
-                Text("Maximum long edge")
-                EditorActions {
-                    listOf(720, 1080, 2048, 4096).forEach { size ->
-                        FilterChip(edge == size, { edge = size }, { Text("$size px") })
+                if (plan.isNotEmpty()) {
+                    Text("Previewing ${plan.size} proposed edits")
+                    plan.forEach { Text(it.toString()) }
+                    EditorActions {
+                        Button({ save(proposed); plan = emptyList() }) { Text("Apply edits") }
+                        TextButton({ plan = emptyList() }) { Text("Discard") }
                     }
                 }
-                if (!png) {
-                    Text("JPEG quality  $quality")
-                    Slider(quality.toFloat(), { quality = it.toInt() }, valueRange = 50f..100f)
-                }
-                Button({ busy = true; scope.launch {
-                    try { exported(withContext(Dispatchers.IO) { exportPhoto(context, project.copy(adjustments = edit), png, edge, quality) }) }
-                    catch (e: Exception) { report(e.message ?: "Export failed") }
-                    finally { busy = false }
-                } }, enabled = !busy && source != null && plan.isEmpty()) { Text(if (busy) "Exporting…" else "Save to gallery") }
+            }
+            PhotoDock(tab) { tab = it }
+        }
+    }
+    BoxWithConstraints(modifier.fillMaxSize().imePadding()) {
+        if (maxWidth > maxHeight && maxWidth >= 530.dp) {
+            Row(Modifier.fillMaxSize()) {
+                PhotoMonitor(source, preview, undo, redo, canUndo, canRedo, Modifier.weight(1.15f).fillMaxHeight())
+                inspector(Modifier.weight(1f).fillMaxHeight())
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                PhotoMonitor(source, preview, undo, redo, canUndo, canRedo, Modifier.weight(1.25f).fillMaxWidth())
+                inspector(Modifier.weight(1f).fillMaxWidth())
             }
         }
-        if (plan.isNotEmpty()) {
-            Text("Previewing ${plan.size} proposed edits")
-            plan.forEach { Text(it.toString()) }
-            EditorActions {
-                Button({ save(proposed); plan = emptyList() }) { Text("Apply edits") }
-                TextButton({ plan = emptyList() }) { Text("Discard") }
-            }
+    }
+}
+
+@Composable
+private fun PhotoAdjustmentPanel(edit: PhotoEdit, preview: (PhotoEdit) -> Unit, save: (PhotoEdit) -> Unit) {
+    var setting by rememberSaveable { mutableStateOf("Brightness") }
+    val value = when (setting) {
+        "Brightness" -> edit.brightness
+        "Contrast" -> edit.contrast
+        "Saturation" -> edit.saturation
+        "Warmth" -> edit.warmth
+        else -> edit.vignette
+    }
+    val range = when (setting) {
+        "Brightness" -> -.5f..0.5f
+        "Contrast" -> .5f..2f
+        "Saturation" -> 0f..2f
+        "Warmth" -> -1f..1f
+        else -> 0f..1f
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(setting, style = MaterialTheme.typography.titleMedium)
+        Text("%.2f".format(value), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            color = MaterialTheme.colorScheme.primary)
+    }
+    Slider(value, { amount -> preview(when (setting) {
+        "Brightness" -> edit.copy(brightness = amount)
+        "Contrast" -> edit.copy(contrast = amount)
+        "Saturation" -> edit.copy(saturation = amount)
+        "Warmth" -> edit.copy(warmth = amount)
+        else -> edit.copy(vignette = amount)
+    }) }, valueRange = range, onValueChangeFinished = { save(edit) })
+    EditorActions {
+        listOf("Brightness", "Contrast", "Saturation", "Warmth", "Vignette").forEach { name ->
+            FilterChip(setting == name, { setting = name }, { Text(name) })
         }
     }
 }

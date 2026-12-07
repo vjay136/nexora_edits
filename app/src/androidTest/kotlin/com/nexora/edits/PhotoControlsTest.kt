@@ -43,9 +43,11 @@ class PhotoControlsTest {
                 }
             }
             fun click(text: String) {
-                ui.onNode(hasText(text) and hasClickAction()).performScrollTo().assertIsEnabled()
+                ui.onNode((hasText(text) or hasContentDescription(text)) and hasClickAction()).performScrollTo().assertIsEnabled()
                     .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             }
+            val monitor = ui.onNodeWithTag("photo-monitor")
+            val initialBounds = monitor.fetchSemanticsNode().boundsInRoot
             click("Transform")
             click("Rotate 90°")
             ui.runOnIdle { assertEquals(90, project.value.adjustments.rotation) }
@@ -62,6 +64,8 @@ class PhotoControlsTest {
             ui.runOnIdle {
                 assertEquals(listOf("Rectangle", "Circle"), project.value.adjustments.layers.map { it.type })
             }
+            assertEquals(initialBounds, monitor.fetchSemanticsNode().boundsInRoot)
+            ui.onNodeWithContentDescription("Photo preview").assertIsDisplayed()
             click("Remove layer")
             ui.runOnIdle { assertEquals(1, project.value.adjustments.layers.size) }
             click("Add Text")

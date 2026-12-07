@@ -147,7 +147,12 @@ class MediaPipelineTest {
                     retriever.setDataSource(context, uri)
                     val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
                     assertTrue("Export duration " + duration, duration in 1400..1600)
-                    if (multitrack) assertEquals("yes", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))
+                    if (multitrack) {
+                        assertEquals("yes", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))
+                        val savedClip = readClip(context, uri)
+                        val measured = measurePreview(Project(title = "Exported audio mix", clips = listOf(savedClip)))
+                        assertTrue("Exported track contained silent PCM: $measured", measured > .008f)
+                    }
                     else assertNull(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))
                     val frame = requireNotNull(retriever.getFrameAtTime(500_000, MediaMetadataRetriever.OPTION_CLOSEST))
                     val color = frame.getPixel(frame.width / 2, frame.height / 2)
