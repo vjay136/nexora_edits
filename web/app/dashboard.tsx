@@ -1,6 +1,8 @@
 "use client"
 import { useState, type FormEvent, type ReactNode } from "react"
 
+import SupportPanel from "./support-panel"
+
 type Project = {id:string,title:string,kind:string,updated_at:string}
 type Operator = {accounts:number,verifiedAccounts:number,projects:number,storageBytes:number,requestsToday:number}
 type Usage = {email:string,displayName:string,plan:string,projects:number,storageBytes:number,storageObjects:number,planRequests:number,imageRequests:number,operator?:Operator}
@@ -99,6 +101,7 @@ export default function Dashboard({operatorPanel}:{operatorPanel?:(token:string)
             <button disabled={busy||!hasNext} onClick={()=>run(()=>list(token,page+1))}>Next</button></div>
         </>}
       </>}
+      <SupportPanel base={base} apiKey={key} token={token} operator={Boolean(operatorPanel)}/>
     </>}
     <p role="status">{busy?"Contacting Supabase…":message}</p></section>
 }

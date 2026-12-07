@@ -72,8 +72,10 @@ data class ClipStyle(
     val speedPoints: List<SpeedPoint> = emptyList(),
     val entrance: TransitionEdge = TransitionEdge(),
     val exit: TransitionEdge = TransitionEdge(),
+    val lut:String="",val lutName:String="",val lutStrength:Float=1f,
 ) {
     init {
+        require(lutStrength in 0f..1f && lutName.length<=100 && (lut.isEmpty() || lut.length==19652 && lut.all {it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it in "+/"}))
         require(motion.size <= 128 && motion.zipWithNext().all { it.first.timeMs < it.second.timeMs })
         require(markers.size <= 128 && markers.all { it >= 0 } && markers == markers.distinct().sorted())
         require(speed in .1f..10f)

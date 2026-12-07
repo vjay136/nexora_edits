@@ -52,21 +52,21 @@ internal fun MotionPanel(clip: Clip, cursor: () -> Long, seek: (Long) -> Unit, u
     }
     if (selected != null) {
         val v = selected.value
-        LayerSlider("Position X", v.x, -1f..1f) { write(selected.copy(value = v.copy(x = it))) }
-        LayerSlider("Position Y", v.y, -1f..1f) { write(selected.copy(value = v.copy(y = it))) }
-        LayerSlider("Scale", v.scale, .1f..4f) { write(selected.copy(value = v.copy(scale = it))) }
-        LayerSlider("Rotation", v.angle, -360f..360f) { write(selected.copy(value = v.copy(angle = it))) }
-        LayerSlider("Opacity over black", v.opacity, 0f..1f) { write(selected.copy(value = v.copy(opacity = it))) }
+        VideoValueSlider("Position X", v.x, -1f..1f) { write(selected.copy(value = v.copy(x = it))) }
+        VideoValueSlider("Position Y", v.y, -1f..1f) { write(selected.copy(value = v.copy(y = it))) }
+        VideoValueSlider("Scale", v.scale, .1f..4f) { write(selected.copy(value = v.copy(scale = it))) }
+        VideoValueSlider("Rotation", v.angle, -360f..360f) { write(selected.copy(value = v.copy(angle = it))) }
+        VideoValueSlider("Opacity over black", v.opacity, 0f..1f) { write(selected.copy(value = v.copy(opacity = it))) }
         Text("Interpolation to next keyframe")
         VideoActions {
             VideoEasing.entries.forEach { ease -> FilterChip(selected.easing == ease,
                 { write(selected.copy(easing = ease)) }, { Text(ease.name.lowercase().replace('_',' ')) }) }
         }
         if (selected.easing == VideoEasing.BEZIER) {
-            LayerSlider("First handle X", selected.x1, 0f..1f) { write(selected.copy(x1 = it)) }
-            LayerSlider("First handle Y", selected.y1, 0f..1f) { write(selected.copy(y1 = it)) }
-            LayerSlider("Second handle X", selected.x2, 0f..1f) { write(selected.copy(x2 = it)) }
-            LayerSlider("Second handle Y", selected.y2, 0f..1f) { write(selected.copy(y2 = it)) }
+            VideoValueSlider("First handle X", selected.x1, 0f..1f) { write(selected.copy(x1 = it)) }
+            VideoValueSlider("First handle Y", selected.y1, 0f..1f) { write(selected.copy(y1 = it)) }
+            VideoValueSlider("Second handle X", selected.x2, 0f..1f) { write(selected.copy(x2 = it)) }
+            VideoValueSlider("Second handle Y", selected.y2, 0f..1f) { write(selected.copy(y2 = it)) }
         }
     }
 }

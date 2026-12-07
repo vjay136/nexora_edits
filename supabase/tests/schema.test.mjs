@@ -203,3 +203,38 @@ test('motion documents, immutable version history, stale saves, owner restore an
     await db.close();
   }
 });
+
+test('verified support submissions, operator resolution, private notices and retry-safe audit',async()=>{
+  const db=new PGlite()
+  try{
+    await initializeStudio(db)
+    const owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222',operator='33333333-3333-4333-8333-333333333333',id='44444444-4444-4444-8444-444444444444'
+    await db.query('insert into auth.users(id) values($1),($2),($3)',[owner,other,operator])
+    await db.query('update auth.users set raw_app_meta_data=$1 where id=$2',[{nexora_role:'admin'},operator])
+    await db.exec('set role authenticated')
+    const login=id=>db.query("select set_config('request.jwt.claim.sub',$1,false)",[id])
+    const submit=uid=>db.query("select public.studio_support_submit($1,'Editing question','How do I recover my project?')",[uid])
+    const list=async(isOperator=false)=>(await db.query("select public.studio_support_list($1,0) as data",[isOperator])).rows[0].data.tickets
+    const resolve=()=>db.query("select public.studio_support_resolve($1,'Open Sync and select Versions.')",[id])
+    await login(owner);await submit(id);await submit(id)
+    assert.equal((await list()).length,1)
+    await assert.rejects(resolve(),/Operator access required/)
+    await login(other);assert.equal((await list()).length,0)
+    await assert.rejects(list(true),/Operator access required/)
+    await login(operator);assert.equal((await list(true)).length,1);await resolve()
+    await assert.rejects(resolve(),/Ticket changed/)
+    await db.exec("reset role")
+    assert.equal((await db.query("select event from public.audit_logs where event='support.resolved'")).rows.length,1)
+    await db.exec("set role authenticated")
+    await login(other);assert.equal((await db.query("select title from public.notifications")).rows.length,0)
+    await login(owner);assert.match((await list())[0].reply,/Versions/)
+    const note=(await db.query("select id from public.notifications")).rows[0].id
+    await db.query("update public.notifications set read_at=now() where id=$1",[note])
+    await assert.rejects(db.query("update public.notifications set body='forged' where id=$1",[note]),/permission denied/)
+    await assert.rejects(db.query("insert into public.audit_logs(event) values('forged')"),/permission denied/)
+    for(let n=0;n<4;n++)await submit(crypto.randomUUID())
+    await assert.rejects(submit(crypto.randomUUID()),/Five support requests/)
+    await db.exec("reset role; set role anon")
+    await assert.rejects(list(),/permission denied/)
+  }finally{await db.close()}
+})

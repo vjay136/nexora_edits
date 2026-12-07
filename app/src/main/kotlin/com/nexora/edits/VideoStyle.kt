@@ -10,6 +10,7 @@ private fun readEdge(json: JSONObject?) = TransitionEdge(
     (json?.optLong("duration", 300) ?: 300L).coerceIn(1, 5000))
 
 internal fun ClipStyle.document() = JSONObject().put("look", look).put("gain", gain.toDouble())
+    .put("lut",lut).put("lutName",lutName).put("lutStrength",lutStrength.toDouble())
     .put("entrance", entrance.document()).put("exit", exit.document())
     .put("flipX", flipX).put("flipY", flipY).put("speed", speed.toDouble()).put("markers", JSONArray(markers))
     .put("effects",JSONArray(effects.map {JSONArray(listOf(it.name,it.amount.toDouble(),it.radius.toDouble(),it.enabled))}))
@@ -30,6 +31,7 @@ internal fun readClipStyle(json: JSONObject?): ClipStyle {
     val points = json.optJSONArray("motion") ?: JSONArray()
     val markers = json.optJSONArray("markers") ?: JSONArray()
     return ClipStyle(
+        lut=json.optString("lut"),lutName=json.optString("lutName"),lutStrength=json.optDouble("lutStrength",1.0).toFloat(),
         effects=json.optJSONArray("effects")?.let {a->require(a.length()<=8);List(a.length()){i-> val e=a.getJSONArray(i);StudioEffect(e.getString(0),e.getDouble(1).toFloat(),e.getDouble(2).toFloat(),e.getBoolean(3))}}.orEmpty(),
         subtitles=json.optJSONArray("subtitles")?.let {a-> List(a.length()){i->val c=a.getJSONArray(i);Subtitle(c.getLong(0),c.getLong(1),c.getString(2))} }.orEmpty(),
         frame = json.optJSONObject("frame")?.let { f -> ClipFrame(

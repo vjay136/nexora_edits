@@ -33,6 +33,7 @@ internal fun availableEncoders(): Map<String, String> {
 }
 
 internal fun Clip.styledEffects(): List<Effect> = buildList {
+    if(style.lut.isNotEmpty() && style.lutStrength>0) add(videoLutEffect(style.lut,style.lutStrength))
     addAll(style.effects.filter {it.enabled && it.amount>0f}.map {StudioShader(it)})
     when (style.look) {
         "Negative" -> add(RgbFilter.createInvertedFilter())

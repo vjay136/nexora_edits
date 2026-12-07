@@ -36,6 +36,8 @@ test("browser flows for projects, usage, operator denial and operator overview",
         let malformedStatus=true;
         let route={provider:'cloudflare',dailyLimit:100,attempts:1,neurons:58,quotaExhausted:false,fallbackEnabled:false,temporarilyUnavailable:false};
         const usage=[{provider:'cloudflare',cost_class:'free',attempts:1,successes:1,failures:0,quota_exhaustions:0,estimated_usd:0,estimated_neurons:58}];
+        const tickets=operator?[{id:'test',subject:'Test export',message:'Where is my render?',reply:null,created_at:'2026-12-07',resolved_at:null}]:[];
+        const notes=[{id:'note',title:'Support update',body:'Check your ticket.',read_at:null}];
         window.routingChanges=[];
         window.fetch=async(url,opts)=>{
           const path=String(url);
@@ -47,6 +49,18 @@ test("browser flows for projects, usage, operator denial and operator overview",
           if(path.includes('/rest/v1/projects?')){
             const second=new URL(path).searchParams.get('offset')==='20';
             return Response.json(Array.from({length:second?1:21},(_,i)=>({id:String(i),title:second?'Final draft':'Draft '+i,kind:'photo',updated_at:'2026-12-01T12:00:00Z'})));
+          }
+          if(path.includes('/rpc/studio_support_list'))return Response.json({tickets});
+          if(path.includes('/rpc/studio_support_submit')){
+            const p=JSON.parse(opts.body);tickets.unshift({id:p.request_id,subject:p.subject,message:p.message,reply:null,created_at:'2026-12-07',resolved_at:null});return new Response(null,{status:204});
+          }
+          if(path.includes('/rpc/studio_support_resolve')){
+            if(!operator)return Response.json({message:'Forbidden'},{status:403});
+            const p=JSON.parse(opts.body),t=tickets.find(t=>t.id===p.ticket_id);t.reply=p.response;t.resolved_at='2026-12-07';return new Response(null,{status:204});
+          }
+          if(path.includes('/rest/v1/notifications')){
+            if(opts.method==='PATCH'){notes[0].read_at='now';return new Response(null,{status:204})}
+            return Response.json(notes)
           }
           if(path.includes('/auth/v1/logout'))return Response.json({});
           if(path==='/api/admin/providers'){
@@ -96,6 +110,10 @@ test("browser flows for projects, usage, operator denial and operator overview",
     await click("Previous");await see("Draft 0")
     await click("Profile and usage");await see("tester@example.invalid");await see("1 MiB / 256 MiB")
     await click("Refresh");await see("tester@example.invalid")
+    await click("Support and notifications");await see("Support update")
+    await click("Mark read");await see("New support request")
+    await execute("document.querySelector('[name=subject]').value='Export question';document.querySelector('[name=message]').value='Where can I find my file?'")
+    await click("Send request");await see("Support request sent.");await see("Export question")
     await click("Sign out");await see("Sign in")
     await visit("/admin",false);await login();await see("This account does not have operator access")
     assert.equal(await execute("return document.body.innerText.includes('Studio AI providers')"),false)
@@ -109,6 +127,9 @@ test("browser flows for projects, usage, operator denial and operator overview",
     assert.equal(allowed.status,401)
     const foreign=await fetch(origin+"/api/admin/providers",{method:"POST",headers:{Origin:"https://unrelated.invalid","Content-Type":"application/json"},body:"{}"})
     assert.equal(foreign.status,403)
+    await click("Support inbox");await see("Test export");await click("Reply")
+    await execute("document.querySelector('[name=response]').value='Open the gallery.'")
+    await click("Send response");await see("Response sent.");await see("Open the gallery.")
     await see("Image routing status is unavailable")
     await click("Refresh usage");await see("Today’s image usage");await see("58 neurons reserved")
     async function chooseRoute(value){

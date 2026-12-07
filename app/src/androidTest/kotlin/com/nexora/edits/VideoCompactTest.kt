@@ -21,6 +21,20 @@ import java.io.File
 class VideoCompactTest {
     @get:Rule val ui = createComposeRule()
 
+    @Test fun frameControlsSupportTypedValuesAndReset() {
+        val frame = mutableStateOf(com.nexora.editing.ClipFrame())
+        ui.setContent { MaterialTheme { Column(Modifier.width(320.dp)) { VideoFramingPanel(frame.value) { frame.value = it } } } }
+        ui.onNode(hasText("1:1") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        ui.onNodeWithContentDescription("Enter Zoom").performSemanticsAction(SemanticsActions.OnClick)
+        ui.onNode(hasText("Value") and hasSetTextAction()).performTextReplacement("27")
+        ui.onNode(hasText("Apply") and hasClickAction()).assertIsNotEnabled()
+        ui.onNode(hasText("Value") and hasSetTextAction()).performTextReplacement("1.75")
+        ui.onNode(hasText("Apply") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        ui.runOnIdle { assertEquals(1.75f, frame.value.zoom); assertEquals(com.nexora.editing.FrameAspect.SQUARE, frame.value.aspect) }
+        ui.onNode(hasText("Reset framing") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        ui.runOnIdle { assertEquals(com.nexora.editing.ClipFrame(), frame.value) }
+    }
+
     @Test fun compactTransportToolDirectoryAndPreciseTrimsRemainReachable() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val ctx = instrumentation.targetContext

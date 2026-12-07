@@ -274,9 +274,9 @@ This inventory preserves the individual product requests for acceptance tracking
 | Clarity | Open | Acceptance outstanding |
 | Texture | Open | Acceptance outstanding |
 | Dehaze | Open | Acceptance outstanding |
-| Fade | Open | Acceptance outstanding |
+| Fade | Implemented | Adjustable photo black lift and highlight compression |
 | Vignette | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
-| Grain | Open | Acceptance outstanding |
+| Grain | Implemented | Deterministic adjustable photo grain in PhotoRaster |
 | RGB curves | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Master curve | Implemented | PhotoGrade master tone curve |
 | Red, green and blue curves | Implemented | Independent channel curves in PhotoGradingPanel |
@@ -498,7 +498,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Dehaze | Open | Acceptance outstanding |
 | Sharpness | Implemented | Unsharp filter in PhotoRaster |
 | Noise reduction | Implemented | Edge-preserving spatial filter in PhotoRaster |
-| Grain | Open | Acceptance outstanding |
+| Grain | Implemented | Deterministic adjustable photo grain in PhotoRaster |
 | Vignette | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | RGB curves | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | HSL | Implemented | Six hue bands in HslMix and PhotoHslPanel |
@@ -514,7 +514,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Teeth whitening | Open | Acceptance outstanding |
 | Eye enhancement | Open | Acceptance outstanding |
 | Portrait enhancement | Open | Acceptance outstanding |
-| Selective blur | Open | Acceptance outstanding |
+| Selective blur | Implemented | Paintable two-pass spatial blur in PhotoRetouch |
 | Background blur | Open | Acceptance outstanding |
 | Object removal | Open | Acceptance outstanding |
 | Object selection | Open | Acceptance outstanding |
@@ -522,7 +522,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Background replacement | Partial | White or black chroma-key background |
 | Layers | Implemented | Stacked text, image and shape layers |
 | Masks | Implemented | Paint and restore source or individual layer opacity; strokes follow layer transforms |
-| Brush tools | Implemented | Clone, Heal, Dodge, Burn, Desaturate, Erase and Restore |
+| Brush tools | Implemented | Clone, Heal, Dodge, Burn, Desaturate, Blur, Erase and Restore |
 | Eraser | Implemented | Source mask with radius and strength controls |
 | Gradient | Partial | Gradient fill on text layers |
 | Shapes | Implemented | PhotoLayers / PhotoMedia / MotionStudio |

@@ -41,6 +41,30 @@ class VideoRenderTest {
         } finally { if (done.count > 0) instrumentation.runOnMainSync { engine?.cancel() } }
     }
 
+    @Test fun importedCubeSurvivesRestoreAndAltersEncodedPixels() {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        val source=File.createTempFile("lut-source",".png",context.cacheDir)
+        val output=File(context.cacheDir,"lut-${System.nanoTime()}.mp4")
+        try {
+            val bitmap=Bitmap.createBitmap(128,96,Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.RED)
+            try {source.outputStream().use {check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}}finally{bitmap.recycle()}
+            val text=buildString {appendLine("LUT_3D_SIZE 2");for(b in 0..1)for(g in 0..1)for(r in 0..1)appendLine("$b $g $r")}
+            val cube=bakeVideoLut(CubeLut.parse(text.reader()))
+            val clip=readClip(context,Uri.fromFile(source)).copy(endMs=400,style=ClipStyle(lut=cube,lutName="Swap channels"))
+            val project=Project(title="Video grade",clips=listOf(clip))
+            val store=Projects(context)
+            encode(store.decodeLocal(store.document(project)),output)
+            val reader=MediaMetadataRetriever()
+            try {
+                reader.setDataSource(output.absolutePath)
+                val frame=requireNotNull(reader.getFrameAtTime(150000,MediaMetadataRetriever.OPTION_CLOSEST))
+                try {val pixel=frame.getPixel(frame.width/2,frame.height/2);assertTrue(Color.blue(pixel)>160 && Color.red(pixel)<65)}
+                finally {frame.recycle()}
+            }finally{reader.release()}
+        }finally{source.delete();output.delete()}
+    }
+
     @Test fun squareFramingCropsPansOrFitsEntireSource() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val files = mutableListOf<File>()

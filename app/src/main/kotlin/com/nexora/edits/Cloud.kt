@@ -69,6 +69,12 @@ internal class Cloud(context: Context) {
         }
     }
 
+    suspend fun supportList(offset:Int)=call("/rest/v1/rpc/studio_support_list",
+        JSONObject().put("as_operator",false).put("page_offset",offset),activeSession().access).getJSONArray("tickets")
+
+    suspend fun supportSubmit(id:String,subject:String,message:String)=call("/rest/v1/rpc/studio_support_submit",
+        JSONObject().put("request_id",id).put("subject",subject).put("message",message),activeSession().access)
+
     suspend fun transcribe(audio:ByteArray):org.json.JSONArray {
         val token=activeSession().access
         val body=JSONObject().put("audio",Base64.encodeToString(audio,Base64.NO_WRAP))

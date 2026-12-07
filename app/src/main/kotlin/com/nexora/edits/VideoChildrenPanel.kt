@@ -27,14 +27,14 @@ internal fun VideoChildrenPanel(group: Clip, close: () -> Unit, apply: (List<Cli
             } }
             Text("Child ${index + 1}", style = MaterialTheme.typography.titleMedium)
             if (child.durationMs > 1) {
-                LayerSlider("Source in · ms", child.startMs.toFloat(), 0f..(child.durationMs - 1).toFloat()) {
+                VideoValueSlider("Source in · ms", child.startMs.toFloat(), 0f..(child.durationMs - 1).toFloat()) {
                     edit(child.copy(startMs = it.toLong().coerceIn(0, child.endMs - 1)))
                 }
-                LayerSlider("Source out · ms", child.endMs.toFloat(), 1f..child.durationMs.toFloat()) {
+                VideoValueSlider("Source out · ms", child.endMs.toFloat(), 1f..child.durationMs.toFloat()) {
                     edit(child.copy(endMs = it.toLong().coerceIn(child.startMs + 1, child.durationMs)))
                 }
             }
-            LayerSlider("Exposure", child.brightness, -.9f..0.9f) { edit(child.copy(brightness = it)) }
+            VideoValueSlider("Exposure", child.brightness, -.9f..0.9f) { edit(child.copy(brightness = it)) }
             if (child.hasAudio) FilterChip(child.mute, { edit(child.copy(mute = !child.mute)) }, { Text("Mute child audio") })
             VideoActions {
                 TextButton({ move(index - 1) }, enabled = index > 0) { Text("Earlier") }

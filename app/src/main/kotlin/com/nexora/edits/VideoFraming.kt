@@ -37,10 +37,10 @@ internal fun VideoFramingPanel(frame: ClipFrame, save: (ClipFrame) -> Unit) {
         FilterChip(!frame.fit, { save(frame.copy(fit = false)) }, { Text("Fill frame") })
         FilterChip(frame.fit, { save(frame.copy(fit = true)) }, { Text("Fit entire source") })
     }
-    LayerSlider("Zoom", frame.zoom, 1f..4f) { save(frame.copy(zoom = it)) }
+    VideoValueSlider("Zoom", frame.zoom, 1f..4f) { save(frame.copy(zoom = it)) }
     if (frame.zoom > 1f || frame.aspect != FrameAspect.SOURCE && !frame.fit) {
-        LayerSlider("Pan X", frame.x, -1f..1f) { save(frame.copy(x = it)) }
-        LayerSlider("Pan Y", frame.y, -1f..1f) { save(frame.copy(y = it)) }
+        VideoValueSlider("Pan X", frame.x, -1f..1f) { save(frame.copy(x = it)) }
+        VideoValueSlider("Pan Y", frame.y, -1f..1f) { save(frame.copy(y = it)) }
     }
     if (frame != ClipFrame()) TextButton({ save(ClipFrame()) }) { Text("Reset framing") }
 }

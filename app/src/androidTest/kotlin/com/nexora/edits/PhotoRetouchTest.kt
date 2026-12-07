@@ -17,6 +17,19 @@ class PhotoRetouchTest {
     private val erase = RetouchStroke(BrushMode.Erase,.15f,1f,listOf(BrushPoint(.3f,.5f),BrushPoint(.7f,.5f)))
     private val restore = erase.copy(mode=BrushMode.Restore,radius=.06f,points=listOf(BrushPoint(.5f,.5f)))
 
+    @Test fun selectiveBlurSoftensOnlyThePaintedEdge() {
+        val source=Bitmap.createBitmap(120,80,Bitmap.Config.ARGB_8888)
+        source.eraseColor(Color.BLACK)
+        Canvas(source).drawRect(60f,0f,120f,80f,Paint().apply {color=Color.WHITE})
+        val softened=renderRetouch(source,listOf(restore.copy(mode=BrushMode.Blur,radius=.19f)))
+        try {
+            assertTrue(Color.red(softened.getPixel(60,40)) in 105..180)
+            assertEquals(Color.WHITE,softened.getPixel(60,4))
+            assertEquals(Color.BLACK,softened.getPixel(59,4))
+            assertEquals(Color.WHITE,source.getPixel(60,40))
+        } finally {source.recycle();softened.recycle()}
+    }
+
     @Test fun healTransfersLocalDonorTextureIntoDestinationColor() {
         val source=Bitmap.createBitmap(120,80,Bitmap.Config.ARGB_8888)
         val skin=Color.rgb(155,104,84)

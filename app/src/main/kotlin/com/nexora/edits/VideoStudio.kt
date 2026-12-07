@@ -244,15 +244,14 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (tool == "Cut" && clip != null) {
-                    var start by remember(index, clip) { mutableFloatStateOf(clip.startMs.toFloat()) }
-                    var end by remember(index, clip) { mutableFloatStateOf(clip.endMs.toFloat()) }
                     Text("Clip ${index + 1} · trim", style = MaterialTheme.typography.titleMedium)
-                    Text("Trim start  ${"%.2f".format(start / 1000)} s")
-                    Slider(start, { start = it.coerceAtMost(end - 1) }, valueRange = 0f..clip.durationMs.toFloat(),
-                        onValueChangeFinished = { replace(clip.copy(startMs = start.toLong().coerceIn(0, clip.endMs - 1))) })
-                    Text("Trim end  ${"%.2f".format(end / 1000)} s")
-                    Slider(end, { end = it.coerceAtLeast(start + 1) }, valueRange = 0f..clip.durationMs.toFloat(),
-                        onValueChangeFinished = { replace(clip.copy(endMs = end.toLong().coerceIn(clip.startMs + 1, clip.durationMs))) })
+                    if (clip.endMs > 1) VideoValueSlider("Trim start · ms", clip.startMs.toFloat(), 0f..(clip.endMs - 1).toFloat()) {
+                        replace(clip.copy(startMs = it.toLong().coerceIn(0, clip.endMs - 1)))
+                    }
+                    if (clip.durationMs > clip.startMs + 1) VideoValueSlider("Trim end · ms", clip.endMs.toFloat(),
+                        (clip.startMs + 1).toFloat()..clip.durationMs.toFloat()) {
+                        replace(clip.copy(endMs = it.toLong().coerceIn(clip.startMs + 1, clip.durationMs)))
+                    }
                     VideoTrimActions(clip, { player.currentPosition - clipOffset }, ::replace, report)
                     VideoActions {
                         TextButton({
@@ -318,7 +317,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                     } }
                     if (edge.kind != CutTransition.NONE) {
                         val max = minOf(5000L, clip.lengthMs, following.lengthMs).coerceAtLeast(2).toFloat()
-                        LayerSlider("Duration each side · ms", edge.durationMs.toFloat().coerceIn(1f, max), 1f..max) {
+                        VideoValueSlider("Duration each side · ms", edge.durationMs.toFloat().coerceIn(1f, max), 1f..max) {
                             setEdge(edge.copy(durationMs = it.toLong().coerceAtLeast(1)))
                         }
                         TextButton({ player.seekTo(clipOffset + (clip.lengthMs - edge.durationMs - 250).coerceAtLeast(0)); player.play() }) { Text("Preview transition") }
@@ -434,7 +433,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                 }
                 if (tool == "Frame" && clip != null) VideoFramingPanel(clip.style.frame) { replace(clip.copy(style = clip.style.copy(frame = it))) }
                 if (tool == "Timing" && clip != null) {
-                        LayerSlider("Base playback speed", clip.style.speed, .1f..10f) { replace(clip.copy(style = clip.style.copy(speed = it))) }
+                        VideoValueSlider("Base playback speed", clip.style.speed, .1f..10f) { replace(clip.copy(style = clip.style.copy(speed = it))) }
                         VideoSpeedPanel(clip, { (player.currentPosition - clipOffset).coerceIn(0, clip.lengthMs) },
                             { player.seekTo(clipOffset + it) }, ::replace)
                 }
@@ -481,6 +480,9 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                 if(tool=="Titles" && clip!=null)key(index,clip.source){SubtitlesPanel(clip,{(player.currentPosition-clipOffset).coerceIn(0,clip.lengthMs)},{replace(clip.copy(style=clip.style.copy(subtitles=it)))},report)}
                 if(tool=="Color" && clip!=null)ClipEffectStack(clip.style.effects){replace(clip.copy(style=clip.style.copy(effects=it)))}
                 if (tool == "Color" && clip != null) {
+                        key(index,clip.source){ VideoLutPanel(clip.style,{lut,name,strength ->
+                            replace(clip.copy(style=clip.style.copy(lut=lut,lutName=name,lutStrength=strength)))
+                        },report) }
                         FilterChip(clip.saturation == 0f, { replace(clip.copy(saturation = if (clip.saturation == 0f) 1f else 0f)) }, { Text("Monochrome") })
                     VideoActions { listOf("Original", "Negative", "Soft focus", "Warm", "Cool").forEach { look ->
                         FilterChip(clip.style.look == look, { replace(clip.copy(style = clip.style.copy(look = look))) }, { Text(look) })
@@ -503,7 +505,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                 if (tool == "Audio") {
                     if (clip != null) {
                         Text("Clip ${index + 1} audio")
-                        if (clip.hasAudio) LayerSlider("Source gain", clip.style.gain, 0f..2f) { replace(clip.copy(style = clip.style.copy(gain = it))) }
+                        if (clip.hasAudio) VideoValueSlider("Source gain", clip.style.gain, 0f..2f) { replace(clip.copy(style = clip.style.copy(gain = it))) }
                         if (clip.hasAudio) FilterChip(clip.mute, { replace(clip.copy(mute = !clip.mute)) }, { Text("Mute audio") })
                         else Text("This source has no audio track.")
                     }

@@ -50,22 +50,22 @@ internal fun VideoLayersPanel(layers: List<VideoOverlay>, duration: Long, pick: 
     if (otherSplit != null) Text("Split view uses ${otherSplit.value.name}.")
     if (layer.placement == LayerPlacement.FREE) {
         VideoPositionPad(layer.centerX, layer.centerY) { x, y -> edit(layer.copy(centerX = x, centerY = y)) }
-        LayerSlider("Position X", layer.centerX, 0f..1f) { edit(layer.copy(centerX = it)) }
-        LayerSlider("Position Y", layer.centerY, 0f..1f) { edit(layer.copy(centerY = it)) }
+        VideoValueSlider("Position X", layer.centerX, 0f..1f) { edit(layer.copy(centerX = it)) }
+        VideoValueSlider("Position Y", layer.centerY, 0f..1f) { edit(layer.copy(centerY = it)) }
     }
     if (!layer.placement.split) {
-        LayerSlider("Overlay size", layer.scale, .15f..0.8f) { edit(layer.copy(scale = it)) }
-        LayerSlider("Rotation · degrees", layer.angle, -180f..180f) { edit(layer.copy(angle = it)) }
+        VideoValueSlider("Overlay size", layer.scale, .15f..0.8f) { edit(layer.copy(scale = it)) }
+        VideoValueSlider("Rotation · degrees", layer.angle, -180f..180f) { edit(layer.copy(angle = it)) }
     }
-    LayerSlider("Overlay opacity", layer.opacity, 0f..1f) { edit(layer.copy(opacity = it)) }
+    VideoValueSlider("Overlay opacity", layer.opacity, 0f..1f) { edit(layer.copy(opacity = it)) }
     if (duration > 1) {
         val end = layer.outMs.coerceAtMost(duration)
         val start = layer.inMs.coerceAtMost(end - 1)
-        LayerSlider("Visible from · ms", start.toFloat(), 0f..(duration - 1).toFloat()) {
+        VideoValueSlider("Visible from · ms", start.toFloat(), 0f..(duration - 1).toFloat()) {
             val value = it.toLong().coerceIn(0, duration - 1)
             edit(layer.copy(inMs = value, outMs = maxOf(layer.outMs, value + 1)))
         }
-        LayerSlider("Visible until · ms", end.toFloat(), 1f..duration.toFloat()) {
+        VideoValueSlider("Visible until · ms", end.toFloat(), 1f..duration.toFloat()) {
             val value = it.toLong().coerceIn(1, duration)
             edit(layer.copy(inMs = minOf(start, value - 1), outMs = value))
         }

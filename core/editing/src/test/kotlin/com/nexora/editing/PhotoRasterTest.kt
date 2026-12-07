@@ -43,4 +43,15 @@ class PhotoRasterTest {
         assertTrue(((sepia ushr 16) and 255)>(sepia and 255))
         assertArrayEquals(intArrayOf(gray(0),gray(255)),render(2,1,input,PhotoRaster(posterize=1f)))
     }
+
+    @Test fun grainIsRepeatableAndFadeRaisesBlackWhileCompressingWhite() {
+        val input=IntArray(64){gray(125)}
+        val style=PhotoRaster(grain=.8f)
+        val first=render(8,8,input,style)
+        assertArrayEquals(first,render(8,8,input,style))
+        assertTrue(first.toSet().size>8)
+        val faded=render(2,1,intArrayOf(gray(0),gray(255)),PhotoRaster(fade=1f))
+        assertEquals(gray(52),faded[0])
+        assertTrue((faded[1] and 255) in 190..205)
+    }
 }
