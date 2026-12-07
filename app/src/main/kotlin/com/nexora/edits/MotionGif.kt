@@ -20,7 +20,25 @@ internal suspend fun writeMotionGif(scene: MotionScene, fps: Int, loop: Boolean,
     fun bytes(vararg values: Int) { values.forEach(out::write) }
     out.write("GIF89a".toByteArray(Charsets.US_ASCII))
     word(scene.width); word(scene.height); bytes(0xf7,0,0)
-    for (i in 0..255) bytes((i ushr 5)*255/7, ((i ushr 2) and 7)*255/7, (i and 3)*85)
+    val palette=IntArray(256){i->android.graphics.Color.rgb((i ushr 5)*255/7,((i ushr 2) and 7)*255/7,(i and 3)*85)}
+    val sceneColors=if(scene.preservePalette) (listOf(scene.background)+scene.layers.map { it.color }).map {it or (255 shl 24)}.distinct().take(32) else emptyList()
+    val slots=mutableMapOf<Int,Int>()
+    val remap=IntArray(256){it}
+    fun distance(a:Int,b:Int):Int {
+        val r=android.graphics.Color.red(a)-android.graphics.Color.red(b)
+        val g=android.graphics.Color.green(a)-android.graphics.Color.green(b)
+        val blue=android.graphics.Color.blue(a)-android.graphics.Color.blue(b)
+        return r*r+g*g+blue*blue
+    }
+    for(color in sceneColors){
+        val slot=palette.indices.filter {it !in slots.values}.minBy {distance(color,palette[it])}
+        slots[color]=slot;palette[slot]=color
+    }
+    for(slot in slots.values) {
+        val old=android.graphics.Color.rgb((slot ushr 5)*255/7,((slot ushr 2) and 7)*255/7,(slot and 3)*85)
+        remap[slot]=palette.indices.minBy {distance(old,palette[it])}
+    }
+    for(color in palette)bytes(android.graphics.Color.red(color),android.graphics.Color.green(color),android.graphics.Color.blue(color))
     if (loop) {
         bytes(0x21,0xff,11)
         out.write("NETSCAPE2.0".toByteArray(Charsets.US_ASCII))
@@ -30,6 +48,7 @@ internal suspend fun writeMotionGif(scene: MotionScene, fps: Int, loop: Boolean,
     val bitmap = Bitmap.createBitmap(scene.width,scene.height,Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val pixels = IntArray(scene.width*scene.height)
+    val previous=if(scene.optimizeGif) IntArray(pixels.size){-1} else null
     try {
         for (frame in 0 until frames) {
             currentCoroutineContext().ensureActive()
@@ -39,15 +58,30 @@ internal suspend fun writeMotionGif(scene: MotionScene, fps: Int, loop: Boolean,
             bitmap.getPixels(pixels,0,scene.width,0,0,scene.width,scene.height)
             val delay = ((frame+1L)*scene.playbackDuration/(10*frames) - frame.toLong()*scene.playbackDuration/(10*frames)).toInt().coerceAtLeast(1)
             bytes(0x21,0xf9,4,4); word(delay); bytes(0,0,0x2c)
-            word(0); word(0); word(scene.width); word(scene.height); bytes(0,8)
-            writeLzw(pixels,out)
+            var left=scene.width;var top=scene.height;var right=0;var bottom=0
+            for(i in pixels.indices){
+                val rgb=pixels[i]
+                val basic=((rgb ushr 16) and 0xe0) or ((rgb ushr 11) and 0x1c) or ((rgb ushr 6) and 3)
+                val index=if(slots.isEmpty()) basic else slots[rgb] ?: remap[basic]
+                pixels[i]=index
+                if(previous!=null && previous[i]!=index){
+                    val x=i%scene.width;val y=i/scene.width
+                    left=minOf(left,x);right=maxOf(right,x);top=minOf(top,y);bottom=maxOf(bottom,y)
+                    previous[i]=index
+                }
+            }
+            if(previous==null || frame==0){left=0;top=0;right=scene.width-1;bottom=scene.height-1}
+            if(left>right){left=0;right=0;top=0;bottom=0}
+            val w=right-left+1;val h=bottom-top+1
+            word(left);word(top);word(w);word(h);bytes(0,8)
+            writeLzw(pixels,out,scene.width,left,top,w,h)
             progress((frame+1f)/frames)
         }
         out.write(0x3b)
     } finally { bitmap.recycle() }
 }
 
-private fun writeLzw(pixels: IntArray, out: OutputStream) {
+private fun writeLzw(pixels: IntArray, out: OutputStream,stride:Int,left:Int,top:Int,w:Int,h:Int) {
     val dictionary = HashMap<Int,Int>(4096)
     val block = ByteArray(255)
     var count = 0
@@ -62,11 +96,10 @@ private fun writeLzw(pixels: IntArray, out: OutputStream) {
         bits += width
         while (bits >= 8) { byte(buffer and 255); buffer = buffer ushr 8; bits -= 8 }
     }
-    fun index(rgb: Int) = ((rgb ushr 16) and 0xe0) or ((rgb ushr 11) and 0x1c) or ((rgb ushr 6) and 3)
     emit(256)
-    var prefix = index(pixels[0])
-    for (i in 1 until pixels.size) {
-        val color = index(pixels[i])
+    var prefix = pixels[top*stride+left]
+    for (i in 1 until w*h) {
+        val color=pixels[(top+i/w)*stride+left+i%w]
         val pair = (prefix shl 8) or color
         val existing = dictionary[pair]
         if (existing != null) { prefix = existing; continue }

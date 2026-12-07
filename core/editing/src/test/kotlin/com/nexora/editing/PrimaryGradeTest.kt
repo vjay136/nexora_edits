@@ -19,7 +19,7 @@ class PrimaryGradeTest {
         assertEquals(gray(255),pixel(255,PrimaryGrade(lift=.25f)))
         assertEquals(gray(128),pixel(64,PrimaryGrade(gamma=2f)))
         assertEquals(gray(192),pixel(128,PrimaryGrade(gain=1.5f)))
-        assertEquals(gray(103),pixel(128,PrimaryGrade(offset=-.1f)))
+        assertEquals(gray(96),pixel(128,PrimaryGrade(offset=-.125f)))
     }
 
     @Test fun wheelsTintTheirOwnTonalRangesAndPreserveLumaAwayFromClipping() {

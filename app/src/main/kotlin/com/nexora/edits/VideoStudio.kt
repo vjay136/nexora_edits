@@ -433,6 +433,13 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                 }
                 if (tool == "Frame" && clip != null) VideoFramingPanel(clip.style.frame) { replace(clip.copy(style = clip.style.copy(frame = it))) }
                 if (tool == "Timing" && clip != null) {
+                        Text("Reverse playback", style = MaterialTheme.typography.titleMedium)
+                        Text("Up to 8 seconds, 24 fps and a 720 px long edge. Source audio plays backward.",
+                            style = MaterialTheme.typography.bodySmall)
+                        if (groupJob == null) OutlinedButton({
+                            group(index, 1, 0) { listOf(reverseClip(context, clip)) }
+                        }, enabled = clip.lengthMs in 40..MAX_REVERSE_MS && clip.canNest()) { Text("Reverse clip") }
+                        else TextButton({ groupJob?.cancel() }) { Text("Cancel render") }
                         VideoValueSlider("Base playback speed", clip.style.speed, .1f..10f) { replace(clip.copy(style = clip.style.copy(speed = it))) }
                         VideoSpeedPanel(clip, { (player.currentPosition - clipOffset).coerceIn(0, clip.lengthMs) },
                             { player.seekTo(clipOffset + it) }, ::replace)

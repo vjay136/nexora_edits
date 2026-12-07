@@ -37,3 +37,7 @@ The production project `fjxoaibaoenbigncqtxr` matched all ten migrations on 7 De
 The API 35 emulator passed all 11 photo instrumentation cases in the December 7 responsive-editor run. Three layer-mask cases checked transform tracking, clipping to a masked layer and restored PNG pixels. The 240 dp inspector test checked wrapped controls and numeric entry. The run also verified brush gestures, project restoration, typography and gallery output. A separate motion assertion failed in that run. [Test run and reports](https://github.com/vjay136/nexora_edits/actions/runs/47776006300)
 
 [Android CI](../.github/workflows/android.yml) · [Backend and web CI](../.github/workflows/backend-web.yml) · [Historical milestones](../CHANGELOG.md)
+
+The later API 35 run passed all 12 photo instrumentation cases, including a selective-blur sample across a black/white edge and export with grain and fade. [Test reports](https://github.com/vjay136/nexora_edits/actions/runs/47776911356)
+
+Two primary-grading JVM tests verify all 256 neutral gray inputs, alpha preservation and known output values. At code value 64, gamma 2 produces 128. Gain 1.5 maps 128 to 192, and lift 0.25 maps black to 64 while leaving white at 255. The shadow and highlight wheels independently tint opposite ends of a gray ramp. Away from channel clipping, their measured weighted luma differs by less than one code value.

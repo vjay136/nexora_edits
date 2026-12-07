@@ -16,6 +16,23 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class MotionProjectTest {
+    @Test fun optimizedGifPreservesLayerColorsAndVisualsWithSmallerChangedRegions() = runBlocking {
+        val color=android.graphics.Color.rgb(61,97,152)
+        val layer=MotionLayer("dot","Circle",color=color,keys=listOf(MotionKey(0,Pose(x=.3f)),MotionKey(800,Pose(x=.5f))))
+        val scene=MotionScene(1000,layers=listOf(layer),width=200,height=90,preservePalette=true)
+        suspend fun encode(s:MotionScene)=ByteArrayOutputStream().also {writeMotionGif(s,15,true,it)}.toByteArray()
+        val full=encode(scene);val compact=encode(scene.copy(optimizeGif=true))
+        assertTrue(compact.size<full.size)
+        val original=requireNotNull(Movie.decodeByteArray(full,0,full.size))
+        val optimized=requireNotNull(Movie.decodeByteArray(compact,0,compact.size))
+        assertEquals(original.duration(),optimized.duration())
+        for(ms in listOf(0,400,950)) {
+            fun frame(movie:Movie):Bitmap=Bitmap.createBitmap(200,90,Bitmap.Config.ARGB_8888).also {movie.setTime(ms);movie.draw(Canvas(it),0f,0f)}
+            val a=frame(original);val b=frame(optimized)
+            try {assertTrue("frame $ms",a.sameAs(b));if(ms==0) assertEquals(color,b.getPixel(60,45))}finally{a.recycle();b.recycle()}
+        }
+    }
+
     @Test fun tracedInkAndFollowPathPersistAndChangeRenderedFrames() {
         val points=listOf(BrushPoint(.1f,.5f),BrushPoint(.5f,.5f),BrushPoint(.9f,.5f))
         val ink=MotionLayer("ink","Drawing",color=android.graphics.Color.GREEN,stroke=points,trace=true,titleDuration=1000,strokeWidth=.05f)

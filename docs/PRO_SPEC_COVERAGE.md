@@ -21,8 +21,8 @@ This inventory preserves the individual product requests for acceptance tracking
 | New Photo | Implemented | StudioModel imports an image into a new editable project |
 | New Design | Implemented | MainActivity project creation, navigation and recent projects |
 | New Animation | Implemented | MainActivity project creation, navigation and recent projects |
-| AI Create | Open | Acceptance outstanding |
-| AI Edit | Open | Acceptance outstanding |
+| AI Create | Partial | AI Studio exposes Generate, Video, Edit photo and Storyboard; live inference depends on provisioning |
+| AI Edit | Partial | AI Studio exposes Generate, Video, Edit photo and Storyboard; live inference depends on provisioning |
 | Continue Editing | Implemented | MainActivity project creation, navigation and recent projects |
 | Recent Projects | Implemented | MainActivity project creation, navigation and recent projects |
 | Draft Recovery | Implemented | Projects restores last readable revision |
@@ -39,13 +39,13 @@ This inventory preserves the individual product requests for acceptance tracking
 | --- | --- | --- |
 | Multiple video imports | Implemented | VideoStudio / VideoMedia / VideoDock |
 | Multiple image imports | Implemented | VideoStudio / VideoMedia / VideoDock |
-| Audio imports | Open | Acceptance outstanding |
+| Audio imports | Implemented | Audio tab imports audio and video sources into the mixer |
 | GIF imports | Partial | MotionStudio imports bounded animated GIFs |
 | Video and audio recording where supported | Partial | VideoStudio / VideoMedia |
 | Camera capture | Implemented | CaptureActions delegates to installed Android camera |
 | Screen-recording import | Open | Acceptance outstanding |
 | Media browser with thumbnails | Open | Acceptance outstanding |
-| File details and metadata | Open | Acceptance outstanding |
+| File details and metadata | Implemented | Media details uses platform metadata readers |
 | Duration, dimensions, frame rate and codec information | Implemented | Project menu → Media details reads available track metadata |
 | Media relinking | Open | Acceptance outstanding |
 | Duplicate asset detection | Open | Acceptance outstanding |
@@ -78,7 +78,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Timeline zoom | Implemented | VideoDock pinch zoom |
 | Horizontal scrolling | Implemented | VideoDock thumbnail timeline |
 | Magnetic snapping | Partial | VideoStudio / VideoMedia |
-| Playhead movement | Open | Acceptance outstanding |
+| Playhead movement | Implemented | Frame stepping, draggable seek lane, typed milliseconds and source trim handles; VideoCompactTest |
 | Frame stepping | Implemented | VideoStudio / VideoMedia / VideoDock |
 | Timeline markers | Implemented | VideoStudio clip marker positions |
 | In/out points | Open | Acceptance outstanding |
@@ -88,7 +88,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Copy and paste | Implemented | VideoStudio / VideoMedia / VideoDock |
 | Drag and drop | Partial | VideoStudio / VideoMedia |
 | Clip replacement | Implemented | VideoStudio source replacement |
-| Clip grouping | Open | Acceptance outstanding |
+| Clip grouping | Implemented | Contiguous clips create render-backed nested sequences with editable children |
 | Nested sequences where feasible | Implemented | Editable render-backed nested clips |
 | Waveform display | Implemented | AudioWaveform decoded PCM |
 | Thumbnail strips | Open | Acceptance outstanding |
@@ -107,7 +107,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Speed | Implemented | VideoStudio / VideoMedia / VideoDock |
 | Speed ramp | Implemented | Source-time remapping |
 | Duration | Implemented | StudioExportWorker / ExportQueue / MotionGif |
-| Volume | Open | Acceptance outstanding |
+| Volume | Implemented | Source gain control and independent mix track faders |
 | Fade in | Open | Acceptance outstanding |
 | Fade out | Open | Acceptance outstanding |
 | Mute | Implemented | VideoStudio / VideoMedia / VideoDock |
@@ -115,8 +115,8 @@ This inventory preserves the individual product requests for acceptance tracking
 | Rotate | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Flip horizontal | Implemented | VideoStudio / VideoMedia / VideoDock |
 | Flip vertical | Implemented | VideoStudio / VideoMedia / VideoDock |
-| Position | Open | Acceptance outstanding |
-| Scale | Open | Acceptance outstanding |
+| Position | Implemented | Video motion keyframes, clip pan and zoom and free overlay placement |
+| Scale | Implemented | Video motion keyframes, clip pan and zoom and free overlay placement |
 | Anchor point | Open | Acceptance outstanding |
 | Opacity | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
 | Blend mode | Open | Acceptance outstanding |
@@ -125,28 +125,28 @@ This inventory preserves the individual product requests for acceptance tracking
 | Background removal | Open | Acceptance outstanding |
 | Mask | Open | Acceptance outstanding |
 | Chroma key | Open | Acceptance outstanding |
-| Replace media | Open | Acceptance outstanding |
+| Replace media | Implemented | Replace clip source retains supported trim and style settings |
 | Detach audio | Open | Acceptance outstanding |
 | Extract frame | Partial | VideoStudio / VideoMedia |
 | Replace background | Open | Acceptance outstanding |
-| 0.1x to 10x speed where technically supported | Open | Acceptance outstanding |
-| Smooth speed curves | Open | Acceptance outstanding |
-| Custom speed-ramp graph | Open | Constant clip speed is implemented |
+| 0.1x to 10x speed where technically supported | Implemented | Variable speed timeline with source-time mapping in VideoTimeRemap |
+| Smooth speed curves | Partial | Editable per-source rates and piecewise approximated ramps |
+| Custom speed-ramp graph | Partial | Editable per-source rates and piecewise approximated ramps |
 | Preset speed curves | Open | Acceptance outstanding |
 | Reverse playback/export | Open | Acceptance outstanding |
 | Freeze-frame duration | Implemented | VideoStudio still duration |
-| Time remapping | Open | Acceptance outstanding |
+| Time remapping | Implemented | Variable speed timeline with source-time mapping in VideoTimeRemap |
 | Optical-flow interpolation where available | Open | Acceptance outstanding |
 | Frame blending | Open | Acceptance outstanding |
 | Slow motion | Implemented | VideoStudio / VideoMedia / VideoDock |
 | Fast motion | Implemented | VideoStudio / VideoMedia / VideoDock |
-| Beat-synchronised clip timing | Open | Acceptance outstanding |
-| Basic | Open | Acceptance outstanding |
-| Fade | Open | Acceptance outstanding |
-| Dissolve | Open | Acceptance outstanding |
-| Wipe | Open | Acceptance outstanding |
-| Slide | Open | Acceptance outstanding |
-| Zoom | Open | Acceptance outstanding |
+| Beat-synchronised clip timing | Partial | AudioLandmarkPanel splits the selected source at detected onsets |
+| Basic | Implemented | Video transition panel and rendered clip-edge effects |
+| Fade | Implemented | Video transition panel and rendered clip-edge effects |
+| Dissolve | Implemented | Two-source overlapping transitions with configurable duration and directional wipes and pushes |
+| Wipe | Implemented | Two-source overlapping transitions with configurable duration and directional wipes and pushes |
+| Slide | Implemented | Two-source overlapping transitions with configurable duration and directional wipes and pushes |
+| Zoom | Implemented | Video transition panel and rendered clip-edge effects |
 | Spin | Open | Acceptance outstanding |
 | Blur | Open | Acceptance outstanding |
 | Glitch | Open | Acceptance outstanding |
@@ -160,10 +160,10 @@ This inventory preserves the individual product requests for acceptance tracking
 | Mask transitions | Open | Acceptance outstanding |
 | Custom transitions | Open | Acceptance outstanding |
 | Drag transitions between clips | Open | Acceptance outstanding |
-| Adjust transition duration | Open | Acceptance outstanding |
+| Adjust transition duration | Implemented | Two-source overlapping transitions with configurable duration and directional wipes and pushes |
 | Preview transitions | Open | Acceptance outstanding |
 | Reverse supported transitions | Open | Acceptance outstanding |
-| Set transition direction | Open | Acceptance outstanding |
+| Set transition direction | Implemented | Two-source overlapping transitions with configurable duration and directional wipes and pushes |
 | Configure easing | Open | Acceptance outstanding |
 | Save favourites | Open | Acceptance outstanding |
 | Create reusable transition presets | Open | Acceptance outstanding |
@@ -267,9 +267,9 @@ This inventory preserves the individual product requests for acceptance tracking
 | Vibrance | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Temperature | Partial | PhotoStudio warmth adjusts red and blue |
 | Tint | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
-| Gamma | Open | Acceptance outstanding |
-| Gain | Open | Dedicated color gain control outstanding |
-| Offset | Open | Acceptance outstanding |
+| Gamma | Implemented | Display-referred power control in PhotoGradeTransform |
+| Gain | Implemented | Photo RGB gain multiplier |
+| Offset | Implemented | Additive normalized RGB photo offset |
 | Sharpness | Implemented | Unsharp filter in PhotoRaster |
 | Clarity | Open | Acceptance outstanding |
 | Texture | Open | Acceptance outstanding |
@@ -284,13 +284,13 @@ This inventory preserves the individual product requests for acceptance tracking
 | Hue versus saturation | Open | Acceptance outstanding |
 | Hue versus luminance | Open | Acceptance outstanding |
 | Luminance versus saturation | Open | Acceptance outstanding |
-| Colour wheels | Open | Acceptance outstanding |
-| Lift | Open | Acceptance outstanding |
-| Gamma | Open | Acceptance outstanding |
-| Gain | Open | Dedicated color gain control outstanding |
-| Offset | Open | Acceptance outstanding |
-| Shadows, midtones and highlights grading | Open | Acceptance outstanding |
-| Split toning | Open | Acceptance outstanding |
+| Colour wheels | Implemented | Direct-manipulation wheels with numeric hue and strength |
+| Lift | Implemented | Photo primaries lift with fixed white point |
+| Gamma | Implemented | Display-referred power control in PhotoGradeTransform |
+| Gain | Implemented | Photo RGB gain multiplier |
+| Offset | Implemented | Additive normalized RGB photo offset |
+| Shadows, midtones and highlights grading | Implemented | Three luma-weighted color wheels |
+| Split toning | Implemented | Independent shadow, midtone and highlight tints |
 | Selective colour | Implemented | Per-band hue, saturation and lightness |
 | HSL controls | Implemented | Six hue bands in HslMix and PhotoHslPanel |
 | LUT import and application | Implemented | PhotoLut and video SDR 17³ sampled LUT with adjustable strength; VideoRenderTest |
@@ -405,10 +405,10 @@ This inventory preserves the individual product requests for acceptance tracking
 | --- | --- | --- |
 | Emojis | Implemented | AssetCatalog / CaptureActions / LibraryScreen |
 | Animated stickers | Open | Acceptance outstanding |
-| GIFs | Open | Acceptance outstanding |
+| GIFs | Implemented | MotionStudio imported GIF layers and editable vector asset library |
 | Shapes | Implemented | PhotoLayers / PhotoMedia / MotionStudio |
-| Arrows | Open | Acceptance outstanding |
-| Frames | Open | Acceptance outstanding |
+| Arrows | Implemented | MotionStudio imported GIF layers and editable vector asset library |
+| Frames | Implemented | MotionStudio imported GIF layers and editable vector asset library |
 | Borders | Open | Acceptance outstanding |
 | Speech bubbles | Open | Acceptance outstanding |
 | Decorative objects | Open | Acceptance outstanding |
@@ -444,10 +444,10 @@ This inventory preserves the individual product requests for acceptance tracking
 | --- | --- | --- |
 | Video over video | Implemented | VideoStudio / VideoMedia / VideoDock |
 | Image over video | Implemented | VideoStudio / VideoMedia / VideoDock |
-| Image over image | Open | Acceptance outstanding |
+| Image over image | Implemented | PhotoLayers drawn image overlays |
 | Multiple simultaneous overlays | Implemented | VideoStudio / VideoMedia / VideoDock |
-| Picture-in-picture presets | Open | Acceptance outstanding |
-| Split-screen layouts | Open | Acceptance outstanding |
+| Picture-in-picture presets | Implemented | VideoLayersPanel and decoded split-screen output checks |
+| Split-screen layouts | Implemented | VideoLayersPanel and decoded split-screen output checks |
 | Custom masks | Open | Acceptance outstanding |
 | Rounded corners | Open | Acceptance outstanding |
 | Borders | Open | Acceptance outstanding |
@@ -460,7 +460,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Custom crop | Open | Acceptance outstanding |
 | Layer alignment | Open | Acceptance outstanding |
 | Snap guides | Open | Acceptance outstanding |
-| Position presets | Open | Acceptance outstanding |
+| Position presets | Implemented | VideoLayersPanel and decoded split-screen output checks |
 | Overlay animations | Open | Acceptance outstanding |
 
 ## 12. Professional Photo Editor
@@ -502,7 +502,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Vignette | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | RGB curves | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | HSL | Implemented | Six hue bands in HslMix and PhotoHslPanel |
-| Colour wheels | Open | Acceptance outstanding |
+| Colour wheels | Implemented | Shadow, midtone and highlight wheels in the photo inspector |
 | LUTs | Implemented | PhotoLut supports .cube import, interpolation and strength |
 | Selective colour | Implemented | Per-band hue, saturation and lightness |
 | Healing brush | Implemented | Source texture with color matching to destination |
@@ -551,21 +551,21 @@ This inventory preserves the individual product requests for acceptance tracking
 | Regenerate | Partial | Cloud / AI gateway |
 | Edit generated images | Partial | Cloud / AI gateway |
 | Send images directly into the photo/video editor | Open | Acceptance outstanding |
-| Photorealistic | Open | Acceptance outstanding |
-| Cinematic | Open | Acceptance outstanding |
-| Fantasy | Open | Acceptance outstanding |
-| Anime | Open | Acceptance outstanding |
-| Illustration | Open | Acceptance outstanding |
-| 3D render | Open | Acceptance outstanding |
-| Product photography | Open | Acceptance outstanding |
-| Portrait | Open | Acceptance outstanding |
-| Architecture | Open | Acceptance outstanding |
-| Landscape | Open | Acceptance outstanding |
-| Social-media design | Open | Acceptance outstanding |
-| Poster | Open | Acceptance outstanding |
-| Logo concepts | Open | Acceptance outstanding |
-| Backgrounds | Open | Acceptance outstanding |
-| Abstract artwork | Open | Acceptance outstanding |
+| Photorealistic | Partial | ImageStyles appends explicit style instructions to the model request; live generation is credential-dependent |
+| Cinematic | Partial | ImageStyles appends explicit style instructions to the model request; live generation is credential-dependent |
+| Fantasy | Partial | ImageStyles appends explicit style instructions to the model request; live generation is credential-dependent |
+| Anime | Partial | ImageStyles appends explicit style instructions to the model request; live generation is credential-dependent |
+| Illustration | Partial | ImageStyles appends explicit style instructions to the model request; live generation is credential-dependent |
+| 3D render | Partial | ImageStyles appends explicit style instructions to the model request; live generation is credential-dependent |
+| Product photography | Partial | ImageStyles appends explicit style instructions to the model request; live generation is credential-dependent |
+| Portrait | Partial | ImageStyles appends explicit style instructions to the model request; live generation is credential-dependent |
+| Architecture | Partial | ImageStyles appends explicit style instructions to the model request; live generation is credential-dependent |
+| Landscape | Partial | ImageStyles appends explicit style instructions to the model request; live generation is credential-dependent |
+| Social-media design | Partial | ImageStyles appends explicit style instructions to the model request; live generation is credential-dependent |
+| Poster | Partial | ImageStyles appends explicit style instructions to the model request; live generation is credential-dependent |
+| Logo concepts | Partial | ImageStyles appends explicit style instructions to the model request; live generation is credential-dependent |
+| Backgrounds | Partial | ImageStyles appends explicit style instructions to the model request; live generation is credential-dependent |
+| Abstract artwork | Partial | ImageStyles appends explicit style instructions to the model request; live generation is credential-dependent |
 | Text-guided editing | Partial | Cloud / AI gateway |
 | Background replacement | Open | Acceptance outstanding |
 | Object removal | Open | Acceptance outstanding |
@@ -646,8 +646,8 @@ This inventory preserves the individual product requests for acceptance tracking
 | Pitch adjustment | Open | Acceptance outstanding |
 | Speed adjustment | Open | Acceptance outstanding |
 | Ducking | Open | Acceptance outstanding |
-| Beat markers | Open | Acceptance outstanding |
-| Beat synchronisation | Open | Acceptance outstanding |
+| Beat markers | Partial | Review detected onsets, then mark or split on the selected source; AudioLandmarksTest |
+| Beat synchronisation | Partial | Review detected onsets, then mark or split on the selected source; AudioLandmarksTest |
 | Audio extraction | Open | Acceptance outstanding |
 | Audio replacement | Open | Acceptance outstanding |
 | Audio mixing | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
@@ -656,24 +656,24 @@ This inventory preserves the individual product requests for acceptance tracking
 
 | Requested capability | Status | Implementation area |
 | --- | --- | --- |
-| Primary action buttons | Open | Acceptance outstanding |
-| Secondary buttons | Open | Acceptance outstanding |
-| Icon buttons | Open | Acceptance outstanding |
-| Tool buttons | Open | Acceptance outstanding |
+| Primary action buttons | Implemented | Compose studio navigation, inspector, project actions and export controls |
+| Secondary buttons | Implemented | Compose studio navigation, inspector, project actions and export controls |
+| Icon buttons | Implemented | Compose studio navigation, inspector, project actions and export controls |
+| Tool buttons | Implemented | Compose studio navigation, inspector, project actions and export controls |
 | Segmented controls | Open | Acceptance outstanding |
-| Toggle buttons | Open | Acceptance outstanding |
-| Expandable tool groups | Open | Acceptance outstanding |
-| Contextual clip actions | Open | Acceptance outstanding |
+| Toggle buttons | Implemented | Compose studio navigation, inspector, project actions and export controls |
+| Expandable tool groups | Implemented | Compose studio navigation, inspector, project actions and export controls |
+| Contextual clip actions | Implemented | Compose studio navigation, inspector, project actions and export controls |
 | Floating action buttons | Open | Acceptance outstanding |
 | Long-press actions | Open | Acceptance outstanding |
-| Destructive action buttons | Open | Acceptance outstanding |
-| Disabled and loading states | Open | Acceptance outstanding |
+| Destructive action buttons | Implemented | Compose studio navigation, inspector, project actions and export controls |
+| Disabled and loading states | Implemented | Compose studio navigation, inspector, project actions and export controls |
 | Clear icon | Open | Acceptance outstanding |
-| Understandable label | Open | Acceptance outstanding |
-| Consistent size | Open | Acceptance outstanding |
-| Press feedback | Open | Acceptance outstanding |
-| Correct selected state | Open | Acceptance outstanding |
-| Accessible touch target | Open | Acceptance outstanding |
+| Understandable label | Partial | Compact transport targets, numeric dialogs and labeled controls tested at narrow widths. Full assistive-technology traversal remains open |
+| Consistent size | Partial | Compact transport targets, numeric dialogs and labeled controls tested at narrow widths. Full assistive-technology traversal remains open |
+| Press feedback | Implemented | Material buttons, filter chips, selectable tool tabs and bottom navigation |
+| Correct selected state | Implemented | Material buttons, filter chips, selectable tool tabs and bottom navigation |
+| Accessible touch target | Partial | Compact transport targets, numeric dialogs and labeled controls tested at narrow widths. Full assistive-technology traversal remains open |
 | Useful tooltip or contextual help | Open | Acceptance outstanding |
 | Keyboard/accessibility support where appropriate | Open | Acceptance outstanding |
 | Exposure | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
@@ -682,44 +682,44 @@ This inventory preserves the individual product requests for acceptance tracking
 | Temperature | Open | Acceptance outstanding |
 | Tint | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Opacity | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
-| Volume | Open | Acceptance outstanding |
+| Volume | Implemented | VideoValueSlider, exact trim, range validation and editable photo inspector |
 | Speed | Implemented | VideoStudio / VideoMedia / VideoDock |
-| Blur | Open | Acceptance outstanding |
-| Glow | Open | Acceptance outstanding |
-| Sharpness | Open | Acceptance outstanding |
-| Effect intensity | Open | Acceptance outstanding |
-| Transform values | Open | Acceptance outstanding |
-| Accurate numeric readout | Open | Acceptance outstanding |
-| Minimum and maximum | Open | Acceptance outstanding |
-| Fine adjustment | Open | Acceptance outstanding |
+| Blur | Implemented | Composed effect strength and radius plus retouch detail controls |
+| Glow | Implemented | Composed effect strength and radius plus retouch detail controls |
+| Sharpness | Implemented | Composed effect strength and radius plus retouch detail controls |
+| Effect intensity | Implemented | Composed effect strength and radius plus retouch detail controls |
+| Transform values | Implemented | VideoValueSlider, exact trim, range validation and editable photo inspector |
+| Accurate numeric readout | Implemented | VideoValueSlider, exact trim, range validation and editable photo inspector |
+| Minimum and maximum | Implemented | VideoValueSlider, exact trim, range validation and editable photo inspector |
+| Fine adjustment | Implemented | VideoValueSlider, exact trim, range validation and editable photo inspector |
 | Reset action | Open | Acceptance outstanding |
 | Double-tap reset where appropriate | Open | Acceptance outstanding |
 | Haptic feedback where appropriate | Open | Acceptance outstanding |
 | Touch precision | Open | Acceptance outstanding |
 | Drag responsiveness | Open | Acceptance outstanding |
 | Snap points for relevant values | Open | Acceptance outstanding |
-| Keyboard entry for precise values | Open | Acceptance outstanding |
+| Keyboard entry for precise values | Implemented | VideoValueSlider, exact trim, range validation and editable photo inspector |
 | Consistent visual states | Open | Acceptance outstanding |
-| Colour wheel | Open | Acceptance outstanding |
+| Colour wheel | Implemented | ColorPicker wheel and validated HSL input with preserved alpha |
 | Colour picker | Implemented | Motion and photo color picker |
 | Eyedropper where supported | Open | Acceptance outstanding |
 | HEX input | Implemented | Motion and photo color picker |
 | RGB input | Implemented | Motion and photo color picker |
-| HSL input | Open | Acceptance outstanding |
+| HSL input | Implemented | ColorPicker wheel and validated HSL input with preserved alpha |
 | Alpha control | Implemented | Motion and photo color picker |
 | Gradient editor | Open | Acceptance outstanding |
 | Colour presets | Partial | PhotoLayers / PhotoMedia |
 | Before/after preview | Open | Acceptance outstanding |
-| Drag-to-move | Open | Acceptance outstanding |
+| Drag-to-move | Implemented | Motion and overlay gestures in the preview |
 | Edge-to-trim | Implemented | VideoDock trim handles |
-| Pinch-to-zoom | Open | Acceptance outstanding |
+| Pinch-to-zoom | Implemented | VideoDock two-pointer timeline zoom |
 | Two-finger timeline navigation | Open | Acceptance outstanding |
 | Accurate snapping | Open | Acceptance outstanding |
-| Frame-level precision | Open | Acceptance outstanding |
+| Frame-level precision | Implemented | FrameNavigator seeks to decoded presentation timestamps |
 | Clear selection indicators | Open | Acceptance outstanding |
-| Contextual action menus | Open | Acceptance outstanding |
+| Contextual action menus | Implemented | Project menu and selected clip inspector |
 | Long-press menus | Open | Acceptance outstanding |
-| Multi-select operations | Open | Acceptance outstanding |
+| Multi-select operations | Implemented | Batch duplicate, delete and nest timeline selections |
 | Undo/redo feedback | Partial | Undo/redo actions in each workspace |
 
 ## 16. Professional Export Engine
@@ -774,17 +774,17 @@ This inventory preserves the individual product requests for acceptance tracking
 | AVIF where supported | Open | Acceptance outstanding |
 | Other formats only when supported | Open | Acceptance outstanding |
 | Original quality | Open | Acceptance outstanding |
-| Custom dimensions | Open | Acceptance outstanding |
+| Custom dimensions | Partial | Motion scene accepts custom canvas dimensions within the 16–1024 px renderer limit |
 | Compression control | Open | Acceptance outstanding |
 | Metadata handling | Open | Acceptance outstanding |
 | Transparency where supported | Open | Acceptance outstanding |
 | Batch export | Partial | VideoOutputPanel / StudioExportWorker |
 | Frame rate | Partial | VideoOutputPanel / StudioExportWorker |
 | Duration | Implemented | StudioExportWorker / ExportQueue / MotionGif |
-| Dimensions | Open | Acceptance outstanding |
+| Dimensions | Partial | Motion scene accepts custom canvas dimensions within the 16–1024 px renderer limit |
 | Looping | Implemented | StudioExportWorker / ExportQueue / MotionGif |
-| Compression | Open | Acceptance outstanding |
-| Colour optimisation | Open | Acceptance outstanding |
+| Compression | Implemented | Changed-region GIF compression and exact scene-color palette slots; MotionProjectTest |
+| Colour optimisation | Implemented | Changed-region GIF compression and exact scene-color palette slots; MotionProjectTest |
 
 ## 17. Project Recovery And Cloud Sync
 

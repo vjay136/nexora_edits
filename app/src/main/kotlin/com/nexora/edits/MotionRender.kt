@@ -8,7 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal fun MotionScene.encodeMotion() = JSONObject().put("duration", duration).put("background", background)
-    .put("pingPong",pingPong).put("width",width).put("height",height).put("layers", JSONArray(layers.map { layer ->
+    .put("optimizeGif",optimizeGif).put("preservePalette",preservePalette).put("pingPong",pingPong).put("width",width).put("height",height).put("layers", JSONArray(layers.map { layer ->
         JSONObject().put("parent",layer.parentId).put("visible",layer.visible).put("mask",layer.mask).put("titleEffect",layer.titleEffect).put("titleDuration",layer.titleDuration).put("titleDelay",layer.titleDelay).put("source",layer.source).put("id",layer.id).put("kind",layer.kind).put("text",layer.text).put("color",layer.color)
             .put("stroke",JSONArray(layer.stroke.map {JSONArray(listOf(it.x.toDouble(),it.y.toDouble()))}))
             .put("strokeWidth",layer.strokeWidth.toDouble()).put("trace",layer.trace)
@@ -32,7 +32,7 @@ internal fun JSONObject.decodeMotion(): MotionScene {
         },obj.optString("source"),obj.optString("parent"),obj.optBoolean("visible",true),obj.optString("mask","None"),obj.optString("titleEffect","Still"),obj.optInt("titleDuration",800),obj.optInt("titleDelay",0),
             obj.optJSONArray("stroke")?.let {arr->require(arr.length()<=1024);List(arr.length()){n->arr.getJSONArray(n).let {p->BrushPoint(p.getDouble(0).toFloat(),p.getDouble(1).toFloat())}}}.orEmpty(),
             obj.optDouble("strokeWidth",.025).toFloat(),obj.optBoolean("trace"))
-    },getInt("width"),getInt("height"),optBoolean("pingPong",false))
+    },getInt("width"),getInt("height"),optBoolean("pingPong",false),optBoolean("optimizeGif",false),optBoolean("preservePalette",false))
 }
 
 internal fun drawMotion(canvas: Canvas, scene: MotionScene, time: Int, width: Float, height: Float, media: Map<String,MotionMedia> = emptyMap()) {

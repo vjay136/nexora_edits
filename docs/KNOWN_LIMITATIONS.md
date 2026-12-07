@@ -11,3 +11,5 @@ Cloud documents reference local sources. To move source media between devices, u
 AI inference availability depends on configured credentials, a working endpoint and remaining quota. Prior hosted checks exercised unavailable-provider and permission paths. A successful fixture cannot establish live model quality or output rights. A 10,000-account SQL fixture cannot establish concurrent upload, export or generation throughput.
 
 Before broad distribution, verify physical device coverage, advanced track operations, all advertised media formats, accessibility and redistribution notices. [Feature matrix](FEATURE_IMPLEMENTATION_MATRIX.md) · [Provider research](AI_MODEL_OPTIONS.md)
+
+Reverse playback renders clips up to eight seconds at 24 fps and a maximum 720-pixel long edge. It reverses decoded mono or stereo sample frames and retains the original clip as an editable child. The operation requires 80 MB of free temporary space. Multichannel surround and longer reverse renders are unsupported.

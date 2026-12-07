@@ -45,7 +45,7 @@ data class MotionLayer(val id:String,val kind:String,val text:String="",val colo
         copy(keys=(keys.filter {it.timeMs!=time}+MotionKey(time,pose,easing)).sortedBy {it.timeMs})
 }
 data class MotionScene(val duration:Int=2000,val background:Int=0xff171824.toInt(),val layers:List<MotionLayer> = emptyList(),
-    val width:Int=384,val height:Int=384,val pingPong:Boolean=false) {
+    val width:Int=384,val height:Int=384,val pingPong:Boolean=false,val optimizeGif:Boolean=false,val preservePalette:Boolean=false) {
     init {require(duration in 250..30000 && width in 16..1024 && height in 16..1024)
         require(layers.none { it.id.isBlank() })
         layers.forEach { ancestors(it) }

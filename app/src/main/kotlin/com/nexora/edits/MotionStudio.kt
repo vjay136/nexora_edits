@@ -208,10 +208,26 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                                 enabled=scene.layers.all {it.keys.last().timeMs<=d})
                         } }
                         FilterChip(scene.pingPong,{running=false;save(scene.copy(pingPong=!scene.pingPong))},{Text("Ping-pong playback")})
+                        var dimensions by remember {mutableStateOf(false)}
                         Text("Dimensions")
                         WrapActions { listOf(384 to 384,512 to 288,288 to 512,640 to 360).forEach { (w,h) ->
                             FilterChip(scene.width==w && scene.height==h,{save(scene.copy(width=w,height=h))},{Text("$w × $h")})
                         } }
+                        OutlinedButton({dimensions=true}){Text("Custom canvas")}
+                        if(dimensions){
+                            var width by remember {mutableStateOf(scene.width.toString())}
+                            var height by remember {mutableStateOf(scene.height.toString())}
+                            val w=width.toIntOrNull();val h=height.toIntOrNull()
+                            AlertDialog(onDismissRequest={dimensions=false},title={Text("Canvas dimensions")},text={
+                                Column {
+                                    OutlinedTextField(width,{width=it.filter(Char::isDigit).take(4)},Modifier.fillMaxWidth(),label={Text("Width in pixels")},singleLine=true)
+                                    OutlinedTextField(height,{height=it.filter(Char::isDigit).take(4)},Modifier.fillMaxWidth(),label={Text("Height in pixels")},singleLine=true)
+                                    Text("16–1024 pixels per side")
+                                }
+                            },confirmButton={TextButton(enabled=w!=null && w in 16..1024 && h!=null && h in 16..1024,onClick={
+                                save(scene.copy(width=w!!,height=h!!));dimensions=false
+                            }){Text("Apply")}},dismissButton={TextButton({dimensions=false}){Text("Cancel")}})
+                        }
                         WrapActions { listOf("Ink" to 0xff171824,"Paper" to 0xfff1e8dd,"Forest" to 0xff19473b).forEach { (name,color) ->
                             FilterChip(scene.background==color.toInt(),{save(scene.copy(background=color.toInt()))},{Text(name)})
                         } }
@@ -219,6 +235,8 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                     "Export" -> {
                         Text("Animated GIF · ${scene.width} × ${scene.height}")
                         WrapActions { listOf(6,12,15,24).forEach { n -> FilterChip(fps==n,{fps=n},{Text("$n fps")}) } }
+                        FilterChip(scene.optimizeGif,{save(scene.copy(optimizeGif=!scene.optimizeGif))},{Text("Compress unchanged regions")})
+                        FilterChip(scene.preservePalette,{save(scene.copy(preservePalette=!scene.preservePalette))},{Text("Preserve layer colors")})
                         FilterChip(loop,{loop=!loop},{Text("Loop animation")})
                         if(outputJob!=null) { LinearProgressIndicator(progress={progress});TextButton({outputJob?.cancel()}){Text("Cancel export")} }
                         else Button({progress=0f; outputJob=scope.launch {

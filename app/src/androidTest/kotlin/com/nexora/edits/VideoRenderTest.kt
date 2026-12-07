@@ -65,6 +65,95 @@ class VideoRenderTest {
         }finally{source.delete();output.delete()}
     }
 
+    @Test fun reversePcmPreservesLeftRightAndReversesTheirSampleEnvelopes() = kotlinx.coroutines.runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val files = mutableListOf<File>()
+        fun file(suffix: String) = File.createTempFile("reverse-channels",suffix,context.cacheDir).also(files::add)
+        try {
+            val wav = file(".wav")
+            val rate = 44100
+            val channels = 2
+            val bytes = rate * channels * 2
+            val data = java.nio.ByteBuffer.allocate(44 + bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            data.put("RIFF".toByteArray()).putInt(36+bytes).put("WAVEfmt ".toByteArray()).putInt(16)
+                .putShort(1).putShort(2).putInt(rate).putInt(rate*4).putShort(4).putShort(16)
+                .put("data".toByteArray()).putInt(bytes)
+            for (i in 0 until rate) {
+                val tone = (kotlin.math.sin(2*Math.PI*640*i/rate)*14000).toInt().toShort()
+                data.putShort(if(i < rate/3) tone else 0)
+                data.putShort(if(i > 2*rate/3) tone else 0)
+            }
+            wav.writeBytes(data.array())
+            val source = file(".mp4")
+            instrumentation.context.assets.open("timeline.mp4").use { input -> source.outputStream().use { input.copyTo(it) } }
+            val clip = readClip(context,Uri.fromFile(source)).copy(endMs=1000,mute=true)
+            val forward = File(context.cacheDir,"stereo-signal-${System.nanoTime()}.mp4").also(files::add)
+            encode(Project(title="Stereo signal",clips=listOf(clip),audioTracks=listOf(AudioTrack(Uri.fromFile(wav).toString(),"Stereo",1000))),forward)
+            val reversed = file(".wav")
+            assertTrue(writeReversedWave(forward,reversed,1000))
+            val pcm = java.nio.ByteBuffer.wrap(reversed.readBytes()).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            assertEquals(2,pcm.getShort(22).toInt())
+            val sampleRate = pcm.getInt(24)
+            fun peak(ms: Int, channel: Int): Int {
+                val start = sampleRate * ms / 1000
+                return (start until start+sampleRate/20).maxOf { n -> kotlin.math.abs(pcm.getShort(44+(n*2+channel)*2).toInt()) }
+            }
+            assertTrue(peak(125,1)>4000 && peak(125,0)<800)
+            assertTrue(peak(825,0)>4000 && peak(825,1)<800)
+        } finally { files.forEach { it.delete() } }
+    }
+
+    @Test fun reversingEditedFramesAlsoReversesSourceAudioAndKeepsOriginal() = kotlinx.coroutines.runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val ctx = instrumentation.targetContext
+        val files = mutableListOf<File>()
+        try {
+            val source = File.createTempFile("reverse-source",".mp4",ctx.cacheDir).also(files::add)
+            instrumentation.context.assets.open("timeline.mp4").use { input -> source.outputStream().use { input.copyTo(it) } }
+            val raw = readClip(ctx, Uri.fromFile(source))
+            val forward = File(ctx.cacheDir,"reverse-asymmetric-${System.nanoTime()}.mp4").also(files::add)
+            val first = raw.copy(endMs = 1200, mute = true)
+            val audio = AudioTrack(raw.source,"Late source tone",raw.durationMs,endMs = 600,offsetMs = 600)
+            encode(Project(title = "Late tone", clips = listOf(first), audioTracks = listOf(audio)),forward)
+            val edited = readClip(ctx,Uri.fromFile(forward)).copy(style = ClipStyle(motion = listOf(
+                MotionPoint(0,Transform(opacity = 0f)),MotionPoint(450,Transform(opacity = 0f)),
+                MotionPoint(550,Transform()))))
+            val reversed = reverseClip(ctx,edited)
+            files += File(requireNotNull(Uri.parse(reversed.source).path))
+            assertEquals("Reverse",reversed.groupType)
+            assertEquals(listOf(edited),reversed.children)
+            assertEquals(edited.lengthMs,reversed.lengthMs)
+            val project = Project(title = "Reverse QA",clips = listOf(reversed))
+            assertEquals(project,Projects(ctx).decodeLocal(Projects(ctx).document(project)))
+            assertTrue("Reversed preview was silent",measurePreview(project) > .008f)
+            val exported = File(ctx.cacheDir,"reverse-final-${System.nanoTime()}.mp4").also(files::add)
+            encode(project,exported)
+            val bins = readWaveform(ctx,Uri.fromFile(exported).toString(),0,edited.lengthMs)
+            val early = bins.slice(12..32).average()
+            val late = bins.slice(67..85).average()
+            assertTrue("Reversed audio envelope: $early / $late",early > .03 && late < early * .15)
+            val reader = MediaMetadataRetriever()
+            try {
+                reader.setDataSource(exported.absolutePath)
+                fun peakAt(ms: Long): Int {
+                    val frame = requireNotNull(reader.getFrameAtTime(ms*1000,MediaMetadataRetriever.OPTION_CLOSEST))
+                    return try {
+                        var high = 0
+                        for (x in 0 until frame.width step 4) for (y in 0 until frame.height step 4) {
+                            val rgb = frame.getPixel(x,y)
+                            high = maxOf(high,Color.red(rgb),Color.green(rgb),Color.blue(rgb))
+                        }
+                        high
+                    } finally { frame.recycle() }
+                }
+                assertTrue("Expected visible start of reversed clip",peakAt(200) > 160)
+                assertTrue("Expected held black effect at reversed end",peakAt(1000) < 25)
+                assertEquals(edited.lengthMs.toDouble(),reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toDouble(),130.0)
+            } finally { reader.release() }
+        } finally { files.forEach { it.delete() } }
+    }
+
     @Test fun squareFramingCropsPansOrFitsEntireSource() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val files = mutableListOf<File>()
