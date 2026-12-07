@@ -44,6 +44,19 @@ internal fun VideoSpeedPanel(clip: Clip, cursor: () -> Long, seek: (Long) -> Uni
             previous = right
         }
     }
+    var presets by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton({presets=true},enabled=clip.endMs-clip.startMs>=4){Text("Speed curve presets")}
+        DropdownMenu(presets,{presets=false}){
+            com.nexora.editing.SpeedCurvePreset.entries.forEach { preset->
+                DropdownMenuItem({Text(preset.label)},{
+                    save(preset.applyTo(clip))
+                    selected=null
+                    presets=false
+                })
+            }
+        }
+    }
     if (points.isNotEmpty()) VideoActions {
         points.filter { it.sourceMs in clip.startMs until clip.endMs }.forEach { p ->
             FilterChip(point == p, { selected = p.sourceMs; seek(clip.timelineOffset(p.sourceMs)) },

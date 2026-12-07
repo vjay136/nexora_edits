@@ -7,6 +7,22 @@ data class SpeedPoint(val sourceMs: Long, val rate: Float, val rampIn: Boolean =
     init { require(sourceMs >= 0 && rate in .1f..10f) }
 }
 
+enum class SpeedCurvePreset(val label:String,private val rates:List<Float>) {
+    Accelerate("Accelerate",listOf(.5f,1f,2f)),
+    Decelerate("Decelerate",listOf(2f,1f,.5f)),
+    SlowMiddle("Slow middle",listOf(1f,.35f,.35f,1f)),
+    FastMiddle("Fast middle",listOf(1f,3f,3f,1f));
+
+    fun applyTo(clip:Clip):Clip {
+        val length=clip.endMs-clip.startMs
+        require(length>=rates.size)
+        val points=rates.mapIndexed { index,rate->
+            SpeedPoint(clip.startMs+(length-1)*index/rates.lastIndex,rate,index>0)
+        }
+        return clip.copy(style=clip.style.copy(speed=1f,speedPoints=points))
+    }
+}
+
 /** The timeline and the audio/video processors consume identical source-time rate changes. */
 class ClipClock(start: Long, end: Long, base: Float, points: List<SpeedPoint>) {
     data class Span(val startMs: Long, val endMs: Long, val rate: Float, val outputMs: Double)

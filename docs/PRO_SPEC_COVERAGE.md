@@ -132,7 +132,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | 0.1x to 10x speed where technically supported | Implemented | Variable speed timeline with source-time mapping in VideoTimeRemap |
 | Smooth speed curves | Partial | Editable per-source rates and piecewise approximated ramps |
 | Custom speed-ramp graph | Partial | Editable per-source rates and piecewise approximated ramps |
-| Preset speed curves | Open | Acceptance outstanding |
+| Preset speed curves | Implemented | Four editable ramp presets anchored to the source trim and shared output clock |
 | Reverse playback/export | Open | Acceptance outstanding |
 | Freeze-frame duration | Implemented | VideoStudio still duration |
 | Time remapping | Implemented | Variable speed timeline with source-time mapping in VideoTimeRemap |

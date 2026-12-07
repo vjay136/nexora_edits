@@ -3,6 +3,18 @@ package com.nexora.editing
 import kotlin.test.*
 
 class TimeRemapTest {
+    @Test fun speedTemplatesAnchorToTrimAndChangeTheOutputClock() {
+        val clip=Clip("source",8000,startMs=1000,endMs=5000)
+        for(template in SpeedCurvePreset.entries){
+            val result=template.applyTo(clip)
+            assertEquals(1000L,result.style.speedPoints.first().sourceMs)
+            assertEquals(4999L,result.style.speedPoints.last().sourceMs)
+            assertEquals(5000L,result.sourceTime(result.lengthMs))
+        }
+        assertTrue(SpeedCurvePreset.SlowMiddle.applyTo(clip).lengthMs>clip.lengthMs)
+        assertTrue(SpeedCurvePreset.FastMiddle.applyTo(clip).lengthMs<clip.lengthMs)
+    }
+
     @Test fun steppedTimeCanBeTrimmedAndSplitWithoutDrift() {
         val clip = Clip("file", 2000, style = ClipStyle(speed = .5f, speedPoints = listOf(SpeedPoint(500, 2f))))
         assertEquals(1750L, clip.lengthMs)
