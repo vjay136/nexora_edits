@@ -20,13 +20,13 @@ internal fun StudioSettings(modifier:Modifier){
     var loop by remember {mutableStateOf(prefs.getBoolean("motionLoop",true))}
     LazyColumn(modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         item{Heading("Studio settings")}
-        item{Text("Photo export format");EditorActions {PhotoFormat.entries.forEach {f->
+        item{Text("Photo export format");WrapActions {PhotoFormat.entries.forEach {f->
             FilterChip(format==f.name,{format=f.name;prefs.edit().putString("photoFormat",f.name).apply()},{Text(f.label)})
         }}}
-        item{Text("Photo export long edge");EditorActions {listOf(1080,2048,4096,8192).forEach {n->
+        item{Text("Photo export long edge");WrapActions {listOf(1080,2048,4096,8192).forEach {n->
             FilterChip(size==n,{size=n;prefs.edit().putInt("photoEdge",n).apply()},{Text("$n px")})
         }}}
-        item{Text("Animation export rate");EditorActions {listOf(6,12,15,24).forEach {n->
+        item{Text("Animation export rate");WrapActions {listOf(6,12,15,24).forEach {n->
             FilterChip(fps==n,{fps=n;prefs.edit().putInt("motionFps",n).apply()},{Text("$n fps")})
         }}}
         item{FilterChip(loop,{loop=!loop;prefs.edit().putBoolean("motionLoop",loop).apply()},{Text("Loop GIF exports")})}

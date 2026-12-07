@@ -12,14 +12,14 @@ import androidx.compose.ui.platform.LocalContext
 import com.nexora.editing.PhotoLayer
 
 @Composable
-internal fun PhotoLayers(layers: List<PhotoLayer>, preview: (List<PhotoLayer>) -> Unit, update: (List<PhotoLayer>) -> Unit, report: (String) -> Unit) {
+internal fun PhotoLayers(layers: List<PhotoLayer>, preview: (List<PhotoLayer>) -> Unit, update: (List<PhotoLayer>) -> Unit,
+    report: (String) -> Unit, selection:Int, select:(Int)->Unit, paintMask:()->Unit) {
     val context = LocalContext.current
-    var selection by remember { mutableIntStateOf(0) }
     val index = selection.coerceIn(0, layers.lastIndex.coerceAtLeast(0))
     val current = layers.getOrNull(index)
     fun add(layer: PhotoLayer) {
         val next = layers + layer
-        selection = next.lastIndex
+        select(next.lastIndex)
         update(next)
     }
     fun replace(layer: PhotoLayer, apply: (List<PhotoLayer>) -> Unit = update) {
@@ -30,7 +30,7 @@ internal fun PhotoLayers(layers: List<PhotoLayer>, preview: (List<PhotoLayer>) -
         val next = layers.toMutableList()
         val layer = next.removeAt(index)
         next.add(to, layer)
-        selection = to
+        select(to)
         update(next)
     }
     val image = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -51,7 +51,7 @@ internal fun PhotoLayers(layers: List<PhotoLayer>, preview: (List<PhotoLayer>) -
         }.onFailure { report(it.message ?: "Could not load font") }
     }
     Heading("Layers", "Layers toward the end of the stack appear on top.")
-    EditorActions {
+    WrapActions {
         listOf("Text", "Rectangle", "Circle", "Image").forEach { type ->
             OutlinedButton(enabled = layers.size < 12, onClick = {
                 if (type == "Image") image.launch(arrayOf("image/*"))
@@ -59,39 +59,43 @@ internal fun PhotoLayers(layers: List<PhotoLayer>, preview: (List<PhotoLayer>) -
             }) { Text("Add $type") }
         }
     }
-    EditorActions {
+    WrapActions {
         layers.forEachIndexed { position, layer ->
-            FilterChip(index == position, { selection = position }, { Text("${position + 1} · ${layer.type}") })
+            FilterChip(index == position, { select(position) }, { Text("${position + 1} · ${layer.type}") })
         }
     }
     if (current == null) return
+    WrapActions {
+        OutlinedButton(paintMask) {Text("Paint layer mask")}
+        if(current.mask.isNotEmpty()) TextButton({replace(current.copy(mask=emptyList()))}) {Text("Clear layer mask")}
+    }
     if (current.type == "Text") {
         var caption by remember(index, current.text) { mutableStateOf(current.text) }
         OutlinedTextField(caption, { caption = it.take(320).lines().take(12).joinToString("\n") },
-            label = { Text("Layer text") }, minLines = 2, maxLines = 5)
-        EditorActions {
+            modifier=Modifier.fillMaxWidth(),label = { Text("Layer text") }, minLines = 2, maxLines = 5)
+        WrapActions {
             TextButton({ replace(current.copy(text = caption)) }, enabled = caption != current.text) { Text("Save text") }
             TextButton({ font.launch(arrayOf("*/*")) }) { Text("Import font") }
             if (current.font.isNotBlank()) TextButton({ replace(current.copy(font = "")) }) { Text("Default font") }
         }
-        EditorActions {
+        WrapActions {
             listOf("Left", "Center", "Right").forEach { align ->
                 FilterChip(current.textAlign==align, {replace(current.copy(textAlign=align))}, {Text("Align " + align.lowercase())})
             }
         }
-        EditorActions {
+        WrapActions {
             listOf("Original", "Regular", "Bold", "Italic", "Bold italic").forEach { style ->
                 FilterChip(current.textStyle==style, {replace(current.copy(textStyle=style))}, {Text(style)})
             }
         }
-        EditorActions {
+        WrapActions {
             FilterChip(current.shadow, {replace(current.copy(shadow=!current.shadow))}, {Text("Text shadow")})
             FilterChip(current.gradient, {replace(current.copy(gradient=!current.gradient))}, {Text("Gradient fill")})
             FilterChip(current.underline,{replace(current.copy(underline=!current.underline))},{Text("Underline")})
             FilterChip(current.strike,{replace(current.copy(strike=!current.strike))},{Text("Strikethrough")})
             FilterChip(current.highlight,{replace(current.copy(highlight=!current.highlight))},{Text("Text highlight")})
         }
-        EditorActions {
+        WrapActions {
             for (path in listOf("Straight","Curved","Circular")) {
                 FilterChip(current.textPath==path,{replace(current.copy(textPath=path))},{Text("$path text")})
             }
@@ -108,18 +112,18 @@ internal fun PhotoLayers(layers: List<PhotoLayer>, preview: (List<PhotoLayer>) -
     PreciseSlider("Layer rotation (degrees)",current.rotationDegrees,-180f..180f,1f,0f,
         {replace(current.copy(rotationDegrees=it),preview)},{replace(current.copy(rotationDegrees=it))})
     if(current.type!="Image") ColorPickerButton(current.color){replace(current.copy(color=it))}
-    if (current.type != "Image") EditorActions {
+    if (current.type != "Image") WrapActions {
         mapOf("White" to -1, "Black" to 0xff000000.toInt(), "Violet" to 0xffb397ff.toInt(),
             "Amber" to 0xffffbc59.toInt(), "Mint" to 0xff83f1cd.toInt()).forEach { (name, color) ->
             FilterChip(current.color == color, { replace(current.copy(color = color)) }, { Text(name) })
         }
     }
-    EditorActions {
+    WrapActions {
         photoBlendModes.keys.forEach { mode ->
             FilterChip(current.blend == mode, { replace(current.copy(blend = mode)) }, { Text(mode) })
         }
     }
-    EditorActions {
+    WrapActions {
         TextButton({ move(index - 1) }, enabled = index > 0) { Text("Move backward") }
         TextButton({ move(index + 1) }, enabled = index < layers.lastIndex) { Text("Move forward") }
         TextButton({ update(layers.toMutableList().apply { removeAt(index) }) }) { Text("Remove layer") }

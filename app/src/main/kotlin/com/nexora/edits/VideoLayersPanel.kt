@@ -12,12 +12,12 @@ internal fun VideoLayersPanel(layers: List<VideoOverlay>, duration: Long, pick: 
     val index = selection.coerceIn(0, layers.lastIndex.coerceAtLeast(0))
     val layer = layers.getOrNull(index)
     Heading("Overlay layers")
-    EditorActions {
+    VideoActions {
         OutlinedButton({ selection = 0; pick(-1, false) }, enabled = duration > 0 && layers.size < 4) { Text("Add overlay video") }
         OutlinedButton({ selection = 0; pick(-1, true) }, enabled = duration > 0 && layers.size < 4) { Text("Add overlay image") }
     }
     if (layer == null) return
-    EditorActions {
+    VideoActions {
         layers.forEachIndexed { i, item ->
             FilterChip(i == index, { selection = i }, { Text("${i + 1} · ${item.name}") })
         }
@@ -27,14 +27,14 @@ internal fun VideoLayersPanel(layers: List<VideoOverlay>, duration: Long, pick: 
         save(layers.toMutableList().apply { add(to, removeAt(index)) })
         selection = to
     }
-    EditorActions {
+    VideoActions {
         FilterChip(layer.visible, { edit(layer.copy(visible = !layer.visible)) }, { Text("Visible") })
         FilterChip(layer.locked, { edit(layer.copy(locked = !layer.locked)) }, { Text("Locked") })
     }
     if (layer.locked) return
     var name by remember(index, layer.name) { mutableStateOf(layer.name) }
     OutlinedTextField(name, { name = it.take(60) }, label = { Text("Layer name") }, singleLine = true)
-    EditorActions {
+    VideoActions {
         TextButton({ edit(layer.copy(name = name.trim())) }, enabled = name.isNotBlank() && name.trim() != layer.name) { Text("Rename layer") }
         TextButton({ move(index - 1) }, enabled = index > 0) { Text("Bring forward") }
         TextButton({ move(index + 1) }, enabled = index < layers.lastIndex) { Text("Send backward") }
@@ -53,7 +53,7 @@ internal fun VideoLayersPanel(layers: List<VideoOverlay>, duration: Long, pick: 
             edit(layer.copy(inMs = minOf(start, value - 1), outMs = value))
         }
     }
-    EditorActions {
+    VideoActions {
         TextButton({ edit(layer.copy(left = !layer.left)) }) { Text(if (layer.left) "Move right" else "Move left") }
         TextButton({ edit(layer.copy(bottom = !layer.bottom)) }) { Text(if (layer.bottom) "Move up" else "Move down") }
         TextButton({ pick(index, layer.imageMime != null) }) { Text("Replace overlay") }

@@ -22,7 +22,11 @@ data class PhotoLayer(
     val strike: Boolean = false,
     val lineSpacing: Float = 1f,
     val highlight: Boolean = false,
+    val mask: List<LayerMaskStroke> = emptyList(),
 )
+
+data class LayerMaskStroke(val stroke: RetouchStroke,val x:Float,val y:Float,val scale:Float,
+    val rotationDegrees:Float,val aspect:Float)
 
 data class PhotoEdit(
     val brightness: Float = 0f,

@@ -27,7 +27,7 @@ internal class CloudProjects(
             .getString("sub")).toString()
     }
 
-    private suspend fun active(expectedOwner: String): Session = session().also {
+    internal suspend fun active(expectedOwner: String): Session = session().also {
         check(owner(it) == expectedOwner) { "The signed-in account changed. Refresh status." }
     }
 
@@ -111,4 +111,3 @@ internal class CloudProjects(
             token,"POST",false))
     }
 }
-

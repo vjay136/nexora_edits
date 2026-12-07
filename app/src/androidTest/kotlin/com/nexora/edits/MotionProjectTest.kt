@@ -16,6 +16,28 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class MotionProjectTest {
+    @Test fun animatedMaskAndIndependentScaleMatchStoredScenePixels() {
+        val red=android.graphics.Color.RED
+        val pose=Pose(stretchX=2f,maskX=-.08f,maskSize=.04f)
+        val layer=MotionLayer("shape","Rectangle",color=red,mask="Circle",
+            keys=listOf(MotionKey(0,pose),MotionKey(1000,pose.copy(maskX=.08f))))
+        val scene=MotionScene(1000,layers=listOf(layer),width=100,height=100)
+        val decoded=scene.encodeMotion().decodeMotion()
+        assertEquals(scene,decoded)
+        val bitmap=Bitmap.createBitmap(100,100,Bitmap.Config.ARGB_8888)
+        try {
+            val canvas=Canvas(bitmap)
+            drawMotion(canvas,decoded,0,100f,100f)
+            assertEquals(red,bitmap.getPixel(34,50))
+            assertEquals(scene.background,bitmap.getPixel(66,50))
+            drawMotion(canvas,decoded,500,100f,100f)
+            assertEquals(red,bitmap.getPixel(50,50))
+            drawMotion(canvas,decoded,1000,100f,100f)
+            assertEquals(scene.background,bitmap.getPixel(34,50))
+            assertEquals(red,bitmap.getPixel(66,50))
+        } finally { bitmap.recycle() }
+    }
+
     @Test fun animatedParentMovesChildAndVisibilityCascadesThroughSavedDocument() {
         val red=android.graphics.Color.RED
         val root=MotionLayer("root","Circle",color=android.graphics.Color.BLUE,

@@ -32,7 +32,7 @@ internal fun PhotoLutPanel(edit: PhotoEdit, preview: (PhotoEdit)->Unit, save: (P
         }
     }
     Text(edit.lutName.ifBlank { "3D color LUT" },style=MaterialTheme.typography.titleMedium)
-    EditorActions {
+    WrapActions {
         Button(enabled=!importing,onClick={picker.launch(arrayOf("*/*"))}) {
             Text(if(importing) "Importing…" else if(edit.lutId.isEmpty()) "Import .cube LUT" else "Replace .cube LUT")
         }

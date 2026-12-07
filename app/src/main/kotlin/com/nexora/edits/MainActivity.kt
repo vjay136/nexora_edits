@@ -11,6 +11,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -61,6 +63,7 @@ private fun NexoraStudio(model: StudioModel) {
     var title by rememberSaveable { mutableStateOf("") }
     var draftFilter by rememberSaveable {mutableStateOf("All")}
     var search by rememberSaveable {mutableStateOf("")}
+    var workspaceMenu by rememberSaveable { mutableStateOf(false) }
     var newDesign by rememberSaveable { mutableStateOf(false) }
     var details by remember {mutableStateOf<Project?>(null)}
     var relinkId by rememberSaveable {mutableStateOf("")}
@@ -105,26 +108,15 @@ private fun NexoraStudio(model: StudioModel) {
                             maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
                         TextButton(onClick = { title = active.title; rename = true }) { Text("Rename") }
                     } else {
-                        Text("N", Modifier.background(Accent, MaterialTheme.shapes.small).padding(horizontal = 10.dp, vertical = 5.dp),
-                            color = Night, fontWeight = FontWeight.Black, fontSize = 23.sp)
-                        Text("NEXORA EDITS PRO", Modifier.padding(start = 12.dp), fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Text("Nexora Edits Pro", Modifier.weight(1f), style=MaterialTheme.typography.titleLarge,
+                            fontWeight=FontWeight.SemiBold)
+                        TextButton({workspaceMenu=true}) { Text("Workspace") }
                     }
                 }
             }
         },
         bottomBar = {
-            if (active == null) Surface(tonalElevation = 3.dp) {
-                Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly) {
-                    listOf("Studio", "Projects", "AI", "Account").forEach { item ->
-                        val slot = Modifier.weight(1f)
-                        val inset = PaddingValues(horizontal = 2.dp, vertical = 8.dp)
-                        if (item == page) FilledTonalButton(onClick = { page = item }, modifier = slot, contentPadding = inset) { Text(item, maxLines = 1) }
-                        else TextButton(onClick = { page = item }, modifier = slot, contentPadding = inset) { Text(item, maxLines = 1) }
-                    }
-                }
-            }
+            if (active == null) StudioNavigation(page) { page=it }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
@@ -144,6 +136,7 @@ private fun NexoraStudio(model: StudioModel) {
                         { videoPicker.launch(timelineMediaTypes) }, { exported = it to "video/mp4" }, { message = it })
                 }
                 page == "Assets" || page == "Exports" -> key(page) {LibraryScreen(model,width,page){message=it}}
+                page == "Templates" -> MotionTemplates(width,model::createMotion)
                 page == "Settings" -> StudioSettings(width)
                 page == "Queue" -> ExportQueue(model,width){message=it}
                 page == "Library" -> LibraryScreen(model, width) { message = it }
@@ -161,20 +154,10 @@ private fun NexoraStudio(model: StudioModel) {
                         }
                     }
                     if (page=="Studio") item {
-                        EditorActions {
+                        WrapActions {
                             FilledTonalButton({newDesign=true}) {Text("New Design")}
                             FilledTonalButton({model.newAnimation()}) {Text("New Animation")}
-                        }
-                    }
-                    item {
-                        EditorActions {
-                            OutlinedButton(onClick = { page = "Library" }) { Text("Media library") }
-                            OutlinedButton(onClick = { page = "Sync" }) { Text("Cloud sync") }
-                            OutlinedButton({page="Queue"}) {Text("Export queue")}
-                            OutlinedButton({page="Assets"}) {Text("Assets")}
-                            OutlinedButton({page="Exports"}) {Text("Export history")}
-                            OutlinedButton({loadBundle.launch(arrayOf("application/zip","application/octet-stream"))}){Text("Restore bundle")}
-                            OutlinedButton({page="Settings"}) {Text("Settings")}
+                            OutlinedButton({page="Templates"}) {Text("Templates")}
                         }
                     }
                     item {
@@ -182,8 +165,8 @@ private fun NexoraStudio(model: StudioModel) {
                             if (model.projects.isEmpty()) "Import a photo or video to start your first project." else null)
                     }
                     if(page=="Projects")item {
-                        OutlinedTextField(search,{search=it},label={Text("Find a project")},singleLine=true)
-                        EditorActions {listOf("All","Photo","Video","Motion").forEach {f->FilterChip(f==draftFilter,{draftFilter=f},{Text(f)})}}
+                        OutlinedTextField(search,{search=it},Modifier.fillMaxWidth(),label={Text("Find a project")},singleLine=true)
+                        WrapActions {listOf("All","Photo","Video","Motion").forEach {f->FilterChip(f==draftFilter,{draftFilter=f},{Text(f)})}}
                     }
                     items(if (page == "Studio") model.projects.take(5) else model.projects.filter {
                         it.title.contains(search,true) && when(draftFilter){"Photo"->it.photo!=null;"Motion"->it.motion!=null;"Video"->it.motion==null && it.photo==null;else->true}
@@ -219,6 +202,7 @@ private fun NexoraStudio(model: StudioModel) {
             }
         }
     }
+    if(workspaceMenu) WorkspaceMenu({workspaceMenu=false},{page=it}) {loadBundle.launch(arrayOf("application/zip","application/octet-stream"))}
     details?.let {MediaDetails(it){details=null}}
     if(newDesign) DesignDialog({newDesign=false}) { w,h,c -> newDesign=false;model.newDesign(w,h,c){message=it} }
     revisionProject?.let { project ->
@@ -287,13 +271,13 @@ private fun DesignDialog(close:()->Unit,create:(Int,Int,Int)->Unit) {
     var size by remember { mutableStateOf(1080 to 1080) }
     var color by remember { mutableIntStateOf(android.graphics.Color.WHITE) }
     AlertDialog(onDismissRequest=close,title={Text("New design")},text={
-        Column {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
             Text("Canvas dimensions")
             listOf("Square" to (1080 to 1080),"Story" to (1080 to 1920),"Landscape" to (1920 to 1080)).forEach { (label,wh)->
                 FilterChip(size==wh,{size=wh},{Text("$label · ${wh.first} × ${wh.second}")})
             }
             Text("Background")
-            EditorActions {listOf("White" to -1,"Black" to android.graphics.Color.BLACK,"Cream" to 0xffffead0.toInt()).forEach { (name,c)->
+            WrapActions {listOf("White" to -1,"Black" to android.graphics.Color.BLACK,"Cream" to 0xffffead0.toInt()).forEach { (name,c)->
                 FilterChip(color==c,{color=c},{Text(name)})
             }}
         }

@@ -189,6 +189,16 @@ private fun saveExport(context: Context, title: String, extension: String, mime:
 
 
 private fun drawPhotoLayer(canvas: Canvas, layer: PhotoLayer, context: Context?) {
+    if (layer.mask.isNotEmpty()) {
+        val bitmap=Bitmap.createBitmap(canvas.width,canvas.height,Bitmap.Config.ARGB_8888)
+        try {
+            drawPhotoLayer(Canvas(bitmap),layer.copy(blend="Normal",mask=emptyList()),context)
+            applyLayerMask(bitmap,layer)
+            val bounds=android.graphics.Rect(0,0,canvas.width,canvas.height)
+            canvas.drawBitmap(bitmap,bounds,bounds,Paint().apply {blendMode=photoBlendModes[layer.blend] ?: BlendMode.SRC_OVER})
+        } finally {bitmap.recycle()}
+        return
+    }
     val width = canvas.width.toFloat()
     val height = canvas.height.toFloat()
     val centerX = width * layer.x

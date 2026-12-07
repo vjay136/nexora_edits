@@ -35,8 +35,9 @@ internal fun PreciseSlider(label: String, value: Float, range: ClosedFloatingPoi
     step: Float, neutral: Float, preview: (Float)->Unit, save: (Float)->Unit) {
     val display: (Float)->String = { if (step >= 1f) it.roundToInt().toString() else String.format(Locale.US,"%.2f",it) }
     var entry by remember(label) { mutableStateOf<String?>(null) }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, style = MaterialTheme.typography.titleMedium)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+        Text(label, modifier=Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         TextButton(onClick = { entry = display(value) }, modifier = Modifier.semantics { contentDescription = "Enter $label value" }) {
             Text(display(value))
         }
@@ -47,8 +48,8 @@ internal fun PreciseSlider(label: String, value: Float, range: ClosedFloatingPoi
         pending = next
         preview(next)
     }, onValueChangeFinished = { pending?.let(save); pending = null },
-        modifier = Modifier.semantics { contentDescription = "$label slider" })
-    EditorActions {
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "$label slider" })
+    WrapActions {
         TextButton(enabled = value > range.start, onClick = { save((value - step).coerceIn(range)) },
             modifier = Modifier.semantics { contentDescription = "Decrease $label" }) { Text("−") }
         TextButton(enabled = value < range.endInclusive, onClick = { save((value + step).coerceIn(range)) },
@@ -58,9 +59,9 @@ internal fun PreciseSlider(label: String, value: Float, range: ClosedFloatingPoi
     entry?.let { raw ->
         val parsed = raw.replace(',','.').toFloatOrNull()?.takeIf { it.isFinite() && it in range && (step < 1f || it == it.roundToInt().toFloat()) }
         AlertDialog(onDismissRequest = { entry = null }, title = { Text(label) },
-            text = { OutlinedTextField(raw,{entry=it.take(12)},label={Text("Value")},
+            text = { OutlinedTextField(raw,{entry=it.take(12)},modifier=Modifier.fillMaxWidth(),label={Text("Value")},
                 supportingText={Text("${display(range.start)} to ${display(range.endInclusive)}")},singleLine=true,
-                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Text)) },
+                keyboardOptions=KeyboardOptions(keyboardType=if(range.start<0f) KeyboardType.Text else KeyboardType.Decimal)) },
             confirmButton = {TextButton(enabled=parsed!=null,onClick={parsed?.let(save);entry=null}){Text("Apply value")}},
             dismissButton = {TextButton(onClick={entry=null}){Text("Cancel")}})
     }
@@ -74,14 +75,14 @@ internal fun PhotoGradingPanel(edit: PhotoEdit, curves: Boolean, preview: (Photo
     val grade = edit.grade
     if (!curves) {
         val setting = GradeSetting.valueOf(selected)
-        EditorActions { GradeSetting.entries.forEach { tool ->
+        WrapActions { GradeSetting.entries.forEach { tool ->
             FilterChip(selected == tool.name, { selected = tool.name }, { Text(tool.label) })
         } }
         PreciseSlider(setting.label,setting.read(grade),-setting.limit..setting.limit,0.01f,0f,
             {preview(edit.copy(grade=setting.write(grade,it)))},{save(edit.copy(grade=setting.write(grade,it)))})
         return
     }
-    EditorActions { listOf("Master","Red","Green","Blue").forEach {
+    WrapActions { listOf("Master","Red","Green","Blue").forEach {
         FilterChip(channel==it,{channel=it},{Text(it)})
     } }
     val curve = when(channel) { "Red"->grade.red; "Green"->grade.green; "Blue"->grade.blue; else->grade.master }
@@ -97,7 +98,7 @@ internal fun PhotoGradingPanel(edit: PhotoEdit, curves: Boolean, preview: (Photo
         for ((a,b) in inputs.zipWithNext()) drawLine(line,position(a,curve.map(a)),position(b,curve.map(b)),3f)
         for (x in inputs.drop(1).dropLast(1)) drawCircle(line,if(x==point) 6f else 3f,position(x,curve.map(x)))
     }
-    EditorActions { listOf(64 to "Shadows",128 to "Midtones",192 to "Highlights").forEach { (input,name) ->
+    WrapActions { listOf(64 to "Shadows",128 to "Midtones",192 to "Highlights").forEach { (input,name) ->
         FilterChip(point==input,{point=input},{Text(name)})
     } }
     fun changed(value:Float):PhotoEdit {

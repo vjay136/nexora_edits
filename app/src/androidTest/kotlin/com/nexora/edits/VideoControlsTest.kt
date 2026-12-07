@@ -42,7 +42,7 @@ class VideoControlsTest {
                         { state.value = history.redo() }, {}, {}, {})
                 } }
             }
-            fun action(label: String) = ui.onNode(hasText(label) and hasClickAction())
+            fun action(label: String) = ui.onNode((hasText(label) or hasContentDescription(label)) and hasClickAction())
                 .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             val tile = ui.onNodeWithTag("video-clip-0")
             val before = tile.fetchSemanticsNode().boundsInRoot.width
@@ -76,7 +76,7 @@ class VideoControlsTest {
         ui.setContent { MaterialTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             VideoSpeedPanel(state.value, { position }, { seek = it }, { state.value = it })
         } } }
-        fun click(label: String) = ui.onNode(hasText(label) and hasClickAction())
+        fun click(label: String) = ui.onNode((hasText(label) or hasContentDescription(label)) and hasClickAction())
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         click("Set speed at playhead")
         ui.runOnIdle { assertEquals(1250L, state.value.lengthMs) }
@@ -97,7 +97,7 @@ class VideoControlsTest {
         ui.setContent { MaterialTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             VideoLayersPanel(state.value, 1000, { _, _ -> }, { state.value = it })
         } } }
-        fun click(label: String) { ui.onNode(hasText(label) and hasClickAction())
+        fun click(label: String) { ui.onNode((hasText(label) or hasContentDescription(label)) and hasClickAction())
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
         click("Visible")
         ui.runOnIdle { assertFalse(state.value[0].visible) }
@@ -134,7 +134,7 @@ class VideoControlsTest {
                 }
             }
             fun click(label: String) {
-                ui.onNode(hasText(label) and hasClickAction()).assertIsEnabled()
+                ui.onNode((hasText(label) or hasContentDescription(label)) and hasClickAction()).assertIsEnabled()
                     .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             }
             click("Play")
@@ -163,10 +163,13 @@ class VideoControlsTest {
             click("Cut")
             click("Move earlier")
             ui.runOnIdle { assertTrue(state.value.clips[0].mute); assertEquals(0f, state.value.clips[0].saturation) }
+            click("Transitions")
             click("Dip to black")
             ui.runOnIdle { assertEquals(state.value.clips[0].style.exit, state.value.clips[1].style.entrance) }
             click("Hard cut")
+            click("Markers")
             click("Add marker")
+            click("Cut")
             click("Copy clip")
             click("Paste clip")
             ui.runOnIdle { assertEquals(3, state.value.clips.size); assertEquals(1, state.value.clips[1].style.markers.size) }

@@ -12,10 +12,10 @@ internal fun PhotoHslPanel(edit: PhotoEdit, preview: (PhotoEdit)->Unit, save: (P
     var index by rememberSaveable { mutableIntStateOf(0) }
     var component by rememberSaveable { mutableStateOf("Hue") }
     val selected = edit.grade.bands[index]
-    EditorActions { names.forEachIndexed { i, name ->
+    WrapActions { names.forEachIndexed { i, name ->
         FilterChip(i == index, { index = i }, { Text(name) })
     } }
-    EditorActions { listOf("Hue","Saturation","Lightness").forEach { name ->
+    WrapActions { listOf("Hue","Saturation","Lightness").forEach { name ->
         FilterChip(name == component, { component = name }, { Text(name) })
     } }
     val hue = component == "Hue"

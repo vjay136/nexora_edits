@@ -22,7 +22,7 @@ internal fun VideoChildrenPanel(group: Clip, close: () -> Unit, apply: (List<Cli
     }
     AlertDialog(onDismissRequest = close, title = { Text("Edit nested sequence") }, text = {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            EditorActions { children.forEachIndexed { i, item ->
+            VideoActions { children.forEachIndexed { i, item ->
                 FilterChip(i == index, { selected = i }, { Text("${i + 1} · ${"%.2f".format(item.lengthMs / 1000.0)} s") })
             } }
             Text("Child ${index + 1}", style = MaterialTheme.typography.titleMedium)
@@ -36,7 +36,7 @@ internal fun VideoChildrenPanel(group: Clip, close: () -> Unit, apply: (List<Cli
             }
             LayerSlider("Exposure", child.brightness, -.9f..0.9f) { edit(child.copy(brightness = it)) }
             if (child.hasAudio) FilterChip(child.mute, { edit(child.copy(mute = !child.mute)) }, { Text("Mute child audio") })
-            EditorActions {
+            VideoActions {
                 TextButton({ move(index - 1) }, enabled = index > 0) { Text("Earlier") }
                 TextButton({ move(index + 1) }, enabled = index < children.lastIndex) { Text("Later") }
                 TextButton({ children = children.toMutableList().apply { add(index + 1, child) } }, enabled = children.size < 30) { Text("Duplicate child") }

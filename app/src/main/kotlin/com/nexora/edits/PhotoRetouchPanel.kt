@@ -34,16 +34,17 @@ internal class BrushSettings {
 }
 
 @Composable
-internal fun RetouchPanel(brush: BrushSettings, undo: ()->Unit, redo: ()->Unit, canUndo: Boolean, canRedo: Boolean) {
-    Text("Retouch original image",style=MaterialTheme.typography.titleMedium)
-    Text("Paint on the source before cropping and grading.")
-    EditorActions {
-        BrushMode.entries.forEach { mode -> FilterChip(brush.mode==mode, {
+internal fun RetouchPanel(brush: BrushSettings, undo: ()->Unit, redo: ()->Unit, canUndo: Boolean, canRedo: Boolean,
+    maskLayer:String?=null) {
+    Text(maskLayer ?: "Retouch original image",style=MaterialTheme.typography.titleMedium)
+    Text(if(maskLayer!=null) "Paint over the selected layer to hide or reveal its pixels." else "Paint on the source before cropping and grading.")
+    WrapActions {
+        (if(maskLayer==null) BrushMode.entries else listOf(BrushMode.Erase,BrushMode.Restore)).forEach { mode -> FilterChip(brush.mode==mode, {
             brush.mode=mode
             brush.picking=mode.samplesSource && brush.anchor==null
         }, {Text(mode.name)}) }
     }
-    if (brush.mode == BrushMode.Erase || brush.mode == BrushMode.Restore) {
+    if (maskLayer==null && (brush.mode == BrushMode.Erase || brush.mode == BrushMode.Restore)) {
         Text("Erase hides the source. Restore reveals it. Export PNG or WebP to keep transparency.")
     }
     if (brush.mode.samplesSource) {
@@ -53,7 +54,7 @@ internal fun RetouchPanel(brush: BrushSettings, undo: ()->Unit, redo: ()->Unit, 
         {brush.radius=it/100},{brush.radius=it/100})
     PreciseSlider("Brush strength (%)",brush.strength*100,1f..100f,1f,70f,
         {brush.strength=it/100},{brush.strength=it/100})
-    EditorActions {
+    WrapActions {
         OutlinedButton(undo,enabled=canUndo){Text("Undo")}
         OutlinedButton(redo,enabled=canRedo){Text("Redo")}
     }
@@ -61,6 +62,7 @@ internal fun RetouchPanel(brush: BrushSettings, undo: ()->Unit, redo: ()->Unit, 
 
 @Composable
 internal fun RetouchCanvas(source: Bitmap?, strokes: List<RetouchStroke>, brush: BrushSettings, modifier: Modifier,
+    canvasTag:String="Retouch source canvas",
     commit: (RetouchStroke)->Unit) {
     val latestCommit by rememberUpdatedState(commit)
     var draft by remember(source) { mutableStateOf(emptyList<BrushPoint>()) }
@@ -85,7 +87,7 @@ internal fun RetouchCanvas(source: Bitmap?, strokes: List<RetouchStroke>, brush:
             }
         }
         rendered?.let {Image(it.asImageBitmap(),null,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)}
-        Canvas(Modifier.fillMaxSize().testTag("Retouch source canvas")
+        Canvas(Modifier.fillMaxSize().testTag(canvasTag)
             .pointerInput(bitmap,brush.mode,brush.radius,brush.strength,brush.picking) {
                 val scale=min(size.width.toFloat()/bitmap.width,size.height.toFloat()/bitmap.height)
                 val width=bitmap.width*scale

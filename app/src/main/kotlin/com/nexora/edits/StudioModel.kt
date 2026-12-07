@@ -21,6 +21,7 @@ internal class StudioModel(application: Application) : AndroidViewModel(applicat
     private val context = application
     private val storage = Projects(application)
     val cloud = Cloud(application)
+    val backups = CloudBackups(application,cloud.projects)
 
     var projects by mutableStateOf(storage.list())
         private set
@@ -138,6 +139,13 @@ internal class StudioModel(application: Application) : AndroidViewModel(applicat
     suspend fun sync(project: Project, status: CloudIndex, replaceObserved: Boolean = false) =
         cloud.projects.save(project, storage.document(project), status, replaceObserved)
 
+    suspend fun restoreBackup(owner:String,item:CloudBackup) {
+        val restored=backups.restore(owner,item)
+        persist(restored)
+    }
+
+    internal fun projectDocument(project:Project) = storage.document(project)
+
     suspend fun restoreCloud(head: CloudHead, revision: Long?, status: CloudIndex) {
         val download = cloud.projects.download(head, revision, status)
         val restored = storage.fromCloud(download, head.id, projects)
@@ -234,4 +242,3 @@ internal class StudioModel(application: Application) : AndroidViewModel(applicat
             if (rows.moveToFirst()) rows.getString(0)?.substringBeforeLast('.')?.take(80) else null
         }?.ifBlank { null } ?: "Untitled"
 }
-

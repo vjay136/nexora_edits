@@ -28,6 +28,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -54,7 +56,7 @@ import java.util.Locale
 
 private val thumbnailCache = LruCache<String, Bitmap>(40)
 private val thumbnailDecoders = Semaphore(2)
-private fun timecode(ms: Long) = String.format(Locale.ROOT, "%02d:%02d.%01d", ms / 60000, ms / 1000 % 60, ms / 100 % 10)
+private fun timecode(ms: Long) = String.format(Locale.ROOT, "%02d:%02d.%03d", ms / 60000, ms / 1000 % 60, ms % 1000)
 
 @Composable
 internal fun VideoDock(player: Player, meter: PreviewMeter, clips: List<Clip>, selected: Int,
@@ -96,8 +98,8 @@ internal fun VideoDock(player: Player, meter: PreviewMeter, clips: List<Clip>, s
         VideoTransport(player, meter, clips)
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(add, enabled = clips.size < 30) { Text("Add clips") }
-            TextButton(previous, enabled = canUndo) { Text("Undo") }
-            TextButton(next, enabled = canRedo) { Text("Redo") }
+            IconButton(previous, enabled = canUndo) { Icon(painterResource(R.drawable.studio_undo), "Undo", Modifier.size(20.dp)) }
+            IconButton(next, enabled = canRedo) { Icon(painterResource(R.drawable.studio_redo), "Redo", Modifier.size(20.dp)) }
             Spacer(Modifier.weight(1f))
             FilledTonalButton(export, enabled = exportEnabled, contentPadding = PaddingValues(horizontal = 12.dp)) {
                 Text(exportLabel)
@@ -140,6 +142,7 @@ internal fun VideoTransport(player: Player, meter: PreviewMeter, clips: List<Cli
     var previewStatus by remember(player) { mutableStateOf<String?>(null) }
     var playing by remember(player) { mutableStateOf(false) }
     var amplitude by remember(player) { mutableFloatStateOf(0f) }
+    var preciseSeek by remember { mutableStateOf(false) }
     var scrub by remember(player) { mutableStateOf<Float?>(null) }
     fun step(forward: Boolean) {
         pendingSeek?.cancel()
@@ -162,10 +165,25 @@ internal fun VideoTransport(player: Player, meter: PreviewMeter, clips: List<Cli
                 player.play()
             }
         }) { Text(if (playing) "Pause" else "Play") }
-        IconButton({ step(false) }, enabled = duration > 0, modifier = Modifier.width(34.dp)
-            .semantics { contentDescription = "Previous frame" }) { Text("‹") }
-        Text(timecode(scrub?.toLong() ?: position), fontFamily = FontFamily.Monospace,
-            style = MaterialTheme.typography.labelSmall)
+        IconButton({ step(false) }, enabled = duration > 0, modifier = Modifier.size(48.dp)
+            .semantics { contentDescription = "Previous frame" }) { Text("‹", style = MaterialTheme.typography.titleLarge) }
+        IconButton({ step(true) }, enabled = duration > 0, modifier = Modifier.size(48.dp)
+            .semantics { contentDescription = "Next frame" }) { Text("›", style = MaterialTheme.typography.titleLarge) }
+        Spacer(Modifier.weight(1f))
+        TextButton({ player.pause(); preciseSeek = true }, enabled = duration > 0,
+            modifier = Modifier.testTag("video-timecode"), contentPadding = PaddingValues(horizontal = 4.dp)) {
+            Text(timecode(scrub?.toLong() ?: position), fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        }
+        Column(Modifier.width(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            repeat(4) { index ->
+                val on = amplitude > listOf(.25f, .09f, .03f, .004f)[index]
+                Spacer(Modifier.fillMaxWidth().height(3.dp).background(if (on) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outlineVariant))
+                Spacer(Modifier.height(2.dp))
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         TimelineScrubber(scrub ?: position.toFloat(), duration, { next ->
             if (scrub == null) {
                 resumeAfterScrub = player.playWhenReady && player.playbackState != Player.STATE_ENDED
@@ -191,17 +209,10 @@ internal fun VideoTransport(player: Player, meter: PreviewMeter, clips: List<Cli
                 if (resumeAfterScrub) player.play()
                 resumeAfterScrub = false
             })
-        IconButton({ step(true) }, enabled = duration > 0, modifier = Modifier.width(34.dp)
-            .semantics { contentDescription = "Next frame" }) { Text("›") }
-        Text(timecode(duration), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.width(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            repeat(4) { index ->
-                val on = amplitude > listOf(.25f, .09f, .03f, .004f)[index]
-                Spacer(Modifier.fillMaxWidth().height(3.dp).background(if (on) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outlineVariant))
-                Spacer(Modifier.height(2.dp))
-            }
-        }
+        Text(timecode(duration), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    }
+    if (preciseSeek) VideoSeekDialog(position, duration, { preciseSeek = false }) { target ->
+        pendingSeek?.cancel(); position = target; player.seekTo(target); preciseSeek = false
     }
     if (droppedFrames>0) Text("Preview dropped $droppedFrames frames", Modifier.padding(horizontal=12.dp), style=MaterialTheme.typography.labelSmall)
     previewStatus?.let { Text(it, Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.labelSmall) }

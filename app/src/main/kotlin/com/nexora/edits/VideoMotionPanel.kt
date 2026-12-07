@@ -33,7 +33,7 @@ internal fun MotionPanel(clip: Clip, cursor: () -> Long, seek: (Long) -> Unit, u
         update(style.copy(motion = style.motion.filterNot { it.timeMs == from }).withPoint(point.copy(timeMs = time, value = point.value.copy(scale = scale))))
         selection = time
     }
-    EditorActions {
+    VideoActions {
         OutlinedButton({ val time = target(); write(style.motion.find { it.timeMs == time } ?: MotionPoint(time, style.at(time))) },
             enabled = style.motion.size < 128) { Text("Add keyframe") }
         if (selected != null) {
@@ -45,7 +45,7 @@ internal fun MotionPanel(clip: Clip, cursor: () -> Long, seek: (Long) -> Unit, u
             TextButton({ update(style.copy(motion = style.motion - selected)); selection = null }) { Text("Delete keyframe") }
         }
     }
-    if (points.isNotEmpty()) EditorActions {
+    if (points.isNotEmpty()) VideoActions {
         points.forEach { point -> FilterChip(selected == point, {
             selection = point.timeMs; seek(clip.timelineOffset(point.timeMs))
         }, { Text("${clip.timelineOffset(point.timeMs)} ms") }) }
@@ -58,7 +58,7 @@ internal fun MotionPanel(clip: Clip, cursor: () -> Long, seek: (Long) -> Unit, u
         LayerSlider("Rotation", v.angle, -360f..360f) { write(selected.copy(value = v.copy(angle = it))) }
         LayerSlider("Opacity over black", v.opacity, 0f..1f) { write(selected.copy(value = v.copy(opacity = it))) }
         Text("Interpolation to next keyframe")
-        EditorActions {
+        VideoActions {
             VideoEasing.entries.forEach { ease -> FilterChip(selected.easing == ease,
                 { write(selected.copy(easing = ease)) }, { Text(ease.name.lowercase().replace('_',' ')) }) }
         }

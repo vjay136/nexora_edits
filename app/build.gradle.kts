@@ -11,8 +11,8 @@ android {
         minSdk = 29
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 6
-        versionName = "0.5.0"
+        versionCode = 7
+        versionName = "0.6.0"
         fun setting(name: String) = providers.environmentVariable(name).orElse(providers.gradleProperty(name)).orNull.orEmpty()
         val url = setting("SUPABASE_URL").ifBlank { "https://fjxoaibaoenbigncqtxr.supabase.co" }
         val key = setting("SUPABASE_PUBLISHABLE_KEY").ifBlank { "sb_publishable_j6dK2iYj16yTsknycBArxg_2wxSUytV" }
@@ -22,7 +22,7 @@ android {
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"$key\"")
     }
     // Install the Pro pilot alongside the older CI-signed app so existing drafts remain accessible.
-    buildTypes.getByName("debug") { applicationIdSuffix = ".pro" }
+    buildTypes.getByName("debug") { applicationIdSuffix = ".pro.pilot06" }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }

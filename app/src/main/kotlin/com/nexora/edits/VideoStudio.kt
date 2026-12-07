@@ -34,7 +34,8 @@ import java.io.File
 import java.util.UUID
 
 private val videoTools = linkedMapOf("Cut" to R.drawable.studio_cut, "Color" to R.drawable.studio_adjust, "Motion" to R.drawable.studio_transform,
-    "Titles" to R.drawable.studio_text, "Audio" to R.drawable.studio_audio, "Overlay" to R.drawable.studio_layers, "AI" to R.drawable.studio_ai)
+    "Titles" to R.drawable.studio_text, "Audio" to R.drawable.studio_audio, "Overlay" to R.drawable.studio_layers, "AI" to R.drawable.studio_ai, "Timing" to R.drawable.studio_histogram,
+    "Transitions" to R.drawable.studio_compare, "Markers" to R.drawable.studio_cut, "Sequence" to R.drawable.studio_layers)
 
 @Composable
 internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, modifier: Modifier,
@@ -238,20 +239,22 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
     }
     val inspector: @Composable () -> Unit = {
         Column(Modifier.fillMaxSize()) {
-            StudioToolRail(videoTools, tool) { tool = it }
+            VideoToolPicker(videoTools, tool) { focus.clearFocus(); tool = it }
             key(tool) {
             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (tool == "Cut" && clip != null) {
                     var start by remember(index, clip) { mutableFloatStateOf(clip.startMs.toFloat()) }
                     var end by remember(index, clip) { mutableFloatStateOf(clip.endMs.toFloat()) }
+                    Text("Clip ${index + 1} · trim", style = MaterialTheme.typography.titleMedium)
                     Text("Trim start  ${"%.2f".format(start / 1000)} s")
                     Slider(start, { start = it.coerceAtMost(end - 1) }, valueRange = 0f..clip.durationMs.toFloat(),
                         onValueChangeFinished = { replace(clip.copy(startMs = start.toLong().coerceIn(0, clip.endMs - 1))) })
                     Text("Trim end  ${"%.2f".format(end / 1000)} s")
                     Slider(end, { end = it.coerceAtLeast(start + 1) }, valueRange = 0f..clip.durationMs.toFloat(),
                         onValueChangeFinished = { replace(clip.copy(endMs = end.toLong().coerceIn(clip.startMs + 1, clip.durationMs))) })
-                    EditorActions {
+                    VideoTrimActions(clip, { player.currentPosition - clipOffset }, ::replace, report)
+                    VideoActions {
                         TextButton({
                             val cursor = player.currentPosition - clipOffset
                             val offset = if (snap) clip.timelineOffset(clip.style.closestMarker(clip.sourceTime(cursor), 150)) else cursor
@@ -268,14 +271,17 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                     if (joined != null) TextButton({
                         update(clips.toMutableList().apply { set(index, joined); removeAt(index + 1) })
                     }) { Text("Join adjacent source segments") }
-                    EditorActions {
+                    VideoActions {
                         TextButton({ move(index - 1) }, enabled = index > 0) { Text("Move earlier") }
                         TextButton({ move(index + 1) }, enabled = index < clips.lastIndex) { Text("Move later") }
                         TextButton({ replace(clip.copy(rotation = (clip.rotation + 90) % 360)) }) { Text("Rotate clip 90°") }
 
                     }
                 }
-                if (tool == "Cut" && clip != null && index < clips.lastIndex) {
+                if (tool == "Transitions" && index >= clips.lastIndex) {
+                    Text("Add a following clip to edit the transition.", style = MaterialTheme.typography.bodyMedium)
+                }
+                if (tool == "Transitions" && clip != null && index < clips.lastIndex) {
                     val following = clips[index + 1]
                     val edge = clip.style.exit
                     val maxOverlap = (minOf(clip.lengthMs, following.lengthMs) - 1).coerceAtMost(5000)
@@ -283,7 +289,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         var overlap by remember(clip, following) { mutableFloatStateOf(minOf(400, maxOverlap).toFloat()) }
                         var mode by remember(clip, following) { mutableStateOf(OverlapMode.DISSOLVE) }
                         var smooth by remember(clip, following) { mutableStateOf(false) }
-                        EditorActions { OverlapMode.entries.forEach {
+                        VideoActions { OverlapMode.entries.forEach {
                             FilterChip(mode == it, { mode = it }, { Text(it.label) })
                         } }
                         FilterChip(smooth, { smooth = !smooth }, { Text("Ease overlap in and out") })
@@ -300,7 +306,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         })
                     }
                     Text("Transition into clip ${index + 2}", style = MaterialTheme.typography.titleMedium)
-                    EditorActions { CutTransition.entries.forEach { kind ->
+                    VideoActions { CutTransition.entries.forEach { kind ->
                         val name = when (kind) {
                             CutTransition.NONE -> "Hard cut"
                             CutTransition.DIP_BLACK -> "Dip to black"
@@ -323,8 +329,10 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                     MotionPanel(clip, { (player.currentPosition - clipOffset).coerceIn(0, clip.lengthMs) },
                         { player.seekTo(clipOffset + it) }, { replace(clip.copy(style = it)) })
                 }
-                if (tool == "Cut") {
+                if (tool == "Sequence" || tool == "Transitions") {
                     if (groupJob != null) TextButton({ groupJob?.cancel() }) { Text("Cancel sequence render") }
+                }
+                if (tool == "Sequence") {
                     if (clip != null && clip.children.isNotEmpty()) {
                         Text("${clip.groupType} · ${clip.children.size} source segments")
                         if (clip.groupType == "Sequence") {
@@ -345,7 +353,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                             enabled = clips.size - 1 + clip.children.size <= 30) { Text("Restore child clips") }
                     }
                     if (clips.size > 1) {
-                        EditorActions {
+                        VideoActions {
                             FilterChip(multiSelect, {
                                 multiSelect = !multiSelect
                                 batchSelection = if (multiSelect) setOf(index) else emptySet()
@@ -370,7 +378,9 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                             }
                         }
                     }
-                    EditorActions {
+                }
+                if (tool == "Cut") {
+                    VideoActions {
                         TextButton({ clipboard = clip }, enabled = clip != null) { Text("Copy clip") }
                         TextButton({ clipboard = clip; update(clips.filterIndexed { i, _ -> i != index }) }, enabled = clip != null) { Text("Cut clip") }
                         TextButton({ clipboard?.let { copied ->
@@ -413,37 +423,41 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                                 }
                             }, enabled = !capturingStill && clips.size <= 28) { Text(if (capturingStill) "Capturing frame…" else "Freeze source frame") }
                         }
-                        LayerSlider("Base playback speed", clip.style.speed, .1f..10f) { replace(clip.copy(style = clip.style.copy(speed = it))) }
-                        VideoSpeedPanel(clip, { (player.currentPosition - clipOffset).coerceIn(0, clip.lengthMs) },
-                            { player.seekTo(clipOffset + it) }, ::replace)
-                        EditorActions {
+                        VideoActions {
                             FilterChip(clip.style.flipX, { replace(clip.copy(style = clip.style.copy(flipX = !clip.style.flipX))) }, { Text("Mirror horizontally") })
                             FilterChip(clip.style.flipY, { replace(clip.copy(style = clip.style.copy(flipY = !clip.style.flipY))) }, { Text("Mirror vertically") })
                         }
-                        EditorActions {
+                    }
+                }
+                if (tool == "Timing" && clip != null) {
+                        LayerSlider("Base playback speed", clip.style.speed, .1f..10f) { replace(clip.copy(style = clip.style.copy(speed = it))) }
+                        VideoSpeedPanel(clip, { (player.currentPosition - clipOffset).coerceIn(0, clip.lengthMs) },
+                            { player.seekTo(clipOffset + it) }, ::replace)
+                }
+                if (tool == "Markers" && clip != null) {
+                        VideoActions {
                             TextButton({
                                 val time = clip.sourceTime(player.currentPosition - clipOffset)
                                 replace(clip.copy(style = clip.style.copy(markers = (clip.style.markers + time).distinct().sorted())))
                             }, enabled = clip.style.markers.size < 128) { Text("Add marker") }
                             FilterChip(snap, { snap = !snap }, { Text("Snap split to marker") })
                         }
-                        EditorActions {
+                        VideoActions {
                             clip.style.markers.filter { it in clip.startMs..clip.endMs }.forEach { time ->
                                 InputChip(false, { player.seekTo(clipOffset + clip.timelineOffset(time)) }, { Text("${time} ms") })
                                 TextButton({ replace(clip.copy(style = clip.style.copy(markers = clip.style.markers - time))) }) { Text("Remove ${time} ms") }
                             }
                         }
-                    }
                 }
                 if (tool == "Titles" && clip != null) {
                     var title by remember(index, clip.title) { mutableStateOf(clip.title) }
                     OutlinedTextField(title, { title = it.take(80) }, label = { Text("Clip title overlay") }, singleLine = true)
-                    EditorActions {
+                    VideoActions {
                         TextButton({ focus.clearFocus(); replace(clip.copy(title = title)) }, enabled = title != clip.title) { Text("Save title") }
                     }
                     if (clip.title.isNotBlank()) {
                         Text("Title animation")
-                        EditorActions {
+                        VideoActions {
                             listOf("Still", "Typewriter", "Fade", "Slide", "Zoom").forEach { animation ->
                                 FilterChip(clip.titleAnimation == animation, { replace(clip.copy(titleAnimation = animation)) }, { Text(animation) })
                             }
@@ -460,7 +474,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                 if(tool=="Color" && clip!=null)ClipEffectStack(clip.style.effects){replace(clip.copy(style=clip.style.copy(effects=it)))}
                 if (tool == "Color" && clip != null) {
                         FilterChip(clip.saturation == 0f, { replace(clip.copy(saturation = if (clip.saturation == 0f) 1f else 0f)) }, { Text("Monochrome") })
-                    EditorActions { listOf("Original", "Negative", "Soft focus", "Warm", "Cool").forEach { look ->
+                    VideoActions { listOf("Original", "Negative", "Soft focus", "Warm", "Cool").forEach { look ->
                         FilterChip(clip.style.look == look, { replace(clip.copy(style = clip.style.copy(look = look))) }, { Text(look) })
                     } }
                     var brightness by remember(clip) { mutableFloatStateOf(clip.brightness) }
@@ -498,7 +512,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                             commit(project.copy(audioTracks = tracks.toMutableList().apply { set(trackIndex, updated) }))
                         }
                         Text("Track volume  ${(gain * 100).toInt()}%")
-                        EditorActions {
+                        VideoActions {
                             FilterChip(track.muted,{updateTrack(track.copy(muted=!track.muted))},{Text("Mute track")})
                             FilterChip(track.solo,{updateTrack(track.copy(solo=!track.solo))},{Text("Solo track")})
                         }
@@ -536,14 +550,14 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
     }
     BoxWithConstraints(modifier.fillMaxSize().imePadding()) {
         val availableHeight = maxHeight
-        if (maxWidth > availableHeight * 1.35f) {
+        if (maxWidth >= 600.dp && maxWidth > availableHeight * 1.35f) {
             Row(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1.15f)) { dock((availableHeight - 160.dp).coerceIn(56.dp, 320.dp)) }
+                Box(Modifier.weight(1.15f)) { dock((availableHeight - 192.dp).coerceIn(54.dp, 370.dp)) }
                 Box(Modifier.weight(1f)) { inspector() }
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                dock((availableHeight * .34f).coerceIn(74.dp, 310.dp))
+                dock(minOf(maxWidth * .5625f, availableHeight * .30f).coerceIn(64.dp, 320.dp))
                 Box(Modifier.weight(1f).padding(horizontal = 8.dp)) { inspector() }
             }
         }

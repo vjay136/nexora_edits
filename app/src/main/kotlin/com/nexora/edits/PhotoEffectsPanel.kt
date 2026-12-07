@@ -29,7 +29,7 @@ internal fun decodeRaster(json: JSONObject?): PhotoRaster {
 internal fun PhotoEffectsPanel(edit:PhotoEdit,preview:(PhotoEdit)->Unit,save:(PhotoEdit)->Unit) {
     val r=edit.raster
     var page by rememberSaveable {mutableStateOf("Detail")}
-    EditorActions {
+    WrapActions {
         for(name in listOf("Detail","Color effects","Chroma key")) {
             FilterChip(page==name,{page=name},{Text(name)})
         }
@@ -49,7 +49,7 @@ internal fun PhotoEffectsPanel(edit:PhotoEdit,preview:(PhotoEdit)->Unit,save:(Ph
         }
         else -> {
             Text("Screen color")
-            EditorActions {
+            WrapActions {
                 for(key in listOf("Off","Green","Blue")) {
                     FilterChip(r.key==key,{save(edit.copy(raster=r.copy(key=key)))},{Text(key)})
                 }
@@ -58,7 +58,7 @@ internal fun PhotoEffectsPanel(edit:PhotoEdit,preview:(PhotoEdit)->Unit,save:(Ph
                 control("Key tolerance (%)",r.tolerance,.18f){r.copy(tolerance=it)}
                 control("Matte feather (%)",r.feather,.15f){r.copy(feather=it)}
                 Text("Replacement background")
-                EditorActions {
+                WrapActions {
                     for(bg in listOf("Transparent","White","Black")) {
                         FilterChip(r.background==bg,{save(edit.copy(raster=r.copy(background=bg)))},{Text(bg)})
                     }

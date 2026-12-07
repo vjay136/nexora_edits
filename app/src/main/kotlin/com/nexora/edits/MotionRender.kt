@@ -9,10 +9,10 @@ import org.json.JSONObject
 
 internal fun MotionScene.encodeMotion() = JSONObject().put("duration", duration).put("background", background)
     .put("pingPong",pingPong).put("width",width).put("height",height).put("layers", JSONArray(layers.map { layer ->
-        JSONObject().put("parent",layer.parentId).put("visible",layer.visible).put("source",layer.source).put("id",layer.id).put("kind",layer.kind).put("text",layer.text).put("color",layer.color)
+        JSONObject().put("parent",layer.parentId).put("visible",layer.visible).put("mask",layer.mask).put("source",layer.source).put("id",layer.id).put("kind",layer.kind).put("text",layer.text).put("color",layer.color)
             .put("keys",JSONArray(layer.keys.map { key ->
                 val p = key.pose
-                JSONArray(listOf(key.timeMs,p.x.toDouble(),p.y.toDouble(),p.scale.toDouble(),p.angle.toDouble(),p.alpha.toDouble(),key.easing.name))
+                JSONArray(listOf(key.timeMs,p.x.toDouble(),p.y.toDouble(),p.scale.toDouble(),p.angle.toDouble(),p.alpha.toDouble(),key.easing.name,p.stretchX.toDouble(),p.stretchY.toDouble(),p.anchorX.toDouble(),p.anchorY.toDouble(),p.maskX.toDouble(),p.maskY.toDouble(),p.maskSize.toDouble()))
             }))
     }))
 
@@ -24,8 +24,10 @@ internal fun JSONObject.decodeMotion(): MotionScene {
         MotionLayer(obj.getString("id"),obj.getString("kind"),obj.getString("text"),obj.getInt("color"),List(keys.length()) { j ->
             val row = keys.getJSONArray(j)
             fun value(n: Int) = row.getDouble(n).toFloat()
-            MotionKey(row.getInt(0),Pose(value(1),value(2),value(3),value(4),value(5)),Easing.valueOf(row.getString(6)))
-        },obj.optString("source"),obj.optString("parent"),obj.optBoolean("visible",true))
+            MotionKey(row.getInt(0),Pose(value(1),value(2),value(3),value(4),value(5),
+                row.optDouble(7,1.0).toFloat(),row.optDouble(8,1.0).toFloat(),row.optDouble(9,0.0).toFloat(),row.optDouble(10,0.0).toFloat(),
+                row.optDouble(11,0.0).toFloat(),row.optDouble(12,0.0).toFloat(),row.optDouble(13,.15).toFloat()),Easing.valueOf(row.getString(6)))
+        },obj.optString("source"),obj.optString("parent"),obj.optBoolean("visible",true),obj.optString("mask","None"))
     },getInt("width"),getInt("height"),optBoolean("pingPong",false))
 }
 
@@ -39,17 +41,26 @@ internal fun drawMotion(canvas: Canvas, scene: MotionScene, time: Int, width: Fl
         val pose = layer.at(time)
         val save = canvas.save()
         var inheritedAlpha = 1f
-        for (parent in parents) {
-            val transform = parent.at(time)
-            canvas.translate(width*transform.x,height*transform.y)
-            canvas.rotate(transform.angle)
-            canvas.scale(transform.scale,transform.scale)
-            canvas.translate(-width/2,-height/2)
-            inheritedAlpha *= transform.alpha
+        fun transform(p:Pose) {
+            canvas.translate(width*p.x,height*p.y)
+            canvas.rotate(p.angle)
+            canvas.scale(p.scale*p.stretchX,p.scale*p.stretchY)
+            canvas.translate(-p.anchorX*unit,-p.anchorY*unit)
         }
-        canvas.translate(width*pose.x,height*pose.y)
-        canvas.rotate(pose.angle)
-        canvas.scale(pose.scale,pose.scale)
+        for (parent in parents) {
+            val p=parent.at(time)
+            transform(p)
+            canvas.translate(-width/2,-height/2)
+            inheritedAlpha *= p.alpha
+        }
+        transform(pose)
+        val maskRadius=pose.maskSize*unit
+        val mx=pose.maskX*unit
+        val my=pose.maskY*unit
+        when(layer.mask) {
+            "Circle" -> canvas.clipPath(android.graphics.Path().apply { addCircle(mx,my,maskRadius,android.graphics.Path.Direction.CW) })
+            "Box" -> canvas.clipRect(mx-maskRadius,my-maskRadius,mx+maskRadius,my+maskRadius)
+        }
         paint.style=Paint.Style.FILL
         paint.color = layer.color
         paint.alpha = ((layer.color ushr 24)*pose.alpha*inheritedAlpha).toInt()

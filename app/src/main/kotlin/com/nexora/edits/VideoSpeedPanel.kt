@@ -44,7 +44,7 @@ internal fun VideoSpeedPanel(clip: Clip, cursor: () -> Long, seek: (Long) -> Uni
             previous = right
         }
     }
-    if (points.isNotEmpty()) EditorActions {
+    if (points.isNotEmpty()) VideoActions {
         points.filter { it.sourceMs in clip.startMs until clip.endMs }.forEach { p ->
             FilterChip(point == p, { selected = p.sourceMs; seek(clip.timelineOffset(p.sourceMs)) },
                 { Text("${clip.timelineOffset(p.sourceMs)} ms · ${p.rate}×") })
@@ -52,11 +52,11 @@ internal fun VideoSpeedPanel(clip: Clip, cursor: () -> Long, seek: (Long) -> Uni
     }
     OutlinedTextField(rate, { rate = it.take(5) }, singleLine = true, label = { Text("Target speed · 0.1–10×") },
         isError = rate.isNotBlank() && parsed == null)
-    EditorActions {
+    VideoActions {
         FilterChip(!ramp, { ramp = false }, { Text("Step") })
         FilterChip(ramp, { ramp = true }, { Text("Ramp from previous") })
     }
-    EditorActions {
+    VideoActions {
         TextButton({ put(clip.sourceTime(cursor()).coerceIn(clip.startMs, clip.endMs - 1)) },
             enabled = parsed != null && points.size < 32) { Text("Set speed at playhead") }
         if (point != null) {

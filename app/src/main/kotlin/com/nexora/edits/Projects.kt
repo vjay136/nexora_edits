@@ -102,6 +102,7 @@ internal class Projects(context: Context) {
                         .put("shadow",layer.shadow).put("gradient",layer.gradient)
                         .put("textPath",layer.textPath).put("underline",layer.underline).put("strike",layer.strike)
                         .put("lineSpacing",layer.lineSpacing.toDouble()).put("highlight",layer.highlight)
+                        .put("mask",encodeLayerMask(layer.mask))
                 })))
             .put("overlays", JSONArray(project.overlays.map { it.document() }))
             .put("audioTracks", JSONArray(project.audioTracks.map { track ->
@@ -196,7 +197,8 @@ internal class Projects(context: Context) {
                             layer.optString("textAlign","Center"), layer.optString("textStyle","Original"),
                             layer.optDouble("outline",0.0).toFloat().coerceIn(0f,.15f),layer.optBoolean("shadow"),layer.optBoolean("gradient"),
                             layer.optString("textPath","Straight"),layer.optBoolean("underline"),layer.optBoolean("strike"),
-                            layer.optDouble("lineSpacing",1.0).toFloat().coerceIn(.6f,2f),layer.optBoolean("highlight"))
+                            layer.optDouble("lineSpacing",1.0).toFloat().coerceIn(.6f,2f),layer.optBoolean("highlight"),
+                            decodeLayerMask(layer.optJSONArray("mask")))
                     }
                 }.orEmpty(),
                 edit.optDouble("warmth", 0.0).toFloat(), edit.optDouble("vignette", 0.0).toFloat(),

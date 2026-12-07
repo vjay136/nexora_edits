@@ -60,8 +60,23 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
     }
     fun save(next: PhotoEdit) { edit = next; commit(project.copy(adjustments = next)) }
     val brush = remember(project.photo) { BrushSettings() }
+    val maskBrush=remember(project.id){BrushSettings().apply {mode=com.nexora.editing.BrushMode.Erase}}
+    var selectedLayer by rememberSaveable(project.id){mutableIntStateOf(0)}
+    var paintingMask by rememberSaveable(project.id){mutableStateOf(false)}
+    val maskIndex=selectedLayer.coerceIn(0,edit.layers.lastIndex.coerceAtLeast(0))
+    val maskLayer=edit.layers.getOrNull(maskIndex)
     val monitor: @Composable (Modifier) -> Unit = { area ->
-        if (tab == "Retouch") RetouchCanvas(source, edit.retouch, brush, area) { stroke ->
+        if (tab=="Layers" && paintingMask && maskLayer!=null) {
+            RetouchCanvas(preview,emptyList(),maskBrush,area,"Layer mask canvas") {stroke ->
+                val frame=preview
+                if(maskLayer.mask.size>=MAX_RETOUCH_STROKES) report("This layer has reached its mask stroke limit")
+                else if(frame!=null) {
+                    val item=com.nexora.editing.LayerMaskStroke(stroke,maskLayer.x,maskLayer.y,maskLayer.scale,
+                        maskLayer.rotationDegrees,frame.width.toFloat()/frame.height)
+                    save(edit.copy(layers=edit.layers.toMutableList().apply {set(maskIndex,maskLayer.copy(mask=maskLayer.mask+item))}))
+                }
+            }
+        } else if (tab == "Retouch") RetouchCanvas(source, edit.retouch, brush, area) { stroke ->
             if (edit.retouch.size < MAX_RETOUCH_STROKES) save(edit.copy(retouch = edit.retouch + stroke))
             else report("This project has reached its $MAX_RETOUCH_STROKES-stroke limit")
         } else PhotoMonitor(source, preview, undo, redo, canUndo, canRedo, area)
@@ -75,26 +90,26 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
                     "Retouch" -> RetouchPanel(brush, undo, redo, canUndo, canRedo)
                     "Adjust" -> {
                         var group by rememberSaveable { mutableStateOf("Basic") }
-                        EditorActions { listOf("Basic","Pro grade","Curves","HSL","LUT").forEach { name ->
+                        WrapActions { listOf("Basic","Pro grade","Curves","HSL","LUT").forEach { name ->
                             FilterChip(group == name, { group = name }, { Text(name) })
                         } }
                         if (group == "Basic") PhotoAdjustmentPanel(edit, { edit = it }, ::save)
                         else if (group == "HSL") PhotoHslPanel(edit, { edit = it }, ::save)
                         else if (group == "LUT") PhotoLutPanel(edit, { edit = it }, ::save, report)
                         else PhotoGradingPanel(edit, group == "Curves", { edit = it }, ::save)
-                        EditorActions {
+                        WrapActions {
                             OutlinedButton({ save(edit.copy(saturation = 0f)) }) { Text("Monochrome") }
                             OutlinedButton({ save(edit.copy(saturation = 1.4f, contrast = 1.15f)) }) { Text("Vivid") }
                             TextButton({ save(PhotoEdit()) }) { Text("Reset edits") }
                         }
                     }
                     "Transform" -> {
-                        EditorActions {
+                        WrapActions {
                             OutlinedButton({ save(edit.copy(rotation = (edit.rotation + 90) % 360)) }) { Text("Rotate 90°") }
                             OutlinedButton({ save(edit.copy(flipped = !edit.flipped)) }) { Text("Flip horizontally") }
                         }
                         Text("Aspect ratio")
-                        EditorActions {
+                        WrapActions {
                             mapOf("Original" to 0f, "Square" to 1f, "4:5" to .8f, "9:16" to 9f/16, "16:9" to 16f/9).forEach { (name, ratio) ->
                                 FilterChip(edit.aspectRatio == ratio, { save(edit.copy(aspectRatio = ratio)) }, { Text(name) })
                             }
@@ -103,7 +118,11 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
                         Text("Center crop  ${(100 * edit.crop).toInt()}%")
                         Slider(edit.crop, { edit = edit.copy(crop = it) }, valueRange = .25f..1f, onValueChangeFinished = { save(edit) })
                     }
-                    "Layers" -> PhotoLayers(edit.layers, { edit = edit.copy(layers = it) }, { save(edit.copy(layers = it)) }, report)
+                    "Layers" -> if(paintingMask && maskLayer!=null) {
+                        Button({paintingMask=false}) {Text("Done masking")}
+                        RetouchPanel(maskBrush,undo,redo,canUndo,canRedo,"Mask · ${maskIndex+1} · ${maskLayer.type}")
+                    } else PhotoLayers(edit.layers, { edit = edit.copy(layers = it) }, { save(edit.copy(layers = it)) }, report,
+                        maskIndex,{selectedLayer=it},{paintingMask=true})
                     "Text" -> {
                         OutlinedTextField(edit.caption, { edit = edit.copy(caption = it.take(80)) }, label = { Text("Caption") }, singleLine = true)
                         Button({ save(edit) }, enabled = edit.caption != saved.caption) { Text("Save caption") }
@@ -126,13 +145,13 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
                     }
                     "Export" -> {
                         val outputFormat = PhotoFormat.valueOf(format)
-                        EditorActions {
+                        WrapActions {
                             PhotoFormat.entries.forEach { option ->
                                 FilterChip(outputFormat == option, { format = option.name }, { Text(option.label) })
                             }
                         }
                         Text("Maximum long edge")
-                        EditorActions {
+                        WrapActions {
                             listOf(720, 1080, 2048, 4096, 8192).forEach { size ->
                                 FilterChip(edge == size, { edge = size }, { Text("$size px") })
                             }
@@ -153,17 +172,17 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
                 if (plan.isNotEmpty()) {
                     Text("Previewing ${plan.size} proposed edits")
                     plan.forEach { Text(it.toString()) }
-                    EditorActions {
+                    WrapActions {
                         Button({ save(proposed); plan = emptyList() }) { Text("Apply edits") }
                         TextButton({ plan = emptyList() }) { Text("Discard") }
                     }
                 }
             }
-            PhotoDock(tab) { tab = it }
+            PhotoDock(tab) { tab = it; paintingMask=false }
         }
     }
     BoxWithConstraints(modifier.fillMaxSize().imePadding()) {
-        if (maxWidth > maxHeight && maxWidth >= 530.dp) {
+        if ((maxWidth > maxHeight && maxWidth >= 530.dp) || maxWidth >= 840.dp) {
             Row(Modifier.fillMaxSize()) {
                 monitor(Modifier.weight(1.15f).fillMaxHeight())
                 inspector(Modifier.weight(1f).fillMaxHeight())
@@ -203,7 +222,7 @@ private fun PhotoAdjustmentPanel(edit: PhotoEdit, preview: (PhotoEdit) -> Unit, 
     }
     PreciseSlider(setting, value, range, .01f, if (setting in setOf("Contrast","Saturation")) 1f else 0f,
         { preview(changed(it)) }, { save(changed(it)) })
-    EditorActions {
+    WrapActions {
         listOf("Brightness", "Contrast", "Saturation", "Warmth", "Vignette").forEach { name ->
             FilterChip(setting == name, { setting = name }, { Text(name) })
         }

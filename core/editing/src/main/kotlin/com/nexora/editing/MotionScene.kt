@@ -1,13 +1,18 @@
 package com.nexora.editing
 
-data class Pose(val x: Float=.5f,val y: Float=.5f,val scale: Float=1f,val angle: Float=0f,val alpha: Float=1f) {
-    init { require(x in 0f..1f && y in 0f..1f && scale in .1f..3f && angle in -360f..360f && alpha in 0f..1f) }
+data class Pose(val x: Float=.5f,val y: Float=.5f,val scale: Float=1f,val angle: Float=0f,val alpha: Float=1f,
+    val stretchX:Float=1f,val stretchY:Float=1f,val anchorX:Float=0f,val anchorY:Float=0f,
+    val maskX:Float=0f,val maskY:Float=0f,val maskSize:Float=.15f) {
+    init {
+        require(stretchX in .1f..3f && stretchY in .1f..3f && anchorX in -1f..1f && anchorY in -1f..1f)
+        require(maskX in -1f..1f && maskY in -1f..1f && maskSize in .01f..1f)
+        require(x in 0f..1f && y in 0f..1f && scale in .1f..3f && angle in -360f..360f && alpha in 0f..1f) }
 }
 enum class Easing { Linear, EaseIn, EaseOut, Smooth }
 data class MotionKey(val timeMs: Int,val pose: Pose,val easing: Easing=Easing.Linear)
 data class MotionLayer(val id:String,val kind:String,val text:String="",val color:Int=0xffc6b7ff.toInt(),
-    val keys:List<MotionKey> = listOf(MotionKey(0,Pose())), val source:String="", val parentId:String="", val visible:Boolean=true) {
-    init {require(kind in listOf("Circle","Rectangle","Text","Image","GIF","Star","Arrow","Heart","Frame") && keys.isNotEmpty() && keys.first().timeMs>=0)
+    val keys:List<MotionKey> = listOf(MotionKey(0,Pose())), val source:String="", val parentId:String="", val visible:Boolean=true, val mask:String="None") {
+    init {require(mask in listOf("None","Circle","Box"));require(kind in listOf("Circle","Rectangle","Text","Image","GIF","Star","Arrow","Heart","Frame") && keys.isNotEmpty() && keys.first().timeMs>=0)
         require(keys.zipWithNext().all { (a,b)->a.timeMs<b.timeMs })}
     fun at(time:Int):Pose {
         val index=keys.indexOfFirst {it.timeMs>time}
@@ -17,7 +22,9 @@ data class MotionLayer(val id:String,val kind:String,val text:String="",val colo
         val t=(time-a.timeMs).toFloat()/(b.timeMs-a.timeMs)
         val u=when(a.easing){Easing.Linear->t;Easing.EaseIn->t*t;Easing.EaseOut->1f-(1f-t)*(1f-t);Easing.Smooth->t*t*(3f-2f*t)}
         fun mix(x:Float,y:Float)=x+(y-x)*u
-        return Pose(mix(a.pose.x,b.pose.x),mix(a.pose.y,b.pose.y),mix(a.pose.scale,b.pose.scale),mix(a.pose.angle,b.pose.angle),mix(a.pose.alpha,b.pose.alpha))
+        return Pose(mix(a.pose.x,b.pose.x),mix(a.pose.y,b.pose.y),mix(a.pose.scale,b.pose.scale),mix(a.pose.angle,b.pose.angle),mix(a.pose.alpha,b.pose.alpha),
+            mix(a.pose.stretchX,b.pose.stretchX),mix(a.pose.stretchY,b.pose.stretchY),mix(a.pose.anchorX,b.pose.anchorX),mix(a.pose.anchorY,b.pose.anchorY),
+            mix(a.pose.maskX,b.pose.maskX),mix(a.pose.maskY,b.pose.maskY),mix(a.pose.maskSize,b.pose.maskSize))
     }
     fun key(time:Int,pose:Pose,easing:Easing=keys.lastOrNull {it.timeMs<=time}?.easing ?: Easing.Linear)=
         copy(keys=(keys.filter {it.timeMs!=time}+MotionKey(time,pose,easing)).sortedBy {it.timeMs})

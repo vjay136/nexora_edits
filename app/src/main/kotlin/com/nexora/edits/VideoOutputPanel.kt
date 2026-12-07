@@ -24,15 +24,15 @@ internal fun VideoOutputPanel(value: VideoOutput, duration: Long, cancel: () -> 
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("MP4 · AAC audio · ${"%.2f".format(duration / 1000.0)} s")
             Text("Video codec")
-            EditorActions { encoders.forEach { (name, mime) ->
+            VideoActions { encoders.forEach { (name, mime) ->
                 FilterChip(draft.mime == mime, { draft = draft.copy(mime = mime) }, { Text(name) })
             } }
             Text("Output height")
-            EditorActions { listOf(null, 480, 720, 1080, 1440, 2160).forEach { size ->
+            VideoActions { listOf(null, 480, 720, 1080, 1440, 2160).forEach { size ->
                 FilterChip(draft.height == size, { draft = draft.copy(height = size) }, { Text(size?.let { "${it}p" } ?: "Source") })
             } }
             Text("Maximum frame rate")
-            EditorActions { listOf(null, 24, 25, 30, 50, 60).forEach { fps ->
+            VideoActions { listOf(null, 24, 25, 30, 50, 60).forEach { fps ->
                 FilterChip(draft.fpsLimit == fps, { draft = draft.copy(fpsLimit = fps) }, { Text(fps?.toString() ?: "Source") })
             } }
             OutlinedTextField(custom, { custom = it.filter(Char::isDigit).take(6) }, label = { Text("Video bitrate · kbps") },

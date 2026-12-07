@@ -84,15 +84,21 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
     }
     val inspector: @Composable (Modifier)->Unit = { modifier ->
         Column(modifier) {
-            EditorActions { listOf("Layers","Animate","Canvas","Export").forEach { FilterChip(tab==it,{tab=it},{Text(it)}) } }
+            var menu by remember { mutableStateOf(false) }
+            Box(Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
+                OutlinedButton({ menu=true },Modifier.fillMaxWidth()) { Text("Tools · $tab ▾") }
+                DropdownMenu(menu,{menu=false}) { listOf("Layers","Animate","Canvas","Export").forEach { name ->
+                    DropdownMenuItem({Text(name)},{tab=name;menu=false})
+                } }
+            }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 when(tab) {
                     "Layers" -> {
-                        EditorActions { listOf("Text","Circle","Rectangle","Star","Heart","Arrow","Frame").forEach { kind ->
+                        WrapActions { listOf("Text","Circle","Rectangle","Star","Heart","Arrow","Frame").forEach { kind ->
                             OutlinedButton({ val next=MotionLayer(UUID.randomUUID().toString(),kind,if(kind=="Text") "Title" else "")
                                 save(scene.copy(layers=scene.layers+next));selection=next.id }) { Text("Add "+kind) }
                         } }
-                        EditorActions {listOf("Image","GIF").forEach {kind->
+                        WrapActions {listOf("Image","GIF").forEach {kind->
                             OutlinedButton({pickKind=kind;pick.launch(arrayOf(if(kind=="GIF") "image/gif" else "image/*"))}){Text("Import $kind")}
                         }}
                         scene.layers.asReversed().forEachIndexed { i,row ->
@@ -102,7 +108,7 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                             TextButton({update(layer.copy(visible=!layer.visible))}) { Text(if(layer.visible) "Hide layer" else "Show layer") }
                             if(scene.layers.size>1){
                                 Text("Parent layer")
-                                EditorActions {
+                                WrapActions {
                                     FilterChip(layer.parentId.isEmpty(),{update(layer.copy(parentId=""))},{Text("Canvas")})
                                     scene.layers.filter { it.id!=layer.id && layer !in scene.ancestors(it) }.forEach { parent ->
                                         FilterChip(layer.parentId==parent.id,{update(layer.copy(parentId=parent.id))},{Text("${scene.layers.indexOf(parent)+1} · ${parent.text.ifBlank { parent.kind }}")})
@@ -111,14 +117,14 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                             }
                             if(layer.kind=="Text") {
                                 var text by remember(layer.id,layer.text){ mutableStateOf(layer.text) }
-                                OutlinedTextField(text,{text=it.take(500)},label={Text("Layer text")})
+                                OutlinedTextField(text,{text=it.take(500)},Modifier.fillMaxWidth(),label={Text("Layer text")})
                                 Button({update(layer.copy(text=text))},enabled=text!=layer.text){Text("Apply text")}
                             }
                             if(layer.kind!="Image" && layer.kind!="GIF") ColorPickerButton(layer.color){update(layer.copy(color=it))}
-                            EditorActions { listOf("Lilac" to 0xffc6b7ff,"Mint" to 0xff77dbb5,"Gold" to 0xffffc86b,"White" to 0xffffffff).forEach { (name,color) ->
+                            WrapActions { listOf("Lilac" to 0xffc6b7ff,"Mint" to 0xff77dbb5,"Gold" to 0xffffc86b,"White" to 0xffffffff).forEach { (name,color) ->
                                 FilterChip(layer.color==color.toInt(),{update(layer.copy(color=color.toInt()))},{Text(name)})
                             } }
-                            EditorActions {
+                            WrapActions {
                                 TextButton({save(scene.copy(layers=scene.layers.filter { it.id!=layer.id }+layer))}, enabled=scene.layers.last()!=layer){ Text("Bring to front") }
                                 TextButton({val copy=layer.copy(id=UUID.randomUUID().toString());save(scene.copy(layers=scene.layers+copy));selection=copy.id}){Text("Duplicate")}
                                 TextButton({save(scene.copy(layers=scene.layers.filter { it.id!=layer.id }.map { if(it.parentId==layer.id) it.copy(parentId=layer.parentId) else it }))}){Text("Remove")}
@@ -127,14 +133,14 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                     }
                     "Animate" -> if(layer==null) Text("Add a layer to animate it.") else {
                         Text("Keyframes · ${layer.kind}")
-                        EditorActions { layer.keys.forEach { key -> FilterChip(cursor==key.timeMs,{running=false;time=key.timeMs},{Text("${key.timeMs} ms")}) } }
-                        EditorActions {
+                        WrapActions { layer.keys.forEach { key -> FilterChip(cursor==key.timeMs,{running=false;time=key.timeMs},{Text("${key.timeMs} ms")}) } }
+                        WrapActions {
                             Button({applyPose(pose)},enabled=layer.keys.none {it.timeMs==cursor}){Text("Add keyframe")}
                             TextButton({update(layer.copy(keys=layer.keys.filter {it.timeMs!=cursor}))},enabled=layer.keys.size>1 && layer.keys.any { it.timeMs==cursor }){Text("Remove keyframe")}
                         }
                         var pickedKey by remember(layer.id) { mutableStateOf<MotionKey?>(null) }
                         val currentKey=layer.keys.find { it.timeMs==cursor }
-                        EditorActions {
+                        WrapActions {
                             TextButton({ pickedKey=currentKey },enabled=currentKey!=null){Text("Copy keyframe")}
                             val copied=pickedKey
                             if(copied!=null && copied in layer.keys){
@@ -143,31 +149,44 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                             }
                         }
                         val currentEase=layer.keys.lastOrNull { it.timeMs<=cursor }?.easing ?: Easing.Linear
-                        EditorActions { Easing.entries.forEach { e -> FilterChip(currentEase==e,{update(layer.key(cursor,pose,e))},{Text(e.name)}) } }
+                        WrapActions { Easing.entries.forEach { e -> FilterChip(currentEase==e,{update(layer.key(cursor,pose,e))},{Text(e.name)}) } }
                         MotionValue("Position X",pose.x,0f..1f,{pending=pose.copy(x=it)},{applyPose(pose)})
                         MotionValue("Position Y",pose.y,0f..1f,{pending=pose.copy(y=it)},{applyPose(pose)})
                         MotionValue("Scale",pose.scale,.1f..3f,{pending=pose.copy(scale=it)},{applyPose(pose)})
+                        MotionValue("Scale X",pose.stretchX,.1f..3f,{pending=pose.copy(stretchX=it)},{applyPose(pose)})
+                        MotionValue("Scale Y",pose.stretchY,.1f..3f,{pending=pose.copy(stretchY=it)},{applyPose(pose)})
+                        MotionValue("Anchor X",pose.anchorX,-1f..1f,{pending=pose.copy(anchorX=it)},{applyPose(pose)})
+                        MotionValue("Anchor Y",pose.anchorY,-1f..1f,{pending=pose.copy(anchorY=it)},{applyPose(pose)})
+                        Text("Layer mask")
+                        WrapActions { listOf("None","Circle","Box").forEach { mode ->
+                            FilterChip(layer.mask==mode,{update(layer.copy(mask=mode))},{ Text(mode) })
+                        } }
+                        if(layer.mask!="None") {
+                            MotionValue("Mask X",pose.maskX,-1f..1f,{pending=pose.copy(maskX=it)},{applyPose(pose)})
+                            MotionValue("Mask Y",pose.maskY,-1f..1f,{pending=pose.copy(maskY=it)},{applyPose(pose)})
+                            MotionValue("Mask size",pose.maskSize,.01f..1f,{pending=pose.copy(maskSize=it)},{applyPose(pose)})
+                        }
                         MotionValue("Rotation",pose.angle,-360f..360f,{pending=pose.copy(angle=it)},{applyPose(pose)})
                         MotionValue("Opacity",pose.alpha,0f..1f,{pending=pose.copy(alpha=it)},{applyPose(pose)})
                     }
                     "Canvas" -> {
                         Text("Duration")
-                        EditorActions { listOf(1000,2000,3000,5000,10000).forEach { d ->
+                        WrapActions { listOf(1000,2000,3000,5000,10000).forEach { d ->
                             FilterChip(scene.duration==d,{running=false;time=cursor.coerceAtMost(d);save(scene.copy(duration=d))},{Text("${d/1000} s")},
                                 enabled=scene.layers.all {it.keys.last().timeMs<=d})
                         } }
                         FilterChip(scene.pingPong,{running=false;save(scene.copy(pingPong=!scene.pingPong))},{Text("Ping-pong playback")})
                         Text("Dimensions")
-                        EditorActions { listOf(384 to 384,512 to 288,288 to 512,640 to 360).forEach { (w,h) ->
+                        WrapActions { listOf(384 to 384,512 to 288,288 to 512,640 to 360).forEach { (w,h) ->
                             FilterChip(scene.width==w && scene.height==h,{save(scene.copy(width=w,height=h))},{Text("$w × $h")})
                         } }
-                        EditorActions { listOf("Ink" to 0xff171824,"Paper" to 0xfff1e8dd,"Forest" to 0xff19473b).forEach { (name,color) ->
+                        WrapActions { listOf("Ink" to 0xff171824,"Paper" to 0xfff1e8dd,"Forest" to 0xff19473b).forEach { (name,color) ->
                             FilterChip(scene.background==color.toInt(),{save(scene.copy(background=color.toInt()))},{Text(name)})
                         } }
                     }
                     "Export" -> {
                         Text("Animated GIF · ${scene.width} × ${scene.height}")
-                        EditorActions { listOf(6,12,15,24).forEach { n -> FilterChip(fps==n,{fps=n},{Text("$n fps")}) } }
+                        WrapActions { listOf(6,12,15,24).forEach { n -> FilterChip(fps==n,{fps=n},{Text("$n fps")}) } }
                         FilterChip(loop,{loop=!loop},{Text("Loop animation")})
                         if(outputJob!=null) { LinearProgressIndicator(progress={progress});TextButton({outputJob?.cancel()}){Text("Cancel export")} }
                         else Button({progress=0f; outputJob=scope.launch {
@@ -192,10 +211,14 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                         detectDragGestures(onDragStart={drag=current},onDragEnd={apply(drag)},onDragCancel={pending=null}) { change,delta ->
                             change.consume()
                             val parents=scene.ancestors(layer).map { it.at(cursor) }
-                            val angle=Math.toRadians(-parents.sumOf { it.angle.toDouble() })
-                            val scale=parents.fold(1.0){ acc,p -> acc*p.scale }
-                            val dx=(delta.x*kotlin.math.cos(angle)-delta.y*kotlin.math.sin(angle))/scale
-                            val dy=(delta.x*kotlin.math.sin(angle)+delta.y*kotlin.math.cos(angle))/scale
+                            var dx=delta.x.toDouble()
+                            var dy=delta.y.toDouble()
+                            for(parent in parents) {
+                                val angle=Math.toRadians(-parent.angle.toDouble())
+                                val x=(dx*kotlin.math.cos(angle)-dy*kotlin.math.sin(angle))/(parent.scale*parent.stretchX)
+                                dy=(dx*kotlin.math.sin(angle)+dy*kotlin.math.cos(angle))/(parent.scale*parent.stretchY)
+                                dx=x
+                            }
                             drag=drag.copy(x=(drag.x+dx.toFloat()/size.width).coerceIn(0f,1f),y=(drag.y+dy.toFloat()/size.height).coerceIn(0f,1f));pending=drag
                         }
                     }) {drawMotion(drawContext.canvas.nativeCanvas,display,cursor,size.width,size.height,assets)}

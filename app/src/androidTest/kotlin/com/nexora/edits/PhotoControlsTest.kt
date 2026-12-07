@@ -124,6 +124,16 @@ class PhotoControlsTest {
             click("Layers")
             click("Add Circle")
             click("Violet")
+            click("Paint layer mask")
+            ui.onNodeWithTag("Layer mask canvas").performTouchInput {click(center)}
+            ui.runOnIdle {
+                val stroke=project.value.adjustments.layers.single().mask.single()
+                assertEquals(com.nexora.editing.BrushMode.Erase,stroke.stroke.mode)
+                assertEquals(.5f,stroke.stroke.points.first().x,.02f)
+            }
+            click("Done masking")
+            click("Clear layer mask")
+            ui.runOnIdle {assertTrue(project.value.adjustments.layers.single().mask.isEmpty())}
             click("Add Rectangle")
             click("2 · Rectangle")
             ui.onNodeWithText("2 · Rectangle").assertIsSelected()
