@@ -123,7 +123,8 @@ internal class StudioModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun addVideos(uris: List<Uri>, report: (String) -> Unit) = prepareImport(report) {
+    fun addVideos(uris: List<Uri>, aspect:com.nexora.editing.FrameAspect=com.nexora.editing.FrameAspect.SOURCE,
+        output:VideoOutput=VideoOutput(), report: (String) -> Unit) = prepareImport(report) {
         val targetId = active?.id
         require(uris.size + (active?.clips?.size ?: 0) <= 30) { "A project can contain up to 30 clips" }
         val (title, clips) = withContext(Dispatchers.IO) {
@@ -133,7 +134,9 @@ internal class StudioModel(application: Application) : AndroidViewModel(applicat
         val project = active
         if (project != null) commit(project.copy(clips = project.clips + clips))
         else {
-            val new = Project(title = title, clips = clips)
+            val new = Project(title = title, videoOutput=output, clips=clips.map { clip ->
+                clip.copy(style=clip.style.copy(frame=clip.style.frame.copy(aspect=aspect)))
+            })
             persist(new)
             open(new)
         }

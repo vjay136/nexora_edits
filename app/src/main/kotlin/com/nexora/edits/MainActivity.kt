@@ -81,6 +81,14 @@ private fun NexoraStudio(model: StudioModel) {
     var revisionProject by remember { mutableStateOf<Project?>(null) }
     val active = model.active
 
+    var configureVideo by rememberSaveable { mutableStateOf(false) }
+    var presetAspect by rememberSaveable { mutableStateOf(com.nexora.editing.FrameAspect.SOURCE) }
+    var presetHeight by rememberSaveable { mutableIntStateOf(0) }
+    var presetFps by rememberSaveable { mutableIntStateOf(0) }
+    val configuredPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){uris->
+        if(uris.isNotEmpty())model.addVideos(uris,presetAspect,VideoOutput(
+            height=presetHeight.takeIf {it>0},fpsLimit=presetFps.takeIf {it>0})){message=it}
+    }
     var bundleId by rememberSaveable {mutableStateOf("")}
     val saveBundle=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->
         if(uri!=null)model.projects.firstOrNull {it.id==bundleId}?.let { model.exportBundle(it,uri){message=it} }
@@ -228,10 +236,27 @@ private fun NexoraStudio(model: StudioModel) {
             }
         },confirmButton={TextButton({relinkClips=null}){Text("Cancel")}})
     }
+    if(configureVideo) AlertDialog(onDismissRequest={configureVideo=false},title={Text("New video project")},text={
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text("Aspect ratio")
+            WrapActions { com.nexora.editing.FrameAspect.entries.forEach { aspect->
+                FilterChip(aspect==presetAspect,{presetAspect=aspect},{Text(aspect.label)})
+            } }
+            Text("Export height")
+            WrapActions { listOf(0,720,1080,2160).forEach { height->
+                FilterChip(height==presetHeight,{presetHeight=height},{Text(if(height==0)"Source height" else "${height}p")})
+            } }
+            Text("Maximum frame rate")
+            WrapActions { listOf(0,24,30,60).forEach {fps->
+                FilterChip(fps==presetFps,{presetFps=fps},{Text(if(fps==0)"Source rate" else "$fps fps")})
+            } }
+        }
+    },confirmButton={Button({configureVideo=false;configuredPicker.launch(timelineMediaTypes)}){Text("Choose media")}},
+        dismissButton={TextButton({configureVideo=false}){Text("Cancel")}})
     if(createSheet) CreateStudioSheet({createSheet=false}){kind->
         createSheet=false
         when(kind){
-            "New Video"->videoPicker.launch(timelineMediaTypes)
+            "New Video"->configureVideo=true
             "New Photo"->photoPicker.launch(arrayOf("image/*"))
             "New Design"->newDesign=true
             "New Animation"->model.newAnimation()

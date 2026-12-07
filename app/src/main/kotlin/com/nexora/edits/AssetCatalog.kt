@@ -71,7 +71,7 @@ internal fun AssetCatalog(model:StudioModel,report:(String)->Unit) {
                     TextButton({
                         when(asset.kind){
                             "Image"->model.importPhoto(Uri.parse(asset.key),report=report)
-                            "Video"->model.addVideos(listOf(Uri.parse(asset.key)),report)
+                            "Video"->model.addVideos(listOf(Uri.parse(asset.key)),report=report)
                             else->{
                                 val layer=when(asset.kind){
                                     "Shape"->MotionLayer(UUID.randomUUID().toString(),asset.key)
