@@ -31,6 +31,7 @@ data class PhotoGrade(
     val green: ToneCurve = ToneCurve(),
     val blue: ToneCurve = ToneCurve(),
     val bands: List<ColorBand> = List(6) { ColorBand() },
+    val primaries: PrimaryGrade = PrimaryGrade(),
 ) {
     init {
         require(exposure in -3f..3f)
@@ -59,6 +60,7 @@ class PhotoGradeTransform(private val settings: PhotoGrade) {
     private val green = channelTable(settings.green)
     private val blue = channelTable(settings.blue)
     private val hasColorMix = settings.bands.any { it != ColorBand() }
+    private val primaries=settings.primaries.takeUnless {it==PrimaryGrade()}?.let(::PrimaryTransform)
     private fun channelTable(curve: ToneCurve) = IntArray(256) { curve.map(settings.master.map(it)) }
 
     fun apply(pixels: IntArray, count: Int = pixels.size) {
@@ -79,7 +81,7 @@ class PhotoGradeTransform(private val settings: PhotoGrade) {
             val gg = green[(g + shift + (g - luma) * vibrance - tint).roundToInt().coerceIn(0,255)]
             val bb = blue[(b + shift + (b - luma) * vibrance + tint).roundToInt().coerceIn(0,255)]
             val rgb = if (hasColorMix) mixColor(rr,gg,bb,settings.bands) else (rr shl 16) or (gg shl 8) or bb
-            pixels[index] = (alpha shl 24) or rgb
+            pixels[index] = (alpha shl 24) or (primaries?.apply(rgb) ?: rgb)
         }
     }
 }

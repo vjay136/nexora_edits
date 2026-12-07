@@ -139,6 +139,11 @@ class VideoControlsTest {
                 }
             }
             fun click(label: String) {
+                if (label in setOf("Cut","Color","Motion","Titles","Audio","Overlay","AI","Timing","Transitions","Markers","Sequence","Frame")) {
+                    ui.onNodeWithTag("video-tools-menu").performClick()
+                    ui.onNodeWithTag("video-tool-$label").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+                    return
+                }
                 ui.onNode((hasText(label) or hasContentDescription(label)) and hasClickAction()).assertIsEnabled()
                     .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             }

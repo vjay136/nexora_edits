@@ -1,7 +1,8 @@
 package com.nexora.edits
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,26 +30,31 @@ internal fun VideoToolPicker(tools: Map<String, Int>, active: String, choose: (S
     var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         BoxWithConstraints(Modifier.weight(1f)) {
-            val cell = 72.dp
-            val width = maxWidth
-            val scroll = rememberScrollState()
-            val density = LocalDensity.current
-            LaunchedEffect(active, width) {
-                val index = tools.keys.indexOf(active).coerceAtLeast(0)
-                scroll.scrollTo(with(density) { (cell * index - (width - cell) / 2).roundToPx() }.coerceAtLeast(0))
-            }
-            Row(Modifier.fillMaxWidth().horizontalScroll(scroll)) {
-                for ((label, icon) in tools) {
-                    val selected = label == active
-                    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                    Column(Modifier.width(cell).heightIn(min = 52.dp).selectable(selected, role = Role.Tab) { choose(label) }
-                        .padding(vertical = 4.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.width(40.dp).height(24.dp).background(
-                            if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
-                            RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                            Icon(painterResource(icon), null, Modifier.size(18.dp), tint = tint)
+            val slots = (maxWidth / (76.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))).toInt().coerceIn(2, 7)
+            val items = tools.entries.toList()
+            val pages = (items.size + slots - 1) / slots
+            val current = items.indexOfFirst { it.key == active }.coerceAtLeast(0) / slots
+            val pager = rememberPagerState(initialPage = current) { pages }
+            LaunchedEffect(active, slots) { pager.scrollToPage(current) }
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth()) { page ->
+                Row(Modifier.fillMaxWidth()) {
+                    repeat(slots) { column ->
+                        val entry = items.getOrNull(page * slots + column)
+                        if (entry == null) Spacer(Modifier.weight(1f))
+                        else {
+                            val selected = entry.key == active
+                            val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            Column(Modifier.weight(1f).heightIn(min = 52.dp).selectable(selected, role = Role.Tab) { choose(entry.key) }
+                                .padding(vertical = 4.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(Modifier.width(40.dp).height(24.dp).background(
+                                    if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+                                    RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                                    Icon(painterResource(entry.value), null, Modifier.size(18.dp), tint = tint)
+                                }
+                                Text(entry.key, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            }
                         }
-                        Text(label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
                     }
                 }
             }

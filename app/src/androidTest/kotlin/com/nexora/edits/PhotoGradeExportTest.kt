@@ -28,7 +28,10 @@ class PhotoGradeExportTest {
         bitmap.recycle()
         val original=input.readBytes()
         val grade=PhotoGrade(exposure=.35f,tint=.25f,vibrance=.3f,shadows=.2f,highlights=-.1f,red=ToneCurve(mid=142),
-            bands=List(6){i->if(i==5)ColorBand(hue=12f,saturation=-.15f) else ColorBand()})
+            bands=List(6){i->if(i==5)ColorBand(hue=12f,saturation=-.15f) else ColorBand()},
+            primaries=com.nexora.editing.PrimaryGrade(lift=.03f,gamma=1.15f,gain=.92f,offset=.02f,
+                low=com.nexora.editing.WheelTint(215f,.3f),mid=com.nexora.editing.WheelTint(62f,.15f),
+                high=com.nexora.editing.WheelTint(30f,.2f)))
         val cube=File.createTempFile("swap-", ".cube", context.cacheDir)
         cube.writeText(buildString {
             appendLine("LUT_3D_SIZE 2")

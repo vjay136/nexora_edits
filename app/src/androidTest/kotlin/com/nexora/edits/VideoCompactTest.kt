@@ -23,7 +23,7 @@ class VideoCompactTest {
 
     @Test fun frameControlsSupportTypedValuesAndReset() {
         val frame = mutableStateOf(com.nexora.editing.ClipFrame())
-        ui.setContent { MaterialTheme { Column(Modifier.width(320.dp)) { VideoFramingPanel(frame.value) { frame.value = it } } } }
+        ui.setContent { MaterialTheme(colorScheme = StudioColors) { Column(Modifier.width(320.dp)) { VideoFramingPanel(frame.value) { frame.value = it } } } }
         ui.onNode(hasText("1:1") and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
         ui.onNodeWithContentDescription("Enter Zoom").performSemanticsAction(SemanticsActions.OnClick)
         ui.onNode(hasText("Value") and hasSetTextAction()).performTextReplacement("27")
@@ -45,7 +45,7 @@ class VideoCompactTest {
             val project = mutableStateOf(Project(title = "Compact QA", clips = listOf(clip)))
             ui.setContent {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.25f)) {
-                    MaterialTheme { Surface(Modifier.width(320.dp).height(590.dp).systemBarsPadding()) {
+                    MaterialTheme(colorScheme = StudioColors) { Surface(Modifier.width(320.dp).height(590.dp).systemBarsPadding()) {
                         VideoStudio(project.value, false, false, Modifier.fillMaxSize(), { project.value = it }, {}, {}, {}, {}, {})
                     } }
                 }

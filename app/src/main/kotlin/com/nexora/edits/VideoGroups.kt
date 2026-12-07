@@ -67,19 +67,12 @@ internal fun dissolveComposition(outgoing: Clip, incoming: Clip, duration: Long,
 
 internal fun Clip.canNest() = children.all { it.children.isEmpty() }
 
-internal suspend fun renderGroup(context: Context, children: List<Clip>, dissolveMs: Long? = null, mode: OverlapMode = OverlapMode.DISSOLVE, smooth: Boolean = false): Clip {
-    require(children.size in 2..30 && children.all { it.canNest() }) { "The maximum nesting depth is two." }
-    val composition = if (dissolveMs != null) dissolveComposition(children.first(), children.last(), dissolveMs, mode, smooth)
-        else videoComposition(children)
-    val duration = dissolveMs ?: children.sumOf { it.lengthMs }
-    val directory = File(context.filesDir, "rendered-sequences").apply { mkdirs() }
-    val file = File(directory, "${UUID.randomUUID()}.mp4")
-    try {
-        withContext(Dispatchers.Main.immediate) {
+internal suspend fun encodeVideoComposition(context: Context, composition: Composition, duration: Long, file: File,
+    output: VideoOutput = VideoOutput()) {
+    withContext(Dispatchers.Main.immediate) {
             suspendCancellableCoroutine<Unit> { cont ->
-                // A dissolve plays the two source fragments simultaneously.
                 val bounds = listOf(Clip(file.toString(), duration))
-                val engine = timelineEncoder(context, bounds).addListener(object : Transformer.Listener {
+                val engine = timelineEncoder(context, bounds, output).addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         if (cont.isActive) cont.resume(Unit)
                     }
@@ -91,6 +84,17 @@ internal suspend fun renderGroup(context: Context, children: List<Clip>, dissolv
                 engine.start(composition, file.absolutePath)
             }
         }
+}
+
+internal suspend fun renderGroup(context: Context, children: List<Clip>, dissolveMs: Long? = null, mode: OverlapMode = OverlapMode.DISSOLVE, smooth: Boolean = false): Clip {
+    require(children.size in 2..30 && children.all { it.canNest() }) { "The maximum nesting depth is two." }
+    val composition = if (dissolveMs != null) dissolveComposition(children.first(), children.last(), dissolveMs, mode, smooth)
+        else videoComposition(children)
+    val duration = dissolveMs ?: children.sumOf { it.lengthMs }
+    val directory = File(context.filesDir, "rendered-sequences").apply { mkdirs() }
+    val file = File(directory, "${UUID.randomUUID()}.mp4")
+    try {
+        encodeVideoComposition(context, composition, duration, file)
         return withContext(Dispatchers.IO) {
             val actual = readClip(context, Uri.fromFile(file))
             actual.copy(durationMs = duration, endMs = duration, children = children,

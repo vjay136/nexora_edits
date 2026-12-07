@@ -39,11 +39,14 @@ internal class LimitedBundleOutput(out:OutputStream,private val maximum:Long=BUN
     override fun write(b:ByteArray,off:Int,len:Int){reserve(len);out.write(b,off,len)}
 }
 
-internal class CloudBackups(private val context:Context,private val projects:CloudProjects) {
+internal class CloudBackups(private val context:Context,private val projects:CloudProjects,
+    private val connection:(String)->HttpURLConnection={ path ->
+        URL("${BuildConfig.SUPABASE_URL}/storage/v1/object/$path").openConnection() as HttpURLConnection
+    }) {
     private suspend fun <T> request(owner:String,method:String,path:String,send:(suspend (HttpURLConnection)->Unit)?=null,
         read:suspend (InputStream)->T):T = withContext(Dispatchers.IO) {
         val token=projects.active(owner).access
-        val conn=URL("${BuildConfig.SUPABASE_URL}/storage/v1/object/$path").openConnection() as HttpURLConnection
+        val conn=connection(path)
         try {
             conn.requestMethod=method;conn.instanceFollowRedirects=false;conn.connectTimeout=15_000;conn.readTimeout=120_000
             conn.setRequestProperty("apikey",BuildConfig.SUPABASE_PUBLISHABLE_KEY)

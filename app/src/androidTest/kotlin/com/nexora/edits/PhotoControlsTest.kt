@@ -79,6 +79,18 @@ class PhotoControlsTest {
             ui.runOnIdle { assertEquals(.75f,project.value.adjustments.grade.exposure,0.0001f) }
             click("Undo")
             ui.runOnIdle { assertEquals(0f,project.value.adjustments.grade.exposure,0.0001f) }
+            click("Primaries")
+            click("Gamma")
+            click("Enter Gamma value")
+            ui.onNode(hasText("Value") and hasSetTextAction()).performTextReplacement("1.25")
+            click("Apply value")
+            ui.runOnIdle {assertEquals(1.25f,project.value.adjustments.grade.primaries.gamma,.001f)}
+            click("Color wheels")
+            click("Midtones")
+            ui.onNodeWithTag("Tonal color wheel").performScrollTo().performTouchInput {
+                click(center+androidx.compose.ui.geometry.Offset(height*.18f,0f))
+            }
+            ui.runOnIdle {assertTrue(project.value.adjustments.grade.primaries.mid.strength>.2f)}
             click("Retouch")
             val brushCanvas=ui.onNodeWithTag("Retouch source canvas")
             brushCanvas.performTouchInput { swipe(center,center+androidx.compose.ui.geometry.Offset(15f,0f)) }

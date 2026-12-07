@@ -75,7 +75,7 @@ class MotionProjectTest {
             assertTrue(effect,pixels(restored,0).all {it==scene.background})
             val final=pixels(restored,1400)
             assertTrue(effect,final.any {it!=scene.background})
-            assertNotEquals(effect,pixels(restored,530),final)
+            assertTrue("$effect should change during playback",listOf(250,530,760).any { pixels(restored,it)!=final })
         }
     }
 

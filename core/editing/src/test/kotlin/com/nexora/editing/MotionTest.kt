@@ -3,6 +3,12 @@ package com.nexora.editing
 import kotlin.test.*
 
 class MotionTest {
+    @Test fun imageStylePreservesDescriptionAndRejectsOverlongCombinedPrompts() {
+        val subject="A red bicycle"
+        for((name,direction) in imageStyles){val result=styledImagePrompt(subject,name);assertTrue(result.startsWith(subject));assertTrue(direction in result)}
+        assertEquals(subject,styledImagePrompt("  $subject ","As described"))
+        assertTrue(runCatching {styledImagePrompt("q".repeat(2000),"Poster")}.isFailure)
+    }
     @Test fun easingAndEditsRemainStableBetweenKeys() {
         val layer=MotionLayer("1","Circle").key(0,Pose(x=0f),Easing.EaseIn).key(1000,Pose(x=1f))
         assertEquals(.25f,layer.at(500).x)

@@ -90,11 +90,12 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
                     "Retouch" -> RetouchPanel(brush, undo, redo, canUndo, canRedo)
                     "Adjust" -> {
                         var group by rememberSaveable { mutableStateOf("Basic") }
-                        WrapActions { listOf("Basic","Pro grade","Curves","HSL","LUT").forEach { name ->
+                        WrapActions { listOf("Basic","Pro grade","Primaries","Color wheels","Curves","HSL","LUT").forEach { name ->
                             FilterChip(group == name, { group = name }, { Text(name) })
                         } }
                         if (group == "Basic") PhotoAdjustmentPanel(edit, { edit = it }, ::save)
                         else if (group == "HSL") PhotoHslPanel(edit, { edit = it }, ::save)
+                        else if (group=="Primaries" || group=="Color wheels") PrimaryGradePanel(edit,group=="Color wheels",{edit=it},::save)
                         else if (group == "LUT") PhotoLutPanel(edit, { edit = it }, ::save, report)
                         else PhotoGradingPanel(edit, group == "Curves", { edit = it }, ::save)
                         WrapActions {

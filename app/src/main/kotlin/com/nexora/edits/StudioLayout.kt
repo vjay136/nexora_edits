@@ -55,3 +55,19 @@ internal fun WorkspaceMenu(close: () -> Unit, navigate: (String) -> Unit, restor
         }
     }
 }
+
+@Composable
+internal fun AdaptivePair(first:@Composable (Modifier)->Unit,second:@Composable (Modifier)->Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val fontScale=androidx.compose.ui.platform.LocalDensity.current.fontScale
+        if(maxWidth/fontScale<252.dp) {
+            Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+                first(Modifier.fillMaxWidth())
+                second(Modifier.fillMaxWidth())
+            }
+        } else Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            first(Modifier.weight(1f))
+            second(Modifier.weight(1f))
+        }
+    }
+}

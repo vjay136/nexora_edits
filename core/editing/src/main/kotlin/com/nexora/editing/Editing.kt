@@ -78,7 +78,7 @@ data class Clip(
     val groupType: String = "Sequence",
 ) {
     init {
-        require(children.size <= 30 && groupType in listOf("Sequence", "Dissolve", "Push left", "Push right", "Wipe left", "Wipe right"))
+        require(children.size <= 30 && groupType in listOf("Sequence", "Dissolve", "Push left", "Push right", "Wipe left", "Wipe right", "Reverse"))
         require(source.isNotBlank() && durationMs > 0 && startMs in 0 until endMs && endMs <= durationMs)
     }
 

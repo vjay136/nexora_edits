@@ -17,6 +17,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.core.graphics.ColorUtils
+import kotlin.math.*
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -41,6 +46,38 @@ internal fun ColorPickerButton(initial:Int,apply:(Int)->Unit){
     val drag by rememberUpdatedState<(Float,Float)->Unit>{s,v->saturation=s;brightness=v;sync()}
     AlertDialog(onDismissRequest={open=false},title={Text("Choose color")},text={
         Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            var mode by remember { mutableStateOf("Wheel") }
+            WrapActions { listOf("Wheel","Pad","RGB","HSL").forEach { name ->
+                FilterChip(mode==name,{mode=name},{Text(name)})
+            } }
+            if(mode=="Wheel"){
+                val updateWheel by rememberUpdatedState<(Float,Float)->Unit>{h,s->hue=h;saturation=s;sync()}
+                Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
+                    Canvas(Modifier.size(152.dp).semantics {contentDescription="Hue and saturation wheel"}.pointerInput(Unit){
+                        awaitEachGesture {
+                            val down=awaitFirstDown()
+                            fun move(p:Offset){
+                                val x=p.x-size.width/2f
+                                val y=p.y-size.height/2f
+                                val h=((Math.toDegrees(atan2(y,x).toDouble())+360.0)%360.0).toFloat()
+                                updateWheel(h,(hypot(x,y)/(minOf(size.width,size.height).toFloat()/2f)).coerceIn(0f,1f))
+                            }
+                            move(down.position);down.consume()
+                            do {val pointer=awaitPointerEvent().changes.first();move(pointer.position);pointer.consume()} while(pointer.pressed)
+                        }
+                    }){
+                        val radius=size.minDimension/2
+                        drawCircle(Brush.sweepGradient((0..6).map {Color.hsv((it*60%360).toFloat(),1f,brightness)},center),radius)
+                        drawCircle(Brush.radialGradient(listOf(Color.hsv(0f,0f,brightness),Color.Transparent),center,radius),radius)
+                        val a=Math.toRadians(hue.toDouble())
+                        val marker=Offset(center.x+cos(a).toFloat()*radius*saturation,center.y+sin(a).toFloat()*radius*saturation)
+                        drawCircle(Color.Black,6.dp.toPx(),marker,style=Stroke(3.dp.toPx()));drawCircle(Color.White,6.dp.toPx(),marker,style=Stroke(1.dp.toPx()))
+                    }
+                }
+                Text("Brightness · ${(brightness*100).roundToInt()}%")
+                Slider(brightness,{brightness=it;sync()})
+            }
+            if(mode=="Pad") {
             Canvas(Modifier.fillMaxWidth().height(108.dp).pointerInput(Unit){
                 awaitEachGesture{
                     val down=awaitFirstDown()
@@ -56,13 +93,29 @@ internal fun ColorPickerButton(initial:Int,apply:(Int)->Unit){
             }
             Text("Hue · ${hue.toInt()}°")
             Slider(hue,{hue=it;sync()},valueRange=0f..359.99f)
+            }
+            if(mode=="HSL") {
+                val current=FloatArray(3).also {ColorUtils.colorToHSL(argb,it)}
+                var h by remember { mutableStateOf(current[0].roundToInt().toString()) }
+                var sat by remember { mutableStateOf((current[1]*100).roundToInt().toString()) }
+                var light by remember { mutableStateOf((current[2]*100).roundToInt().toString()) }
+                OutlinedTextField(h,{h=it.take(5)},Modifier.fillMaxWidth(),label={Text("Hue degrees")},singleLine=true)
+                OutlinedTextField(sat,{sat=it.take(5)},Modifier.fillMaxWidth(),label={Text("Saturation percent")},singleLine=true)
+                OutlinedTextField(light,{light=it.take(5)},Modifier.fillMaxWidth(),label={Text("Lightness percent")},singleLine=true)
+                val hv=h.toFloatOrNull();val sv=sat.toFloatOrNull();val lv=light.toFloatOrNull()
+                val valid=hv!=null && hv in 0f..360f && sv!=null && sv in 0f..100f && lv!=null && lv in 0f..100f
+                OutlinedButton(enabled=valid,onClick={
+                    val rgb=ColorUtils.HSLToColor(floatArrayOf(hv!!%360f,sv!!/100f,lv!!/100f))
+                    setColor((rgb and 0xffffff) or (alpha shl 24));sync()
+                }) {Text("Apply HSL")}
+            }
             Text("Opacity · ${(alpha*100/255)}%")
             Slider(alpha.toFloat(),{alpha=it.roundToInt();sync()},valueRange=0f..255f)
             OutlinedTextField(hex,{value->
                 hex=value.trim().removePrefix("#").take(8).uppercase(Locale.ROOT)
                 if(hex.matches(Regex("[0-9A-F]{8}")))setColor(hex.toLong(16).toInt())
             },label={Text("Hex · AARRGGBB")},singleLine=true)
-            for((name,shift) in listOf("R" to 16,"G" to 8,"B" to 0)){
+            if(mode=="RGB") for((name,shift) in listOf("R" to 16,"G" to 8,"B" to 0)){
                 val channel=(argb ushr shift) and 255
                 Text("$name  $channel")
                 Slider(channel.toFloat(),{n->setColor((argb and (255 shl shift).inv()) or (n.roundToInt() shl shift));sync()},valueRange=0f..255f)

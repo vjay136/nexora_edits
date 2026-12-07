@@ -1,5 +1,10 @@
 # Test coverage
 
+## 0.6.0 cloud and operator acceptance
+
+The PostgreSQL and gateway suite passed 33 tests. A synthetic private project ZIP on the production project passed owner upload, ordered listing, byte-identical SHA-256 download and deletion. A separate ordinary account could neither list nor download it. The support-request check passed submission, replay idempotence, owner listing, cross-account isolation and operator denial. Each test removed and verified the absence of its temporary accounts. Local PostgreSQL tests also checked operator replies, immutable ticket resolution, private notifications, permitted read-state updates and service-only audit records.
+
+The Chrome dashboard suite exercised support submission, read-state changes and operator replies with fixture responses. It checked provider fields at 320, 390 and 1024 CSS pixels and tested origin and session rejection on the real Next.js provider proxy. The administrative portal runs locally on the operator machine. This does not establish availability of a public portal.
 ## 0.5.0 Android pilot
 
 GitHub release v0.5.0 packages commit 2ab1add, version code 6. All 45 Android 15 instrumentation tests, 27 JVM tests, 32 backend tests and one web dashboard test passed. The debug APK is 33,754,803 bytes and its SHA-256 is `ade4b7a0bdab69190cfd18a75d69a422ee8476e8d4db8db85b6f42c421dcfa82`. Android requires a separate device or removal of the existing package, because the 0.4.0 and 0.5.0 debug certificates differ. Use a separate device or emulator to retain 0.4.0 drafts.
@@ -28,5 +33,7 @@ The production project `fjxoaibaoenbigncqtxr` matched all ten migrations on 7 De
 | Low-memory API 29 physical handset | Open. Verify bitmap bounds, disk pressure and encoder fallback. |
 | Mid-range handset and tablet | Open. Verify orientation, export duration, touch targets and sustained playback. |
 | High-end hardware | Open. Verify supported HEVC/AV1 combinations, 4K, heat and HDR behavior independently. |
+
+The API 35 emulator passed all 11 photo instrumentation cases in the December 7 responsive-editor run. Three layer-mask cases checked transform tracking, clipping to a masked layer and restored PNG pixels. The 240 dp inspector test checked wrapped controls and numeric entry. The run also verified brush gestures, project restoration, typography and gallery output. A separate motion assertion failed in that run. [Test run and reports](https://github.com/vjay136/nexora_edits/actions/runs/47776006300)
 
 [Android CI](../.github/workflows/android.yml) · [Backend and web CI](../.github/workflows/backend-web.yml) · [Historical milestones](../CHANGELOG.md)

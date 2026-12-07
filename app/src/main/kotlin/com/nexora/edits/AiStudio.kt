@@ -1,6 +1,8 @@
 package com.nexora.edits
 
 import androidx.compose.foundation.layout.*
+import com.nexora.editing.imageStyles
+import com.nexora.editing.styledImagePrompt
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -60,7 +62,7 @@ internal fun AiStudio(model: StudioModel, modifier: Modifier, pick: () -> Unit, 
     }
     Column(modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Heading("AI Studio")
-        EditorActions {
+        WrapActions {
             listOf("Generate", "Video", "Edit photo", "Storyboard").forEach { name ->
                 FilterChip(selected = name == tab, onClick = { tab = name }, label = { Text(name) })
             }
@@ -88,11 +90,18 @@ internal fun AiStudio(model: StudioModel, modifier: Modifier, pick: () -> Unit, 
                 modifier = Modifier.fillMaxWidth(), minLines = 3, enabled = !busy)
             PromptAssistant(cloud, prompt, !busy, { prompt = it }, report)
             Text("Visual style")
-            EditorActions {listOf("As described","Photorealistic","Cinematic","Fantasy","Anime","Illustration","3D render","Product photography","Portrait","Architecture","Landscape","Poster","Abstract").forEach {name->
-                FilterChip(style==name,{style=name},{Text(name)},enabled=!busy)
-            }}
+            var showStyles by remember { mutableStateOf(false) }
+            val composed=remember(prompt,style){runCatching {styledImagePrompt(prompt,style)}.getOrNull()}
+            Box {
+                OutlinedButton({showStyles=true},Modifier.fillMaxWidth(),enabled=!busy){Text(style)}
+                DropdownMenu(showStyles,{showStyles=false}) { (listOf("As described")+imageStyles.keys).forEach {name->
+                    DropdownMenuItem({Text(name)},{style=name;showStyles=false})
+                } }
+            }
+            imageStyles[style]?.let {Text(it,style=MaterialTheme.typography.bodySmall)}
+            if(prompt.isNotBlank() && composed==null) Text("Shorten the description to fit this visual direction.")
             Text("Project crop")
-            EditorActions {listOf("Original" to 0f,"Square" to 1f,"Portrait" to .8f,"Story" to 9f/16f,"Wide" to 16f/9f).forEach {(name,value)->
+            WrapActions {listOf("Original" to 0f,"Square" to 1f,"Portrait" to .8f,"Story" to 9f/16f,"Wide" to 16f/9f).forEach {(name,value)->
                 FilterChip(crop==value,{crop=value},{Text(name)},enabled=!busy)
             }}
             Text("Diffusion steps · $steps")
@@ -102,10 +111,10 @@ internal fun AiStudio(model: StudioModel, modifier: Modifier, pick: () -> Unit, 
                 Checkbox(checked = confirmPaid, onCheckedChange = { confirmPaid = it }, enabled = !busy)
                 Text("Authorize one billable studio image request")
             }
-            Button(enabled = !busy && available && prompt.isNotBlank() && (!paid || confirmPaid), onClick = {
+            Button(enabled = !busy && available && composed!=null && (!paid || confirmPaid), onClick = {
                 val authorized = paid && confirmPaid
                 confirmPaid = false
-                run("Generating image…") { model.generatePhoto(if(style=="As described")prompt.trim() else (style+" style. "+prompt.trim()).take(2000), steps, authorized,crop) }
+                run("Generating image…") { model.generatePhoto(requireNotNull(composed), steps, authorized,crop) }
             }) { Text("Generate and open project") }
             TextButton(enabled = !busy, onClick = { run("Checking availability…") { refresh() } }) { Text("Refresh status") }
         }

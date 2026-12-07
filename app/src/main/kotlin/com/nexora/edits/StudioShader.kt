@@ -10,6 +10,14 @@ import androidx.media3.common.util.Size
 import androidx.media3.effect.BaseGlShaderProgram
 import androidx.media3.effect.GlEffect
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.*
 import com.nexora.editing.StudioEffect
 
@@ -101,6 +109,18 @@ private fun fragment(name:String):String=when(name){
     "Neon glow"->"vec2 d=stepPx*(1.+r*4.);float e=clamp(length(src(uv+d)-src(uv-d))*2.,0.,1.);v=c*.45+e*vec3(.15,1.,.92);"
     "Sunset light"->"v=c*mix(vec3(.9,.67,.83),vec3(1.25,.84,.61),uv.y)+vec3(.21,.075,.015)*exp(-length(uv-vec2(.5,.4))*(2.+r*8.));"
     "Rim lighting"->"vec2 d=stepPx*(1.+5.*r);float e=max(0.,luma(src(uv-d))-luma(c));v=c+vec3(.65,.88,1.)*e*3.;"
+    "Smoke"->"vec2 p=uv*vec2(5.,3.)+vec2(t*.12,-t*.25);float sw=sin(p.y*3.+sin(p.x*2.+t*.3));float n=.5+.5*sin(p.x*3.+sw*2.+sin(p.y*4.));v=mix(c,vec3(.50,.49,.54),smoothstep(.38,.95,n)*(.15+.45*r));"
+    "Fire overlay"->"float noise=sin(uv.x*22.+t*3.)*.07+sin(uv.x*47.-t*4.)*.035;float flame=1.-smoothstep(0.,.16+.42*r+noise,uv.y);v=mix(c,mix(vec3(1.,.16,.015),vec3(1.,.87,.16),flame),flame*.93);"
+    "Particle drift"->"vec2 g=uv*(9.+15.*r)+vec2(.3*t,-t*.7);vec2 center=.2+.6*vec2(hash(floor(g)),hash(floor(g)+18.));float particle=1.-smoothstep(.015,.12,length(fract(g)-center));v=c+particle*vec3(.62,.81,1.);"
+    "Confetti"->"vec2 g=uv*vec2(13.,8.)+vec2(sin(uv.y*3.+t)*.5,t*1.3);float id=hash(floor(g));vec2 p=fract(g)-.5;float a=id*6.+t;vec2 rot=mat2(cos(a),sin(a),-sin(a),cos(a))*p;float chip=(1.-smoothstep(.04,.06,abs(rot.x)))*(1.-smoothstep(.07,.10+.1*r,abs(rot.y)));v=mix(c,.5+.45*cos(vec3(0.,2.,4.)+id*7.),chip);"
+    "Stars"->"vec2 g=uv*10.+vec2(t*.1,-t*.35);vec2 p=fract(g)-.5;float shape=.11+.065*cos(5.*atan(p.y,p.x));float star=1.-smoothstep(shape,shape+.015,length(p));v=mix(c,vec3(1.,.91,.65),star*step(.55,hash(floor(g)))*(.3+.7*r));"
+    "Hearts"->"vec2 g=uv*9.+vec2(t*.13,-t*.4);vec2 p=(fract(g)-.5)*5.;p.y-=.12;float h=dot(p,p)-.35;float shape=h*h*h-p.x*p.x*p.y*p.y*p.y;float heart=1.-smoothstep(0.,.02,shape);v=mix(c,vec3(1.,.31,.49),heart*step(.47,hash(floor(g)))*(.25+.75*r));"
+    "Cinematic glow"->"vec2 d=stepPx*(3.+r*18.);vec3 b=src(uv+d)+src(uv-d)+src(uv+vec2(d.x,-d.y))+src(uv-d*vec2(1.,-1.));v=c+max(b*.25-.32,0.)*vec3(.78,.58,.39);"
+    "Studio lighting"->"float key=exp(-dot(uv-vec2(.27,.76),uv-vec2(.27,.76))*5.);float fill=exp(-dot(uv-vec2(.84,.38),uv-vec2(.84,.38))*8.);v=c*(.68+(.55*key+.26*fill)*(.5+r));"
+    "Light beams"->"float x=uv.x+.52*uv.y;float bars=pow(.5+.5*cos(x*28.+t*.65),12.);v=c+vec3(.94,.86,.69)*bars*(.16+.4*r)*uv.y;"
+    "God rays"->"vec2 dir=(vec2(.25,.92)-uv)*(.025+.075*r);vec3 rays=vec3(0.);float weight=1.;for(int i=1;i<13;i++){vec3 s=src(uv+dir*float(i));rays+=s*smoothstep(.55,.9,luma(s))*weight;weight*=.88;}v=c+rays*.13;"
+    "Light streaks"->"vec2 d=vec2(stepPx.x*(4.+24.*r),0.);vec3 streak=vec3(0.);for(int i=-6;i<=6;i++){vec3 s=src(uv+d*float(i));streak+=s*smoothstep(.65,.95,luma(s))/(1.+abs(float(i)));}v=c+streak*vec3(.14,.24,.36);"
+    "Backlight"->"float halo=exp(-dot(uv-vec2(.5,.72),uv-vec2(.5,.72))*7.);v=c+vec3(1.,.82,.61)*halo*(.1+.45*r)*(1.-.45*luma(c));"
     else->error("Unknown video effect")
 }
 
@@ -109,17 +129,39 @@ internal fun ClipEffectStack(stack:List<StudioEffect>,save:(List<StudioEffect>)-
     var open by remember {mutableStateOf(false)}
     OutlinedButton({open=!open}){Text(if(open)"Close effect stack" else "Effect stack")}
     if(!open)return
-    var search by remember {mutableStateOf("")}
-    OutlinedTextField(search,{search=it},label={Text("Find an effect")},singleLine=true)
-    EditorActions {StudioEffect.names.filter {it.contains(search,true)}.forEach {name->
-        TextButton({save(stack+StudioEffect(name))},enabled=stack.size<8){Text(name)}
-    }}
+    var adding by remember {mutableStateOf(false)}
+    OutlinedButton({adding=true},enabled=stack.size<8,modifier=Modifier.fillMaxWidth()){Text("Add effect")}
+    if(adding) {
+        var search by remember {mutableStateOf("")}
+        val prefs=studioPrefs(LocalContext.current)
+        var favorites by remember {mutableStateOf(prefs.getStringSet("favorite-video-effects",emptySet()).orEmpty().toSet())}
+        var starred by remember {mutableStateOf(false)}
+        AlertDialog(onDismissRequest={adding=false},title={Text("Effects library")},text={
+            Column {
+                OutlinedTextField(search,{search=it},Modifier.fillMaxWidth(),label={Text("Find an effect")},singleLine=true)
+                FilterChip(starred,{starred=!starred},{Text("Favorites")})
+                val matches=StudioEffect.names.filter {it.contains(search,true) && (!starred || it in favorites)}
+                if(matches.isEmpty())Text("No matching effects")
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max=330.dp)) {
+                    items(matches,key={it}) {name->
+                        Row(Modifier.fillMaxWidth()) {
+                            TextButton({save(stack+StudioEffect(name));adding=false},Modifier.weight(1f).heightIn(min=48.dp)){Text(name)}
+                            TextButton({
+                                favorites=if(name in favorites) favorites-name else favorites+name
+                                prefs.edit().putStringSet("favorite-video-effects",favorites).apply()
+                            },Modifier.widthIn(min=48.dp)){Text(if(name in favorites)"★" else "☆",modifier=Modifier.semantics {contentDescription="Favorite $name"})}
+                        }
+                    }
+                }
+            }
+        },confirmButton={TextButton({adding=false}){Text("Done")}})
+    }
     stack.forEachIndexed {i,fx->
         fun replace(v:StudioEffect)=save(stack.toMutableList().apply{set(i,v)})
         Text("${i+1} · ${fx.name}")
         LayerSlider("Strength",fx.amount,0f..1f){replace(fx.copy(amount=it))}
         LayerSlider("Radius",fx.radius,0f..1f){replace(fx.copy(radius=it))}
-        EditorActions {
+        WrapActions {
             FilterChip(fx.enabled,{replace(fx.copy(enabled=!fx.enabled))},{Text("Enabled")})
             TextButton({save(stack.toMutableList().apply{add(i-1,removeAt(i))})},enabled=i>0){Text("Move earlier")}
             TextButton({save(stack.filterIndexed{index,_->index!=i})}){Text("Remove")}

@@ -27,7 +27,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Recent Projects | Implemented | MainActivity project creation, navigation and recent projects |
 | Draft Recovery | Implemented | Projects restores last readable revision |
 | Templates | Implemented | Studio and Workspace open editable original motion templates |
-| Effects Library | Open | Acceptance outstanding |
+| Effects Library | Implemented | Searchable, favoriteable video effect picker |
 | Fonts Library | Open | Acceptance outstanding |
 | Stickers and GIFs | Open | Acceptance outstanding |
 | Music and Sound Effects | Open | Acceptance outstanding |
@@ -210,33 +210,33 @@ This inventory preserves the individual product requests for acceptance tracking
 | Rain | Implemented | StudioShader / VideoEffects |
 | Snow | Implemented | StudioShader / VideoEffects |
 | Fog | Implemented | StudioShader / VideoEffects |
-| Smoke | Open | Acceptance outstanding |
-| Fire-style overlays | Open | Acceptance outstanding |
+| Smoke | Implemented | StudioShader GPU effect with adjustable strength and radius |
+| Fire-style overlays | Implemented | StudioShader GPU effect with adjustable strength and radius |
 | Sparkles | Implemented | StudioShader / VideoEffects |
-| Particle effects | Open | Acceptance outstanding |
-| Confetti | Open | Acceptance outstanding |
+| Particle effects | Implemented | StudioShader GPU effect with adjustable strength and radius |
+| Confetti | Implemented | StudioShader GPU effect with adjustable strength and radius |
 | Bokeh | Implemented | StudioShader / VideoEffects |
-| Star effects | Open | Acceptance outstanding |
-| Heart effects | Open | Acceptance outstanding |
+| Star effects | Implemented | StudioShader GPU effect with adjustable strength and radius |
+| Heart effects | Implemented | StudioShader GPU effect with adjustable strength and radius |
 | Soft glow | Implemented | StudioShader / VideoEffects |
-| Cinematic glow | Open | Acceptance outstanding |
+| Cinematic glow | Implemented | StudioShader GPU effect with adjustable strength and radius |
 | Neon glow | Implemented | StudioShader / VideoEffects |
 | Spotlight | Implemented | StudioShader / VideoEffects |
-| Studio lighting | Open | Acceptance outstanding |
+| Studio lighting | Implemented | StudioShader GPU effect with adjustable strength and radius |
 | Golden-hour lighting | Implemented | StudioShader / VideoEffects |
 | Sunset light | Implemented | StudioShader / VideoEffects |
 | Blue-hour lighting | Implemented | StudioShader / VideoEffects |
-| Light beams | Open | Acceptance outstanding |
-| God rays | Open | Acceptance outstanding |
+| Light beams | Implemented | StudioShader GPU effect with adjustable strength and radius |
+| God rays | Implemented | StudioShader GPU effect with adjustable strength and radius |
 | Lens flare | Implemented | StudioShader / VideoEffects |
-| Light streaks | Open | Acceptance outstanding |
+| Light streaks | Implemented | StudioShader GPU effect with adjustable strength and radius |
 | Light sweep | Implemented | StudioShader / VideoEffects |
 | Light leak | Implemented | StudioShader / VideoEffects |
 | Flash | Implemented | StudioShader / VideoEffects |
-| Backlight | Open | Acceptance outstanding |
+| Backlight | Implemented | StudioShader GPU effect with adjustable strength and radius |
 | Rim lighting | Implemented | StudioShader / VideoEffects |
 | Volumetric lighting where supported | Open | Acceptance outstanding |
-| Animated light overlays | Open | Acceptance outstanding |
+| Animated light overlays | Implemented | StudioShader GPU effect with adjustable strength and radius |
 | Normal | Partial | Photo layer compositor supports this mode; video implementation is separate |
 | Multiply | Partial | Photo layer compositor supports this mode; video implementation is separate |
 | Screen | Partial | Photo layer compositor supports this mode; video implementation is separate |

@@ -101,8 +101,14 @@ internal fun VideoDock(player: Player, meter: PreviewMeter, clips: List<Clip>, s
             IconButton(previous, enabled = canUndo) { Icon(painterResource(R.drawable.studio_undo), "Undo", Modifier.size(20.dp)) }
             IconButton(next, enabled = canRedo) { Icon(painterResource(R.drawable.studio_redo), "Redo", Modifier.size(20.dp)) }
             Spacer(Modifier.weight(1f))
-            FilledTonalButton(export, enabled = exportEnabled, contentPadding = PaddingValues(horizontal = 12.dp)) {
-                Text(exportLabel)
+            FilledTonalButton(export, enabled = exportEnabled, modifier = Modifier.semantics { contentDescription = exportLabel },
+                contentPadding = PaddingValues(horizontal = 12.dp)) {
+                val label = when {
+                    exportLabel == "Export MP4" -> "Export"
+                    exportLabel.startsWith("Cancel") -> "Cancel"
+                    else -> exportLabel
+                }
+                Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         var zoom by remember { mutableFloatStateOf(1f) }

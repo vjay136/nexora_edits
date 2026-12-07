@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.BLACK))
+        enableEdgeToEdge(statusBarStyle=SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.BLACK))
         setContent { MaterialTheme(colorScheme = StudioColors) { NexoraStudio(viewModel()) } }
     }
 }
@@ -149,18 +149,13 @@ private fun NexoraStudio(model: StudioModel) {
                     if (page == "Studio") {
                         item { Heading("Create a project") }
                         item {
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                NewProjectTile(false, Modifier.weight(1f)) { videoPicker.launch(timelineMediaTypes) }
-                                NewProjectTile(true, Modifier.weight(1f)) { photoPicker.launch(arrayOf("image/*")) }
-                            }
+                            AdaptivePair({width -> NewProjectTile(false,width) {videoPicker.launch(timelineMediaTypes)} },
+                                {width -> NewProjectTile(true,width) {photoPicker.launch(arrayOf("image/*"))} })
                         }
                     }
                     if (page=="Studio") item {
-                        WrapActions {
-                            FilledTonalButton({newDesign=true}) {Text("New Design")}
-                            FilledTonalButton({model.newAnimation()}) {Text("New Animation")}
-                            OutlinedButton({page="Templates"}) {Text("Templates")}
-                        }
+                        AdaptivePair({width -> OutlinedButton({newDesign=true},width.heightIn(min=52.dp)) {Text("New Design")} },
+                            {width -> OutlinedButton({model.newAnimation()},width.heightIn(min=52.dp)) {Text("New Animation")} })
                     }
                     item {
                         Heading(if (page == "Studio") "Recent projects" else "Projects",
