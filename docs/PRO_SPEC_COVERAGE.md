@@ -521,7 +521,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Background removal | Partial | Green/blue keying and freehand opacity mask |
 | Background replacement | Partial | White or black chroma-key background |
 | Layers | Implemented | Stacked text, image and shape layers |
-| Masks | Partial | Freehand opacity mask on photo source |
+| Masks | Implemented | Paint and restore source or individual layer opacity; strokes follow layer transforms |
 | Brush tools | Implemented | Clone, Heal, Dodge, Burn, Desaturate, Erase and Restore |
 | Eraser | Implemented | Source mask with radius and strength controls |
 | Gradient | Partial | Gradient fill on text layers |
@@ -530,7 +530,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Stickers | Open | Acceptance outstanding |
 | Collage | Open | Acceptance outstanding |
 | Blend modes | Implemented | Fourteen photo layer compositing modes |
-| Clipping masks | Open | Acceptance outstanding |
+| Clipping masks | Implemented | Photo overlays clip to the underlying layer's alpha including painted masks |
 | Selective adjustments | Partial | Dodge, Burn and Desaturate brushes |
 | RAW development where supported | Open | Acceptance outstanding |
 | High-bit-depth editing where supported | Open | Acceptance outstanding |

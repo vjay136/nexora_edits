@@ -37,7 +37,12 @@ internal data class VideoOverlay(
     val inMs: Long = 0,
     val outMs: Long = Long.MAX_VALUE,
     val imageMime: String? = null,
+    val placement: LayerPlacement = LayerPlacement.CORNER,
+    val centerX: Float = .5f,
+    val centerY: Float = .5f,
+    val angle: Float = 0f,
 ) {
+    init { require(centerX in 0f..1f && centerY in 0f..1f && angle in -180f..180f) }
     init { require(durationMs > 0 && scale in .15f..0.8f && opacity in 0f..1f && inMs >= 0 && outMs > inMs && (imageMime == null || imageMime in listOf("image/png","image/jpeg","image/webp"))) }
 }
 

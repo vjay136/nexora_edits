@@ -172,21 +172,7 @@ internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> =
         EditedMediaItemSequence(items)
     }
     sequences.addAll(0, overlaySequences)
-    val settings = object : VideoCompositorSettings {
-        override fun getOutputSize(inputSizes: List<Size>): Size = inputSizes.getOrElse(active.size) { inputSizes.first() }
-        override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
-            return StaticOverlaySettings.Builder().apply {
-                active.getOrNull(inputId)?.let { layer ->
-                    val x = if (layer.left) -1f else 1f
-                    val y = if (layer.bottom) -1f else 1f
-                    setOverlayFrameAnchor(x, y)
-                    setBackgroundFrameAnchor(x * .95f, y * .95f)
-                    setScale(layer.scale, layer.scale)
-                    setAlphaScale(if (presentationTimeUs / 1000 in layer.inMs until layer.outMs) layer.opacity else 0f)
-                }
-            }.build()
-        }
-    }
+    val settings = LayerCompositor(active)
     return Composition.Builder(sequences).setVideoCompositorSettings(settings)
         .experimentalSetForceAudioTrack(needsLeadingSilence).setEffects(finalEffects).build()
 }

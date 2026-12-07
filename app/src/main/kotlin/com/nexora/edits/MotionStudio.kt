@@ -119,6 +119,19 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                                 var text by remember(layer.id,layer.text){ mutableStateOf(layer.text) }
                                 OutlinedTextField(text,{text=it.take(500)},Modifier.fillMaxWidth(),label={Text("Layer text")})
                                 Button({update(layer.copy(text=text))},enabled=text!=layer.text){Text("Apply text")}
+                                var choosing by remember {mutableStateOf(false)}
+                                Box {
+                                    OutlinedButton({choosing=true}){Text("Text animation · ${layer.titleEffect}")}
+                                    DropdownMenu(choosing,{choosing=false}) { titleEffects.forEach { mode ->
+                                        DropdownMenuItem({Text(mode)},{update(layer.copy(titleEffect=mode));choosing=false})
+                                    } }
+                                }
+                                if(layer.titleEffect!="Still"){
+                                    var delay by remember(layer) {mutableFloatStateOf(layer.titleDelay.toFloat())}
+                                    var duration by remember(layer) {mutableFloatStateOf(layer.titleDuration.toFloat())}
+                                    MotionValue("Start delay (ms)",delay,0f..scene.duration.toFloat(),{delay=it},{update(layer.copy(titleDelay=delay.roundToInt()))})
+                                    MotionValue("Entrance duration (ms)",duration,50f..30000f,{duration=it},{update(layer.copy(titleDuration=duration.roundToInt()))})
+                                }
                             }
                             if(layer.kind!="Image" && layer.kind!="GIF") ColorPickerButton(layer.color){update(layer.copy(color=it))}
                             WrapActions { listOf("Lilac" to 0xffc6b7ff,"Mint" to 0xff77dbb5,"Gold" to 0xffffc86b,"White" to 0xffffffff).forEach { (name,color) ->

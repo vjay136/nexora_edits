@@ -9,7 +9,7 @@ import org.json.JSONObject
 
 internal fun MotionScene.encodeMotion() = JSONObject().put("duration", duration).put("background", background)
     .put("pingPong",pingPong).put("width",width).put("height",height).put("layers", JSONArray(layers.map { layer ->
-        JSONObject().put("parent",layer.parentId).put("visible",layer.visible).put("mask",layer.mask).put("source",layer.source).put("id",layer.id).put("kind",layer.kind).put("text",layer.text).put("color",layer.color)
+        JSONObject().put("parent",layer.parentId).put("visible",layer.visible).put("mask",layer.mask).put("titleEffect",layer.titleEffect).put("titleDuration",layer.titleDuration).put("titleDelay",layer.titleDelay).put("source",layer.source).put("id",layer.id).put("kind",layer.kind).put("text",layer.text).put("color",layer.color)
             .put("keys",JSONArray(layer.keys.map { key ->
                 val p = key.pose
                 JSONArray(listOf(key.timeMs,p.x.toDouble(),p.y.toDouble(),p.scale.toDouble(),p.angle.toDouble(),p.alpha.toDouble(),key.easing.name,p.stretchX.toDouble(),p.stretchY.toDouble(),p.anchorX.toDouble(),p.anchorY.toDouble(),p.maskX.toDouble(),p.maskY.toDouble(),p.maskSize.toDouble()))
@@ -27,7 +27,7 @@ internal fun JSONObject.decodeMotion(): MotionScene {
             MotionKey(row.getInt(0),Pose(value(1),value(2),value(3),value(4),value(5),
                 row.optDouble(7,1.0).toFloat(),row.optDouble(8,1.0).toFloat(),row.optDouble(9,0.0).toFloat(),row.optDouble(10,0.0).toFloat(),
                 row.optDouble(11,0.0).toFloat(),row.optDouble(12,0.0).toFloat(),row.optDouble(13,.15).toFloat()),Easing.valueOf(row.getString(6)))
-        },obj.optString("source"),obj.optString("parent"),obj.optBoolean("visible",true),obj.optString("mask","None"))
+        },obj.optString("source"),obj.optString("parent"),obj.optBoolean("visible",true),obj.optString("mask","None"),obj.optString("titleEffect","Still"),obj.optInt("titleDuration",800),obj.optInt("titleDelay",0))
     },getInt("width"),getInt("height"),optBoolean("pingPong",false))
 }
 
@@ -86,14 +86,7 @@ internal fun drawMotion(canvas: Canvas, scene: MotionScene, time: Int, width: Fl
                 }
                 path.close();canvas.drawPath(path,paint)
             }
-            "Text" -> {
-                paint.typeface = Typeface.DEFAULT_BOLD
-                paint.textSize = unit*.12f
-                paint.textAlign = Paint.Align.CENTER
-                val lines = layer.text.lines()
-                val spacing = paint.textSize*1.18f
-                lines.forEachIndexed { index,line -> canvas.drawText(line,0f,(index-(lines.size-1)/2f)*spacing-(paint.ascent()+paint.descent())/2,paint) }
-            }
+            "Text" -> drawMotionTitle(canvas,layer,time,unit,paint)
         }
         canvas.restoreToCount(save)
     }

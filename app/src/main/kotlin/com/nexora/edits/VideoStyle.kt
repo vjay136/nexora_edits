@@ -62,10 +62,13 @@ internal fun readVideoOutput(json: JSONObject?): VideoOutput {
 }
 
 internal fun VideoOverlay.document() = JSONObject().put("source", source).put("duration", durationMs)
+    .put("placement", placement.name).put("x", centerX.toDouble()).put("y", centerY.toDouble()).put("angle", angle.toDouble())
     .put("scale", scale.toDouble()).put("left", left).put("bottom", bottom).put("visible", visible)
     .put("opacity", opacity.toDouble()).put("name", name).put("locked", locked).put("imageMime", imageMime).put("in", inMs).put("out", outMs)
 
 internal fun readVideoOverlay(json: JSONObject) = VideoOverlay(json.getString("source"), json.getLong("duration"),
     json.getDouble("scale").toFloat(), json.optBoolean("left"), json.optBoolean("bottom"),
     json.optBoolean("visible", true), json.optDouble("opacity", 1.0).toFloat(), json.optString("name", "Overlay"),
-    json.optBoolean("locked"), json.optLong("in"), json.optLong("out", Long.MAX_VALUE), json.optString("imageMime").takeIf { it.isNotBlank() })
+    json.optBoolean("locked"), json.optLong("in"), json.optLong("out", Long.MAX_VALUE), json.optString("imageMime").takeIf { it.isNotBlank() },
+    LayerPlacement.entries.firstOrNull { it.name == json.optString("placement") } ?: LayerPlacement.CORNER,
+    json.optDouble("x", .5).toFloat(), json.optDouble("y", .5).toFloat(), json.optDouble("angle", 0.0).toFloat())

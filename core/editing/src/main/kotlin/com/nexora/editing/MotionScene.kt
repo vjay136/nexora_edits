@@ -10,9 +10,12 @@ data class Pose(val x: Float=.5f,val y: Float=.5f,val scale: Float=1f,val angle:
 }
 enum class Easing { Linear, EaseIn, EaseOut, Smooth }
 data class MotionKey(val timeMs: Int,val pose: Pose,val easing: Easing=Easing.Linear)
+val titleEffects=listOf("Still","Fade","Slide","Zoom","Bounce","Typewriter","Pop","Word by word","Karaoke","Wipe","Neon flicker","Glitch","Wave","Elastic")
+
 data class MotionLayer(val id:String,val kind:String,val text:String="",val color:Int=0xffc6b7ff.toInt(),
-    val keys:List<MotionKey> = listOf(MotionKey(0,Pose())), val source:String="", val parentId:String="", val visible:Boolean=true, val mask:String="None") {
-    init {require(mask in listOf("None","Circle","Box"));require(kind in listOf("Circle","Rectangle","Text","Image","GIF","Star","Arrow","Heart","Frame") && keys.isNotEmpty() && keys.first().timeMs>=0)
+    val keys:List<MotionKey> = listOf(MotionKey(0,Pose())), val source:String="", val parentId:String="", val visible:Boolean=true, val mask:String="None",
+    val titleEffect:String="Still",val titleDuration:Int=800,val titleDelay:Int=0) {
+    init {require(titleEffect in titleEffects && titleDuration in 50..30000 && titleDelay in 0..30000);require(mask in listOf("None","Circle","Box"));require(kind in listOf("Circle","Rectangle","Text","Image","GIF","Star","Arrow","Heart","Frame") && keys.isNotEmpty() && keys.first().timeMs>=0)
         require(keys.zipWithNext().all { (a,b)->a.timeMs<b.timeMs })}
     fun at(time:Int):Pose {
         val index=keys.indexOfFirst {it.timeMs>time}

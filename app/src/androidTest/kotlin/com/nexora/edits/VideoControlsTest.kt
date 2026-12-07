@@ -106,6 +106,11 @@ class VideoControlsTest {
         click("Locked")
         click("Send backward")
         ui.runOnIdle { assertEquals(listOf("Lower", "Upper"), state.value.map { it.name }) }
+        click("Free position")
+        ui.onNodeWithTag("overlay-position").performScrollTo().performTouchInput { click(Offset(width * .25f, height * .75f)) }
+        ui.runOnIdle { assertEquals(.25f, state.value[1].centerX, .02f); assertEquals(.75f, state.value[1].centerY, .02f) }
+        click("Stacked")
+        ui.runOnIdle { assertEquals(LayerPlacement.STACK, state.value[1].placement) }
         click("Move down")
         ui.runOnIdle { assertTrue(state.value[1].bottom) }
         click("Remove overlay")

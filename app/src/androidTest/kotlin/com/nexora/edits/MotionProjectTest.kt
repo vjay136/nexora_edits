@@ -16,6 +16,26 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class MotionProjectTest {
+    @Test fun titlePresetsPersistAndRenderDistinctFramesAfterTheirDelay() {
+        fun pixels(scene:MotionScene,time:Int):List<Int> {
+            val bitmap=Bitmap.createBitmap(180,100,Bitmap.Config.ARGB_8888)
+            return try {
+                drawMotion(Canvas(bitmap),scene,time,180f,100f)
+                IntArray(18000).also {bitmap.getPixels(it,0,180,0,0,180,100)}.toList()
+            } finally {bitmap.recycle()}
+        }
+        for(effect in titleEffects.filter {it!="Still"}) {
+            val title=MotionLayer("t","Text","Next chapter",titleEffect=effect,titleDelay=150,titleDuration=1000)
+            val scene=MotionScene(layers=listOf(title))
+            val restored=scene.encodeMotion().decodeMotion()
+            assertEquals(scene,restored)
+            assertTrue(effect,pixels(restored,0).all {it==scene.background})
+            val final=pixels(restored,1400)
+            assertTrue(effect,final.any {it!=scene.background})
+            assertNotEquals(effect,pixels(restored,530),final)
+        }
+    }
+
     @Test fun animatedMaskAndIndependentScaleMatchStoredScenePixels() {
         val red=android.graphics.Color.RED
         val pose=Pose(stretchX=2f,maskX=-.08f,maskSize=.04f)

@@ -41,6 +41,54 @@ class VideoRenderTest {
         } finally { if (done.count > 0) instrumentation.runOnMainSync { engine?.cancel() } }
     }
 
+    @Test fun splitScreensAndFreePlacementRenderAtTheirRequestedPositions() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val files = mutableListOf<File>()
+        fun image(color: Int): File {
+            val f = File.createTempFile("split-input", ".png", context.cacheDir).also(files::add)
+            val bitmap = Bitmap.createBitmap(160, 90, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(color)
+            try { f.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) } } finally { bitmap.recycle() }
+            return f
+        }
+        try {
+            val base = readClip(context, Uri.fromFile(image(Color.RED))).copy(endMs = 900)
+            val layer = VideoOverlay(Uri.fromFile(image(Color.BLUE)).toString(), 900, inMs = 200, outMs = 700, imageMime = "image/png")
+            for (mode in listOf(LayerPlacement.SIDE, LayerPlacement.STACK, LayerPlacement.FREE)) {
+                val overlay = layer.copy(placement = mode, centerX = .75f, centerY = .75f, bottom = true, angle = 90f)
+                val project = Project(title = "Layout ${mode.label}", clips = listOf(base), overlays = listOf(overlay))
+                assertEquals(project, Projects(context).decodeLocal(Projects(context).document(project)))
+                val file = File(context.cacheDir, "layout-${System.nanoTime()}.mp4").also(files::add)
+                encode(project, file)
+                val reader = MediaMetadataRetriever()
+                try {
+                    reader.setDataSource(file.absolutePath)
+                    fun sample(frame: Bitmap, x: Float, y: Float) =
+                        frame.getPixel((frame.width * x).toInt(), (frame.height * y).toInt())
+                    fun red(c: Int) = Color.red(c) > 170 && Color.blue(c) < 65
+                    fun blue(c: Int) = Color.blue(c) > 170 && Color.red(c) < 65
+                    val frame = requireNotNull(reader.getFrameAtTime(450000, MediaMetadataRetriever.OPTION_CLOSEST))
+                    val (x,y) = when (mode) {
+                        LayerPlacement.SIDE -> .75f to .5f
+                        LayerPlacement.STACK -> .5f to .75f
+                        else -> .75f to .75f
+                    }
+                    try {
+                        assertTrue("Overlay missing at $mode $x,$y", blue(sample(frame,x,y)))
+                        assertTrue("Base missing at $mode", red(sample(frame,1-x,1-y)))
+                        if (mode == LayerPlacement.FREE) {
+                            // Rotating this rectangular foreground creates a tall rather than a wide patch.
+                            assertTrue(blue(sample(frame, x, .52f)))
+                            assertTrue(red(sample(frame, .60f, y)))
+                        }
+                    } finally { frame.recycle() }
+                    val late = requireNotNull(reader.getFrameAtTime(800000, MediaMetadataRetriever.OPTION_CLOSEST))
+                    try { assertTrue("Timed layout did not restore the base", red(sample(late, x, y))) } finally { late.recycle() }
+                } finally { reader.release() }
+            }
+        } finally { files.forEach { it.delete() } }
+    }
+
     @Test fun directionalWipesRevealFixedPixelsWhilePushesMoveIncomingPixels() = kotlinx.coroutines.runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val files = mutableListOf<File>()

@@ -39,7 +39,24 @@ internal fun VideoLayersPanel(layers: List<VideoOverlay>, duration: Long, pick: 
         TextButton({ move(index - 1) }, enabled = index > 0) { Text("Bring forward") }
         TextButton({ move(index + 1) }, enabled = index < layers.lastIndex) { Text("Send backward") }
     }
-    LayerSlider("Overlay size", layer.scale, .15f..0.8f) { edit(layer.copy(scale = it)) }
+    Text("Layout", style = MaterialTheme.typography.titleSmall)
+    val otherSplit = layers.withIndex().firstOrNull { (i, value) -> i != index && value.placement.split }
+    VideoActions {
+        LayerPlacement.entries.forEach { mode ->
+            FilterChip(layer.placement == mode, { edit(layer.copy(placement = mode)) }, { Text(mode.label) },
+                enabled = !mode.split || otherSplit == null)
+        }
+    }
+    if (otherSplit != null) Text("Split view uses ${otherSplit.value.name}.")
+    if (layer.placement == LayerPlacement.FREE) {
+        VideoPositionPad(layer.centerX, layer.centerY) { x, y -> edit(layer.copy(centerX = x, centerY = y)) }
+        LayerSlider("Position X", layer.centerX, 0f..1f) { edit(layer.copy(centerX = it)) }
+        LayerSlider("Position Y", layer.centerY, 0f..1f) { edit(layer.copy(centerY = it)) }
+    }
+    if (!layer.placement.split) {
+        LayerSlider("Overlay size", layer.scale, .15f..0.8f) { edit(layer.copy(scale = it)) }
+        LayerSlider("Rotation · degrees", layer.angle, -180f..180f) { edit(layer.copy(angle = it)) }
+    }
     LayerSlider("Overlay opacity", layer.opacity, 0f..1f) { edit(layer.copy(opacity = it)) }
     if (duration > 1) {
         val end = layer.outMs.coerceAtMost(duration)
@@ -54,8 +71,8 @@ internal fun VideoLayersPanel(layers: List<VideoOverlay>, duration: Long, pick: 
         }
     }
     VideoActions {
-        TextButton({ edit(layer.copy(left = !layer.left)) }) { Text(if (layer.left) "Move right" else "Move left") }
-        TextButton({ edit(layer.copy(bottom = !layer.bottom)) }) { Text(if (layer.bottom) "Move up" else "Move down") }
+        if (layer.placement in listOf(LayerPlacement.CORNER, LayerPlacement.SIDE)) TextButton({ edit(layer.copy(left = !layer.left)) }) { Text(if (layer.left) "Move right" else "Move left") }
+        if (layer.placement in listOf(LayerPlacement.CORNER, LayerPlacement.STACK)) TextButton({ edit(layer.copy(bottom = !layer.bottom)) }) { Text(if (layer.bottom) "Move up" else "Move down") }
         TextButton({ pick(index, layer.imageMime != null) }) { Text("Replace overlay") }
         TextButton({ save(layers.filterIndexed { i, _ -> i != index }) }) { Text("Remove overlay") }
     }

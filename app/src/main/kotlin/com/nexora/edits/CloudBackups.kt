@@ -67,7 +67,7 @@ internal class CloudBackups(private val context:Context,private val projects:Clo
         return request(owner,"POST","list/project-assets",send={conn->
             conn.doOutput=true;conn.setRequestProperty("Content-Type","application/json")
             val body=JSONObject().put("prefix","$owner/backups").put("limit",21).put("offset",offset)
-                .put("sortBy",JSONObject().put("column","name").put("order","asc"))
+                .put("sortBy",JSONObject().put("column","created_at").put("order","desc"))
             conn.outputStream.use {it.write(body.toString().toByteArray())}
         }) { input->
             val rows=JSONArray(input.bufferedReader().readText())
