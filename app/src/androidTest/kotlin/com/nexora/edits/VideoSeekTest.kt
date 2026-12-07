@@ -19,7 +19,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
-import java.util.concurrent.atomic.AtomicLong
 
 @RunWith(AndroidJUnit4::class)
 class VideoSeekTest {
@@ -33,11 +32,9 @@ class VideoSeekTest {
         val clip = readClip(context, Uri.fromFile(file))
         val project = Project(title = "Transport QA", clips = listOf(clip))
         val meter = PreviewMeter()
-        val frames = AtomicLong(-1)
         lateinit var player: ExoPlayer
         instrumentation.runOnMainSync {
             player = previewPlayer(context, project, meter) as ExoPlayer
-            player.setVideoFrameMetadataListener { pts, _, _, _ -> frames.set(pts) }
         }
         try {
             ui.setContent {
@@ -47,9 +44,17 @@ class VideoSeekTest {
                     VideoTransport(player, meter, listOf(clip))
                 }
             }
+            fun awaitFrame(label: String, timeout: Long = 8000L, condition: () -> Boolean) {
+                try {
+                    ui.waitUntil(timeout, condition)
+                } catch (error: androidx.compose.ui.test.ComposeTimeoutException) {
+                    val position = ui.runOnIdle { player.currentPosition }
+                    throw AssertionError("$label: player=$position ms, displayed=${meter.displayedFrameUs} us", error)
+                }
+            }
             ui.runOnIdle { player.prepare() }
-            ui.waitUntil(15_000) { frames.get() >= 0L }
-            val initialFrame = frames.get()
+            awaitFrame("first frame", 15_000) { meter.displayedFrameUs >= 0L }
+            val initialFrame = meter.displayedFrameUs
             val scrubber = ui.onNodeWithTag("video-scrubber")
             scrubber.performTouchInput {
                 down(Offset(2f, centerY))
@@ -58,18 +63,19 @@ class VideoSeekTest {
             }
             // Finger remains down. A timestamp from the video renderer proves an actual decoded
             // frame reached the surface before the gesture finished.
-            ui.waitUntil(8_000) { ui.runOnIdle { player.currentPosition } > 500L }
-            ui.waitUntil(8_000) { frames.get() > initialFrame + 400_000 }
+            awaitFrame("drag changed player position") { ui.runOnIdle { player.currentPosition } > 500L }
+            awaitFrame("intermediate drag frame") { meter.displayedFrameUs > initialFrame + 400_000 }
             scrubber.performTouchInput { moveTo(Offset(width * .72f, centerY), delayMillis = 120); up() }
-            ui.waitUntil(8_000) { frames.get() > initialFrame + 1_100_000 }
-            val origin = ui.runOnIdle { player.currentPosition }
-            val expected = requireNotNull(adjacentFrame(context, listOf(clip), origin, true))
-            ui.onNodeWithContentDescription("Next frame").performClick()
-            ui.waitUntil(8_000) { ui.runOnIdle { player.currentPosition == expected } }
-            val previous = requireNotNull(adjacentFrame(context, listOf(clip), expected, false))
-            ui.onNodeWithContentDescription("Previous frame").performClick()
-            ui.waitUntil(8_000) { ui.runOnIdle { player.currentPosition == previous } }
-            assertTrue("24 fps step duration", expected - previous in 40L..43L)
+            awaitFrame("released drag frame") { meter.displayedFrameUs >= initialFrame + 1_400_000 }
+            val originUs = meter.displayedFrameUs
+            val expected = requireNotNull(adjacentFrame(context, listOf(clip), originUs / 1000, true))
+            ui.onNodeWithContentDescription("Next frame").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            awaitFrame("next frame after $originUs, expected $expected ms") { meter.displayedFrameUs > originUs + 20_000 }
+            val actualUs = meter.displayedFrameUs
+            assertTrue("Next frame PTS $actualUs, expected $expected ms", kotlin.math.abs(actualUs / 1000 - expected) <= 1)
+            assertTrue("24 fps frame interval", actualUs - originUs in 40_000L..43_000L)
+            ui.onNodeWithContentDescription("Previous frame").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            awaitFrame("previous frame, expected $originUs us") { kotlin.math.abs(meter.displayedFrameUs - originUs) < 1000L }
         } finally {
             instrumentation.runOnMainSync { player.release() }
             file.delete()

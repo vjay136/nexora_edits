@@ -32,6 +32,14 @@ internal class PreviewMeter : TeeAudioProcessor.AudioBufferSink {
     @Volatile var peakRms = 0f
         private set
     @Volatile var status: String? = null
+    @Volatile var displayedFrameUs: Long = -1
+        private set
+
+    fun observeFrames(player: ExoPlayer, sourceStartMs: Long) {
+        player.setVideoFrameMetadataListener { pts, _, _, _ ->
+            displayedFrameUs = (pts - sourceStartMs * 1000).coerceAtLeast(0)
+        }
+    }
     private var format = C.ENCODING_INVALID
 
     override fun flush(sampleRateHz: Int, channelCount: Int, encoding: Int) {
@@ -69,6 +77,7 @@ internal fun previewPlayer(context: Context, project: Project, meter: PreviewMet
             setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT)
             setAudioAttributes(AudioAttributes.DEFAULT, true)
         }
+        meter.observeFrames(exo, if (project.overlay == null) single?.startMs ?: 0L else 0L)
         if (project.overlay != null && project.clips.isNotEmpty()) return OverlayPreview(context, project, exo, meter)
         if (single != null) {
             exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()

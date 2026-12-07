@@ -40,7 +40,7 @@ internal fun adjacentFrame(context: Context, clips: List<Clip>, positionMs: Long
             while (extractor.sampleTime >= 0 && scanned++ < 8192) {
                 val pts = extractor.sampleTime
                 // Android seeks at millisecond resolution. Do not choose the current frame again.
-                val represented = (pts + 500) / 1000
+                val represented = pts / 1000
                 if (pts >= clip.startMs * 1000 && pts < clip.endMs * 1000) {
                     if (forward && represented > anchor / 1000 && (best == null || pts < best)) best = pts
                     if (!forward && represented < anchor / 1000 && (best == null || pts > best)) best = pts
@@ -51,7 +51,7 @@ internal fun adjacentFrame(context: Context, clips: List<Clip>, positionMs: Long
             }
             best
         } finally { extractor.release() }
-        if (candidate != null) return (offset + (candidate + 500) / 1000 - clip.startMs).coerceIn(0, total - 1)
+        if (candidate != null) return (offset + candidate / 1000 - clip.startMs).coerceIn(0, total - 1)
         if (forward) { offset += clip.lengthMs; index++ } else { index--; if (index >= 0) offset -= clips[index].lengthMs }
     }
     return null

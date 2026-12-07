@@ -96,7 +96,11 @@ internal fun VideoTransport(player: Player, meter: PreviewMeter, clips: List<Cli
     var scrub by remember(player) { mutableStateOf<Float?>(null) }
     fun step(forward: Boolean) {
         player.pause()
-        val origin = player.currentPosition
+        val currentMs = player.currentPosition
+        val displayedUs = meter.displayedFrameUs
+        val origin = if (displayedUs >= 0 && kotlin.math.abs(displayedUs / 1000 - currentMs) <= 250L) {
+            displayedUs / 1000
+        } else currentMs
         stepJob?.cancel()
         stepJob = scope.launch {
             try {
