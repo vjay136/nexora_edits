@@ -41,6 +41,44 @@ class VideoRenderTest {
         } finally { if (done.count > 0) instrumentation.runOnMainSync { engine?.cancel() } }
     }
 
+    @Test fun remappedAudioAndVideoFollowTheSameEditedClock() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val source = File.createTempFile("remap-source", ".mp4", context.cacheDir)
+        val output = File(context.cacheDir, "remapped-${System.nanoTime()}.mp4")
+        try {
+            instrumentation.context.assets.open("timeline.mp4").use { input -> source.outputStream().use { input.copyTo(it) } }
+            val clip = readClip(context, Uri.fromFile(source)).copy(style = ClipStyle(speed = .5f,
+                speedPoints = listOf(SpeedPoint(500, 2f), SpeedPoint(1100, .8f, true)),
+                motion = listOf(MotionPoint(0, Transform(opacity = 0f)), MotionPoint(490, Transform(opacity = 0f)),
+                    MotionPoint(530, Transform()))))
+            val project = Project(title = "Speed curve QA", clips = listOf(clip))
+            assertEquals(project, Projects(context).decodeLocal(Projects(context).document(project)))
+            assertTrue("Remapped preview is silent", measurePreview(project) > .008f)
+            encode(project, output)
+            val reader = MediaMetadataRetriever()
+            try {
+                reader.setDataSource(output.absolutePath)
+                assertEquals(clip.lengthMs.toDouble(), reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toDouble(), 130.0)
+                fun peakAt(ms: Long): Int {
+                    val frame = requireNotNull(reader.getFrameAtTime(ms * 1000, MediaMetadataRetriever.OPTION_CLOSEST))
+                    try {
+                        var peak = 0
+                        for (x in 0 until frame.width step 4) for (y in 0 until frame.height step 4) {
+                            val pixel = frame.getPixel(x, y)
+                            peak = maxOf(peak, Color.red(pixel), Color.green(pixel), Color.blue(pixel))
+                        }
+                        return peak
+                    } finally { frame.recycle() }
+                }
+                assertTrue("Slow section ended too early", peakAt(780) < 28)
+                assertTrue("Accelerated section did not become visible", peakAt(1250) > 140)
+                assertTrue("Remapped MP4 audio is silent", measurePreview(Project(title = "Speed curve export QA",
+                    clips = listOf(readClip(context, Uri.fromFile(output))))) > .008f)
+            } finally { reader.release() }
+        } finally { source.delete(); output.delete() }
+    }
+
     @Test fun mixedStillsAndVideoExportWithFreezeAndSourceAudio() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

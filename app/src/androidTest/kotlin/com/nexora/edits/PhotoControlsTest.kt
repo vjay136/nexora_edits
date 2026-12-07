@@ -96,6 +96,14 @@ class PhotoControlsTest {
             ui.runOnIdle { assertEquals(1,project.value.adjustments.retouch.size) }
             brushCanvas.performTouchInput { click(center+androidx.compose.ui.geometry.Offset(10f,0f)) }
             ui.runOnIdle { assertEquals(.5f,project.value.adjustments.retouch.last().anchor!!.x,.02f) }
+            click("Erase")
+            brushCanvas.performTouchInput {swipe(center,center+androidx.compose.ui.geometry.Offset(12f,0f))}
+            ui.runOnIdle { assertEquals(com.nexora.editing.BrushMode.Erase, project.value.adjustments.retouch.last().mode) }
+            click("Restore")
+            brushCanvas.performTouchInput {click(center)}
+            ui.runOnIdle { assertEquals(com.nexora.editing.BrushMode.Restore,project.value.adjustments.retouch.last().mode) }
+            click("Undo")
+            ui.runOnIdle { assertEquals(com.nexora.editing.BrushMode.Erase,project.value.adjustments.retouch.last().mode) }
             click("Transform")
             click("Rotate 90°")
             ui.runOnIdle { assertEquals(90, project.value.adjustments.rotation) }

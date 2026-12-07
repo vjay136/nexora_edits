@@ -43,6 +43,8 @@ internal fun renderRetouch(source: Bitmap, strokes: List<RetouchStroke>): Bitmap
     if (strokes.isEmpty()) return source
     val result = checkNotNull(source.copy(Bitmap.Config.ARGB_8888, true))
     val canvas = Canvas(result)
+    var mask: Bitmap? = null
+    var maskCanvas: Canvas? = null
     for (s in strokes) {
         if (s.points.isEmpty() || s.strength <= 0f) continue
         val w = result.width.toFloat()
@@ -60,12 +62,21 @@ internal fun renderRetouch(source: Bitmap, strokes: List<RetouchStroke>): Bitmap
             strokeWidth = 2*radius
             maskFilter = BlurMaskFilter(max(.2f, radius*.16f), BlurMaskFilter.Blur.NORMAL)
             color = if (s.mode == BrushMode.Dodge) Color.WHITE else Color.BLACK
-            alpha = (255*s.strength*(if (s.mode == BrushMode.Clone) 1f else .65f)).roundToInt()
+            alpha = (255*s.strength*(if (s.mode == BrushMode.Dodge || s.mode == BrushMode.Burn) .65f else 1f)).roundToInt()
             blendMode = BlendMode.SRC_ATOP
         }
+        val target = if (s.mode == BrushMode.Erase || s.mode == BrushMode.Restore) {
+            if (maskCanvas == null) {
+                mask = Bitmap.createBitmap(result.width, result.height, Bitmap.Config.ALPHA_8)
+                mask.eraseColor(Color.WHITE)
+                maskCanvas = Canvas(mask)
+            }
+            paint.blendMode = if (s.mode == BrushMode.Erase) BlendMode.DST_OUT else BlendMode.SRC_OVER
+            maskCanvas
+        } else canvas
         var sample: Bitmap? = null
-        if (s.mode == BrushMode.Clone) {
-            val anchor = s.anchor ?: continue
+        if (s.mode == BrushMode.Clone || s.mode == BrushMode.Desaturate) {
+            val anchor = if(s.mode == BrushMode.Clone) s.anchor ?: continue else head
             val dx = (anchor.x-head.x)*w
             val dy = (anchor.y-head.y)*h
             val margin = radius*2+2f
@@ -79,12 +90,23 @@ internal fun renderRetouch(source: Bitmap, strokes: List<RetouchStroke>): Bitmap
             paint.shader = BitmapShader(sample, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
                 setLocalMatrix(Matrix().apply { setTranslate(left-dx,top-dy) })
             }
+            if (s.mode == BrushMode.Desaturate) {
+                paint.alpha = 255
+                paint.blendMode = BlendMode.SRC
+                paint.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1f-s.strength) })
+            }
         }
         if (s.points.size == 1) {
             paint.style = Paint.Style.FILL
-            canvas.drawCircle(head.x*w, head.y*h, radius, paint)
-        } else canvas.drawPath(path,paint)
+            target.drawCircle(head.x*w, head.y*h, radius, paint)
+        } else target.drawPath(path,paint)
         sample?.recycle()
+    }
+    mask?.let { coverage ->
+        // Reveal restores the edited source, retaining both its original alpha and the retouch beneath the mask.
+        val bounds = Rect(0, 0, result.width, result.height)
+        canvas.drawBitmap(coverage, bounds, bounds, Paint().apply { blendMode = BlendMode.DST_IN })
+        coverage.recycle()
     }
     return result
 }

@@ -11,8 +11,8 @@ android {
         minSdk = 29
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 5
-        versionName = "0.4.0"
+        versionCode = 6
+        versionName = "0.5.0"
         fun setting(name: String) = providers.environmentVariable(name).orElse(providers.gradleProperty(name)).orNull.orEmpty()
         val url = setting("SUPABASE_URL").ifBlank { "https://fjxoaibaoenbigncqtxr.supabase.co" }
         val key = setting("SUPABASE_PUBLISHABLE_KEY").ifBlank { "sb_publishable_j6dK2iYj16yTsknycBArxg_2wxSUytV" }
@@ -44,4 +44,3 @@ dependencies {
         implementation("androidx.media3:media3-$it:1.6.1")
     }
 }
-

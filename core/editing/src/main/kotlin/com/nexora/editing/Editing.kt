@@ -37,9 +37,10 @@ data class PhotoEdit(
     val lutName: String = "",
     val lutStrength: Float = 1f,
     val retouch: List<RetouchStroke> = emptyList(),
+    val raster: PhotoRaster = PhotoRaster(),
 )
 
-enum class BrushMode { Clone, Dodge, Burn }
+enum class BrushMode { Clone, Dodge, Burn, Desaturate, Erase, Restore }
 data class BrushPoint(val x: Float, val y: Float)
 data class RetouchStroke(val mode: BrushMode, val radius: Float, val strength: Float,
     val points: List<BrushPoint>, val anchor: BrushPoint? = null)
@@ -60,14 +61,18 @@ data class Clip(
     val hasAudio: Boolean = true,
     val style: ClipStyle = ClipStyle(),
     val imageMime: String? = null,
+    val children: List<Clip> = emptyList(),
+    val groupType: String = "Sequence",
 ) {
     init {
+        require(children.size <= 30 && groupType in listOf("Sequence", "Dissolve"))
         require(source.isNotBlank() && durationMs > 0 && startMs in 0 until endMs && endMs <= durationMs)
     }
 
-    val lengthMs get() = timelineOffset(endMs).coerceAtLeast(1)
-    fun sourceTime(offsetMs: Long) = (startMs + Math.round(offsetMs * style.speed.toDouble())).coerceIn(startMs, endMs)
-    fun timelineOffset(sourceMs: Long) = Math.round((sourceMs - startMs) / style.speed.toDouble())
+    val clock by lazy(LazyThreadSafetyMode.PUBLICATION) { ClipClock(startMs, endMs, style.speed, style.speedPoints) }
+    val lengthMs get() = clock.durationMs
+    fun sourceTime(offsetMs: Long) = clock.sourceAt(offsetMs)
+    fun timelineOffset(sourceMs: Long) = clock.outputAt(sourceMs)
 
     fun joinFollowing(next: Clip): Clip? {
         if (source != next.source || durationMs != next.durationMs || endMs != next.startMs) return null

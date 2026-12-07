@@ -92,6 +92,7 @@ internal class Projects(context: Context) {
                 .put("grade", edit.grade.toDocument())
                 .put("lutId",edit.lutId).put("lutName",edit.lutName).put("lutStrength",edit.lutStrength.toDouble())
                 .put("retouch", encodeRetouch(edit.retouch))
+                .put("raster", encodeRaster(edit.raster))
                 .put("layers", JSONArray(edit.layers.map { layer ->
                     JSONObject().put("type", layer.type).put("text", layer.text).put("source", layer.source)
                         .put("x", layer.x.toDouble()).put("y", layer.y.toDouble()).put("scale", layer.scale.toDouble())
@@ -107,14 +108,7 @@ internal class Projects(context: Context) {
                     .put("rack",track.rack.encode()).put("end",track.endMs).put("offset",track.offsetMs).put("fadeIn",track.fadeInMs).put("fadeOut",track.fadeOutMs)
                     .put("muted",track.muted).put("solo",track.solo).put("pan",track.pan.toDouble())
             }))
-            .put("clips", JSONArray(project.clips.map { clip ->
-                JSONObject().put("source", clip.source).put("duration", clip.durationMs)
-                    .put("start", clip.startMs).put("end", clip.endMs)
-                    .put("mute", clip.mute).put("saturation", clip.saturation.toDouble())
-                    .put("rotation", clip.rotation).put("title", clip.title)
-                    .put("titleAnimation", clip.titleAnimation).put("introMs", clip.introMs)
-                    .put("imageMime", clip.imageMime).put("style", clip.style.document()).put("hasAudio", clip.hasAudio).put("brightness", clip.brightness.toDouble()).put("contrast", clip.contrast.toDouble())
-            }))
+            .put("clips", JSONArray(project.clips.map { it.documentClip() }))
         return json
     }
 
@@ -158,7 +152,8 @@ internal class Projects(context: Context) {
         val incoming = decode(json)
         fun Project.sources(): Set<String> = buildSet {
             photo?.toString()?.let { add(it) }
-            clips.forEach { add(it.source) }
+            fun addClip(clip: Clip) { add(clip.source); clip.children.forEach(::addClip) }
+            clips.forEach(::addClip)
             audioTracks.forEach { add(it.source) }
             overlays.forEach { add(it.source) }
             motion?.layers?.forEach { layer -> if (layer.source.isNotBlank()) add(layer.source) }
@@ -205,6 +200,7 @@ internal class Projects(context: Context) {
                 decodeGrade(edit.optJSONObject("grade")),
                 edit.optString("lutId"), edit.optString("lutName"), edit.optDouble("lutStrength",1.0).toFloat().coerceIn(0f,1f),
                 decodeRetouch(edit.optJSONArray("retouch")),
+                decodeRaster(edit.optJSONObject("raster")),
             ),
             overlays = json.optJSONArray("overlays")?.let { layers ->
                 require(layers.length() <= 4)
@@ -217,15 +213,7 @@ internal class Projects(context: Context) {
                         track.getDouble("volume").toFloat(), track.getLong("start"),track.optBoolean("muted"),track.optBoolean("solo"),track.optDouble("pan",0.0).toFloat(),track.optLong("end",track.getLong("duration")), track.optLong("offset"),track.optLong("fadeIn"),track.optLong("fadeOut"),readRack(track.optJSONObject("rack")))
                 }
             }.orEmpty(),
-            clips = List(clips.length()) { index ->
-                val clip = clips.getJSONObject(index)
-                Clip(clip.getString("source"), clip.getLong("duration"), clip.getLong("start"),
-                    clip.getLong("end"), clip.getBoolean("mute"), clip.getDouble("saturation").toFloat(),
-                    clip.optInt("rotation"), clip.optString("title"), clip.optString("titleAnimation", "Still"),
-                    clip.optLong("introMs", 700), clip.optDouble("brightness", 0.0).toFloat(), clip.optDouble("contrast", 0.0).toFloat(),
-                    clip.optBoolean("hasAudio", true), readClipStyle(clip.optJSONObject("style")),
-                    clip.optString("imageMime").takeIf { it.isNotBlank() })
-            },
+            clips = List(clips.length()) { readDocumentClip(clips.getJSONObject(it)) },
         )
     }
 }

@@ -14,6 +14,26 @@ import org.junit.runner.RunWith
 class PhotoRetouchTest {
     private val clone = RetouchStroke(BrushMode.Clone,.09f,1f,listOf(BrushPoint(.75f,.5f)), BrushPoint(.25f,.5f))
     private val dodge = RetouchStroke(BrushMode.Dodge,.08f,1f,listOf(BrushPoint(.2f,.7f),BrushPoint(.8f,.7f)))
+    private val erase = RetouchStroke(BrushMode.Erase,.15f,1f,listOf(BrushPoint(.3f,.5f),BrushPoint(.7f,.5f)))
+    private val restore = erase.copy(mode=BrushMode.Restore,radius=.06f,points=listOf(BrushPoint(.5f,.5f)))
+
+    @Test fun maskStrengthAndRestorePreserveOriginalAlphaAndUnderlyingColorEdits() {
+        val input=Bitmap.createBitmap(180,120,Bitmap.Config.ARGB_8888)
+        val translucent=Color.argb(180,200,30,40)
+        input.eraseColor(translucent)
+        val gray=erase.copy(mode=BrushMode.Desaturate)
+        val partial=renderRetouch(input,listOf(erase.copy(strength=.5f)))
+        val result=renderRetouch(input,listOf(erase,gray,restore))
+        try {
+            assertTrue(Color.alpha(partial.getPixel(90,60)) in 87..93)
+            assertEquals(0, Color.alpha(result.getPixel(60,60)))
+            val recovered=result.getPixel(90,60)
+            assertTrue(Color.alpha(recovered) in 178..181)
+            assertTrue(kotlin.math.abs(Color.red(recovered)-Color.green(recovered))<5)
+            assertEquals(input.getPixel(20,20),result.getPixel(20,20))
+            assertTrue(Color.red(input.getPixel(90,60))>190)
+        } finally {partial.recycle();result.recycle();input.recycle()}
+    }
 
     @Test fun cloneDodgeAndBurnUseNormalizedSourceCoordinatesAcrossResolutions() {
         for(scale in listOf(1,3)) {
@@ -40,7 +60,7 @@ class PhotoRetouchTest {
         Canvas(bitmap).drawRect(0f,0f,60f,80f,Paint().apply{color=Color.RED})
         input.outputStream().use {check(bitmap.compress(Bitmap.CompressFormat.PNG,100,it))}
         val original=input.readBytes()
-        val edit=PhotoEdit(retouch=listOf(clone,dodge),rotation=90,flipped=true,crop=.85f)
+        val edit=PhotoEdit(retouch=listOf(clone,dodge,erase,restore),rotation=90,flipped=true,crop=.85f)
         val project=Project(title="Retouch QA",photo=Uri.fromFile(input),adjustments=edit)
         val store=Projects(context)
         try {

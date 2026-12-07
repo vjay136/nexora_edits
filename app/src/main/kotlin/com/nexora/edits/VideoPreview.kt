@@ -93,7 +93,7 @@ internal fun previewPlayer(context: Context, project: Project, meter: PreviewMet
     val single = project.clips.singleOrNull()
     val renderPreview = project.audioTracks.any {it.rack!=com.nexora.editing.AudioRack() || it.offsetMs>0 || it.fadeInMs>0 || it.fadeOutMs>0} || project.overlays.any { it.visible } || project.clips.any {
         it.imageMime != null || it.style.entrance.kind != com.nexora.editing.CutTransition.NONE || it.style.exit.kind != com.nexora.editing.CutTransition.NONE ||
-            it.style.motion.isNotEmpty() || it.style.speed != 1f || it.style.gain != 1f
+            it.style.motion.isNotEmpty() || it.style.speedPoints.isNotEmpty() || it.style.speed != 1f || it.style.gain != 1f
     }
     if ((single != null && project.audioTracks.isEmpty()) || renderPreview) {
         val renderers = object : DefaultRenderersFactory(context) {

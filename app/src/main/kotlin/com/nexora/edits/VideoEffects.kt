@@ -33,6 +33,7 @@ internal fun availableEncoders(): Map<String, String> {
 }
 
 internal fun Clip.styledEffects(): List<Effect> = buildList {
+    addAll(style.effects.filter {it.enabled && it.amount>0f}.map {StudioShader(it)})
     when (style.look) {
         "Negative" -> add(RgbFilter.createInvertedFilter())
         "Soft focus" -> add(GaussianBlur(2.5f))
@@ -85,7 +86,7 @@ internal fun Clip.styledEffects(): List<Effect> = buildList {
 }
 
 internal fun Clip.audioEffects(): List<AudioProcessor> = buildList {
-    if (style.speed != 1f) add(SonicAudioProcessor().apply { setSpeed(style.speed) })
+    if (style.speedPoints.isEmpty() && style.speed != 1f) add(SonicAudioProcessor().apply { setSpeed(style.speed) })
     if (style.gain != 1f) add(ChannelMixingAudioProcessor().apply {
         for (channels in 1..8) {
             val matrix = FloatArray(channels * channels)

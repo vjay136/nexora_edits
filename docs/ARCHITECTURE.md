@@ -15,9 +15,9 @@ Picker grants allow the app to reopen selected documents. A committed edit chang
 
 ### Cloud revisions for the Pro milestone
 
-The pending development migration accepts `motion` alongside `photo` and `video`, records a baseline for existing projects, and captures changed title, kind and document rows on save. Previously stored snapshots retain their original content. Client roles may read their own revisions. The database inserts revisions and prevents client edits to history. Restoring a prior snapshot appends a revision when it changes the current document.
+The deployed project-history migration accepts `motion` alongside `photo` and `video`, records a baseline for existing projects, and captures changed title, kind and document rows on save. Previously stored snapshots retain their original content. Client roles may read their own revisions. The database inserts revisions and prevents client edits to history. Restoring a prior snapshot appends a revision when it changes the current document.
 
-`save_studio_project_revision` accepts an expected revision. Use zero to create, or the latest known revision to update. A stale write returns HTTP 409. `restore_studio_project_revision` requires both a target and an expected revision. The older `save_studio_project` entry point remains compatible and acquires automatic history after migration, but cannot guard a caller against stale overwrites. The Pro migration is local until separately deployed. Earlier hosted schema versions reject motion projects.
+`save_studio_project_revision` accepts an expected revision. Use zero to create, or the latest known revision to update. A stale write returns HTTP 409. `restore_studio_project_revision` requires both a target and an expected revision. The older `save_studio_project` entry point remains compatible and acquires automatic history after migration, but cannot guard a caller against stale overwrites. The hosted Nexora Edits project runs the Pro migration. Earlier hosted schema versions reject motion projects.
 
 ### Architectural tradeoffs
 

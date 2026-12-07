@@ -71,6 +71,7 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(key(tab) { rememberScrollState() })
                 .padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 when (tab) {
+                    "Effects" -> PhotoEffectsPanel(edit, { edit=it }, ::save)
                     "Retouch" -> RetouchPanel(brush, undo, redo, canUndo, canRedo)
                     "Adjust" -> {
                         var group by rememberSaveable { mutableStateOf("Basic") }

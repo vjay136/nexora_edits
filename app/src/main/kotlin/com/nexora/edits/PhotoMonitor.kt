@@ -37,7 +37,7 @@ import kotlinx.coroutines.withContext
 
 private val photoTools = linkedMapOf("Adjust" to R.drawable.studio_adjust, "Transform" to R.drawable.studio_transform,
     "Text" to R.drawable.studio_text, "Layers" to R.drawable.studio_layers, "AI" to R.drawable.studio_ai,
-    "Retouch" to R.drawable.studio_retouch, "Export" to R.drawable.studio_export)
+    "Retouch" to R.drawable.studio_retouch, "Effects" to R.drawable.studio_adjust, "Export" to R.drawable.studio_export)
 
 @Composable
 internal fun PhotoDock(selected: String, choose: (String) -> Unit) {

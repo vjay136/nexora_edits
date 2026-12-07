@@ -50,6 +50,7 @@ data class TransitionEdge(val kind: CutTransition = CutTransition.NONE, val dura
 }
 
 data class ClipStyle(
+    val effects:List<StudioEffect> = emptyList(),
     val motion: List<MotionPoint> = emptyList(),
     val subtitles: List<Subtitle> = emptyList(),
     val markers: List<Long> = emptyList(),
@@ -58,6 +59,7 @@ data class ClipStyle(
     val flipX: Boolean = false,
     val flipY: Boolean = false,
     val speed: Float = 1f,
+    val speedPoints: List<SpeedPoint> = emptyList(),
     val entrance: TransitionEdge = TransitionEdge(),
     val exit: TransitionEdge = TransitionEdge(),
 ) {
@@ -65,6 +67,7 @@ data class ClipStyle(
         require(motion.size <= 128 && motion.zipWithNext().all { it.first.timeMs < it.second.timeMs })
         require(markers.size <= 128 && markers.all { it >= 0 } && markers == markers.distinct().sorted())
         require(speed in .1f..10f)
+        require(speedPoints.size <= 32 && speedPoints.zipWithNext().all { (a, b) -> a.sourceMs < b.sourceMs })
         require(gain in 0f..2f && look in listOf("Original", "Negative", "Soft focus", "Warm", "Cool"))
     }
 

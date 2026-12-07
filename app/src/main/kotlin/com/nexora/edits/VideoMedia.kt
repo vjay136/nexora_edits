@@ -88,7 +88,7 @@ internal fun Clip.videoEffects(): List<Effect> = buildList {
         add(OverlayEffect(listOf(overlay)))
     }
     if(style.subtitles.isNotEmpty())add(captionEffect())
-    if (style.speed != 1f) add(androidx.media3.effect.SpeedChangeEffect(style.speed))
+    if (style.speedPoints.isEmpty() && style.speed != 1f) add(androidx.media3.effect.SpeedChangeEffect(style.speed))
 }
 
 internal fun importAudio(context: Context, uri: Uri): AudioTrack {
@@ -109,7 +109,7 @@ internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> =
     require(clips.isNotEmpty()) { "Add a video clip first" }
     val solo = audioTracks.any { it.solo }
     val edits = clips.map { clip ->
-        val effects = Effects(clip.audioEffects(), clip.videoEffects())
+        val effects = clip.remappedEffects(audioRemoved = clip.mute || solo || !clip.hasAudio)
         EditedMediaItem.Builder(clip.mediaItem()).apply {
             if (clip.imageMime != null) setFrameRate(30) else setDurationUs(clip.durationMs * 1000)
         }.setRemoveAudio(clip.mute || solo).setEffects(effects).build()

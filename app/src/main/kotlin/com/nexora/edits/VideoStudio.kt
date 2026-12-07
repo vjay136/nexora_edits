@@ -352,7 +352,9 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                                 }
                             }, enabled = !capturingStill && clips.size <= 28) { Text(if (capturingStill) "Capturing frame…" else "Freeze source frame") }
                         }
-                        LayerSlider("Playback speed", clip.style.speed, .1f..10f) { replace(clip.copy(style = clip.style.copy(speed = it))) }
+                        LayerSlider("Base playback speed", clip.style.speed, .1f..10f) { replace(clip.copy(style = clip.style.copy(speed = it))) }
+                        VideoSpeedPanel(clip, { (player.currentPosition - clipOffset).coerceIn(0, clip.lengthMs) },
+                            { player.seekTo(clipOffset + it) }, ::replace)
                         EditorActions {
                             FilterChip(clip.style.flipX, { replace(clip.copy(style = clip.style.copy(flipX = !clip.style.flipX))) }, { Text("Mirror horizontally") })
                             FilterChip(clip.style.flipY, { replace(clip.copy(style = clip.style.copy(flipY = !clip.style.flipY))) }, { Text("Mirror vertically") })
@@ -394,6 +396,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                     }
                 }
                 if(tool=="Titles" && clip!=null)key(index,clip.source){SubtitlesPanel(clip,{(player.currentPosition-clipOffset).coerceIn(0,clip.lengthMs)},{replace(clip.copy(style=clip.style.copy(subtitles=it)))},report)}
+                if(tool=="Color" && clip!=null)ClipEffectStack(clip.style.effects){replace(clip.copy(style=clip.style.copy(effects=it)))}
                 if (tool == "Color" && clip != null) {
                         FilterChip(clip.saturation == 0f, { replace(clip.copy(saturation = if (clip.saturation == 0f) 1f else 0f)) }, { Text("Monochrome") })
                     EditorActions { listOf("Original", "Negative", "Soft focus", "Warm", "Cool").forEach { look ->

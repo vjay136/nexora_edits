@@ -33,7 +33,7 @@ internal fun freezeFrame(context: Context, clip: Clip, localMs: Long): Pair<File
     val target = File.createTempFile("freeze-", ".png", dir)
     try {
         target.outputStream().use { check(frame.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-        val heldStyle = clip.style.copy(speed = 1f, motion = if (clip.style.motion.isEmpty()) emptyList()
+        val heldStyle = clip.style.copy(speed = 1f, speedPoints = emptyList(), motion = if (clip.style.motion.isEmpty()) emptyList()
             else listOf(MotionPoint(0, clip.style.at(time))), markers = emptyList(), entrance = TransitionEdge(), exit = TransitionEdge())
         return target to clip.copy(source = Uri.fromFile(target).toString(), durationMs = 2000, startMs = 0, endMs = 2000,
             hasAudio = false, mute = false, imageMime = "image/png", titleAnimation = "Still", style = heldStyle)

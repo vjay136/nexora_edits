@@ -8,9 +8,11 @@
 | Web | `npm ci --prefix web`, `npm run build --prefix web`; run `node --test tests/dashboard.mjs` from web with ChromeDriver available | Real browser interaction with fixture API responses, including operator access denials. |
 | Packaging | `./gradlew assembleDebug bundleRelease` | Produces an installable debug APK and release bundle candidate. Verify signing identity and checksums before distribution. |
 
-The Pro backend run passed 29 tests, including all three database tests, including 10,000 synthetic accounts, owner isolation, motion documents, conflict detection, immutable revision history and restore. The 10,000-account test exercises provisioning and isolation on a single database fixture. Simultaneous mobile traffic requires a separate load test.
+The Pro backend run passed 29 tests. All three database tests passed, covering 10,000 synthetic accounts, owner isolation, motion documents, conflict detection, immutable revision history and restore. The 10,000-account test exercises provisioning and isolation on a single database fixture. Simultaneous mobile traffic requires a separate load test.
 
-The Android 15 emulator at commit `2db79cf` passed the real WorkManager cancellation, failure cleanup, idempotent animated GIF and MP4 audio offset/fade tests. All three cloud tests passed. The full run reported 30 passes and one failed video UI assertion. [CI run and individual test report](https://github.com/vjay136/nexora_edits/actions/runs/47745943175)
+The Android 15 emulator at commit `8531342` passed all 33 tests, including five real WorkManager exports, three cloud client tests and two motion/recovery tests. All 19 JVM tests passed. [CI run and individual test report](https://github.com/vjay136/nexora_edits/actions/runs/47746968259)
+
+The production project `fjxoaibaoenbigncqtxr` matched all ten migrations on 7 December 2026. Two temporary verified accounts exercised motion project creation, edits, conflict detection (409), owner-only history, cross-account restore denial (404), and restoration of the original document as revision 3. Android-compatible status reported revision 3. Hosted ai-plan version 4 rejected unsigned requests (401), invalid clip and reference-image inputs (400), and a non-admin operator request (403). Image status returned 200. Both accounts were signed out, deleted and confirmed absent. No inference or paid generation was invoked.
 
 | Device coverage | Status |
 | --- | --- |

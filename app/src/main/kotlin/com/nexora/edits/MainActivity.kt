@@ -67,6 +67,14 @@ private fun NexoraStudio(model: StudioModel) {
     var revisionProject by remember { mutableStateOf<Project?>(null) }
     val active = model.active
 
+    var bundleId by rememberSaveable {mutableStateOf("")}
+    val saveBundle=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")){uri->
+        if(uri!=null)model.projects.firstOrNull {it.id==bundleId}?.let { model.exportBundle(it,uri){message=it} }
+        bundleId=""
+    }
+    val loadBundle=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null)model.restoreBundle(uri){message=it}
+    }
     val relink=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         if(uri!=null)model.projects.firstOrNull {it.id==relinkId}?.let {p->model.relinkPhoto(p,uri){message=it}}
         relinkId=""
@@ -165,6 +173,7 @@ private fun NexoraStudio(model: StudioModel) {
                             OutlinedButton({page="Queue"}) {Text("Export queue")}
                             OutlinedButton({page="Assets"}) {Text("Assets")}
                             OutlinedButton({page="Exports"}) {Text("Export history")}
+                            OutlinedButton({loadBundle.launch(arrayOf("application/zip","application/octet-stream"))}){Text("Restore bundle")}
                             OutlinedButton({page="Settings"}) {Text("Settings")}
                         }
                     }
@@ -194,6 +203,7 @@ private fun NexoraStudio(model: StudioModel) {
                                 Box {
                                     TextButton({menu=true}){Text("More")}
                                     DropdownMenu(menu,{menu=false}){
+                                        DropdownMenuItem({Text("Back up with source media")},{menu=false;bundleId=project.id;saveBundle.launch(project.title.take(60)+".nexora.zip")})
                                         DropdownMenuItem({Text("Media details")},{menu=false;details=project})
                                         if(project.photo!=null)DropdownMenuItem({Text("Relink photo")},{menu=false;relinkId=project.id;relink.launch(arrayOf("image/*"))})
                                         DropdownMenuItem({Text("Version history")},{menu=false;revisionProject=project})
@@ -225,7 +235,7 @@ private fun NexoraStudio(model: StudioModel) {
         },confirmButton={TextButton({revisionProject=null}){Text("Close")}})
     }
     if (model.importing) AlertDialog(onDismissRequest = model::cancelImport,
-        title = { Text("Opening media") }, text = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
+        title = { Text("Processing project media") }, text = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
         confirmButton = { TextButton(onClick = model::cancelImport) { Text("Cancel") } })
     if (rename && active != null) AlertDialog(
         onDismissRequest = { rename = false },

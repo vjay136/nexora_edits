@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -42,6 +43,9 @@ internal fun RetouchPanel(brush: BrushSettings, undo: ()->Unit, redo: ()->Unit, 
             brush.picking=mode==BrushMode.Clone && brush.anchor==null
         }, {Text(mode.name)}) }
     }
+    if (brush.mode == BrushMode.Erase || brush.mode == BrushMode.Restore) {
+        Text("Erase hides the source. Restore reveals it. Export PNG or WebP to keep transparency.")
+    }
     if (brush.mode==BrushMode.Clone) {
         OutlinedButton({brush.picking=true}) {Text(if(brush.picking) "Tap a sample on the image" else "Choose clone sample")}
     }
@@ -66,6 +70,20 @@ internal fun RetouchCanvas(source: Bitmap?, strokes: List<RetouchStroke>, brush:
     }
     Box(modifier.background(Color.Black),contentAlignment=Alignment.Center) {
         val bitmap=source ?: return@Box
+        if (brush.mode == BrushMode.Erase || brush.mode == BrushMode.Restore || strokes.any { it.mode == BrushMode.Erase }) {
+            Canvas(Modifier.fillMaxSize()) {
+                val scale=min(size.width/bitmap.width,size.height/bitmap.height)
+                val w=bitmap.width*scale
+                val h=bitmap.height*scale
+                val left=(size.width-w)/2
+                val top=(size.height-h)/2
+                val cell=12.dp.toPx()
+                for(y in 0 until ceil(h/cell).toInt()) for(x in 0 until ceil(w/cell).toInt()) {
+                    drawRect(if((x+y)%2==0) Color.DarkGray else Color.Gray, Offset(left+x*cell,top+y*cell),
+                        Size(min(cell,w-x*cell),min(cell,h-y*cell)))
+                }
+            }
+        }
         rendered?.let {Image(it.asImageBitmap(),null,Modifier.fillMaxSize(),contentScale=ContentScale.Fit)}
         Canvas(Modifier.fillMaxSize().testTag("Retouch source canvas")
             .pointerInput(bitmap,brush.mode,brush.radius,brush.strength,brush.picking) {

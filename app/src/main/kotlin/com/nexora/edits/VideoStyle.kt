@@ -12,6 +12,8 @@ private fun readEdge(json: JSONObject?) = TransitionEdge(
 internal fun ClipStyle.document() = JSONObject().put("look", look).put("gain", gain.toDouble())
     .put("entrance", entrance.document()).put("exit", exit.document())
     .put("flipX", flipX).put("flipY", flipY).put("speed", speed.toDouble()).put("markers", JSONArray(markers))
+    .put("effects",JSONArray(effects.map {JSONArray(listOf(it.name,it.amount.toDouble(),it.radius.toDouble(),it.enabled))}))
+    .put("speedPoints", JSONArray(speedPoints.map { JSONArray(listOf(it.sourceMs, it.rate.toDouble(), it.rampIn)) }))
     .put("subtitles",JSONArray(subtitles.map { JSONArray(listOf(it.start,it.end,it.text)) }))
     .put("motion", JSONArray(motion.map { point ->
         val value = point.value
@@ -26,7 +28,14 @@ internal fun readClipStyle(json: JSONObject?): ClipStyle {
     val points = json.optJSONArray("motion") ?: JSONArray()
     val markers = json.optJSONArray("markers") ?: JSONArray()
     return ClipStyle(
+        effects=json.optJSONArray("effects")?.let {a->require(a.length()<=8);List(a.length()){i-> val e=a.getJSONArray(i);StudioEffect(e.getString(0),e.getDouble(1).toFloat(),e.getDouble(2).toFloat(),e.getBoolean(3))}}.orEmpty(),
         subtitles=json.optJSONArray("subtitles")?.let {a-> List(a.length()){i->val c=a.getJSONArray(i);Subtitle(c.getLong(0),c.getLong(1),c.getString(2))} }.orEmpty(),
+        speedPoints = json.optJSONArray("speedPoints")?.let { points ->
+            List(points.length()) { i ->
+                val point = points.getJSONArray(i)
+                SpeedPoint(point.getLong(0), point.getDouble(1).toFloat(), point.optBoolean(2))
+            }
+        }.orEmpty(),
         entrance = readEdge(json.optJSONObject("entrance")), exit = readEdge(json.optJSONObject("exit")),
         motion = List(points.length()) { index ->
             val p = points.getJSONObject(index)

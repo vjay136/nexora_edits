@@ -105,6 +105,9 @@ internal fun renderPhoto(source: Bitmap, edit: PhotoEdit, context: Context? = nu
             output.setPixels(strip, 0, output.width, 0, y, output.width, rows)
         }
     }
+    com.nexora.editing.applyPhotoRaster(output.width,output.height,edit.raster,
+        { y,row -> output.getPixels(row,0,output.width,0,y,output.width,1) },
+        { y,row -> output.setPixels(row,0,output.width,0,y,output.width,1) })
     if (edit.vignette > 0f) {
         val w = output.width.toFloat()
         val h = output.height.toFloat()
