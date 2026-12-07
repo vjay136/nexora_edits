@@ -195,17 +195,15 @@ private fun drawPhotoLayer(canvas: Canvas, layer: PhotoLayer, context: Context?)
             else -> BlendMode.SRC_OVER
         }
     }
-    when (layer.type) {
+    val saved = canvas.save()
+    canvas.rotate(layer.rotationDegrees,centerX,centerY)
+    try { when (layer.type) {
         "Text" -> {
             paint.typeface = if (layer.font.isBlank()) Typeface.DEFAULT_BOLD else {
                 val resolver = requireNotNull(context).contentResolver
                 requireNotNull(resolver.openFileDescriptor(Uri.parse(layer.font), "r")).use { Typeface.Builder(it.fileDescriptor).build() }
             }
-            paint.textAlign = Paint.Align.CENTER
-            paint.textSize = height * .12f
-            val measured = paint.measureText(layer.text)
-            if (measured > 0f) paint.textSize *= layerWidth / measured
-            canvas.drawText(layer.text, centerX, centerY - (paint.descent() + paint.ascent()) / 2, paint)
+            drawLayerText(canvas, layer, centerX, centerY, layerWidth, paint)
         }
         "Circle" -> canvas.drawCircle(centerX, centerY, layerWidth / 2, paint)
         "Rectangle" -> canvas.drawRect(centerX - layerWidth / 2, centerY - layerWidth / 3,
@@ -219,5 +217,55 @@ private fun drawPhotoLayer(canvas: Canvas, layer: PhotoLayer, context: Context?)
                 canvas.drawBitmap(image, null, bounds, paint)
             } finally { image.recycle() }
         }
+    } } finally {canvas.restoreToCount(saved)}
+}
+
+private fun drawLayerText(canvas: Canvas, layer: PhotoLayer, centerX: Float, centerY: Float, width: Float, paint: Paint) {
+    val lines = layer.text.take(320).lines().take(12)
+    val style = when(layer.textStyle) {
+        "Regular" -> Typeface.NORMAL
+        "Bold" -> Typeface.BOLD
+        "Italic" -> Typeface.ITALIC
+        "Bold italic" -> Typeface.BOLD_ITALIC
+        else -> null
+    }
+    if(style != null) paint.typeface=Typeface.create(paint.typeface,style)
+    paint.textSize=canvas.height*.12f
+    val measured=lines.maxOf {paint.measureText(it)}
+    if(measured<=0f) return
+    paint.textSize=(paint.textSize*width/measured).coerceAtMost(maxOf(canvas.width,canvas.height)*2f)
+    paint.textAlign=when(layer.textAlign) {
+        "Left" -> Paint.Align.LEFT
+        "Right" -> Paint.Align.RIGHT
+        else -> Paint.Align.CENTER
+    }
+    val x=when(paint.textAlign) {
+        Paint.Align.LEFT -> centerX-width/2
+        Paint.Align.RIGHT -> centerX+width/2
+        else -> centerX
+    }
+    val spacing=paint.fontSpacing
+    val baseline=centerY-(paint.descent()+paint.ascent())/2-(lines.size-1)*spacing/2
+    val opacity=paint.alpha
+    val outline=if(layer.outline>0) Paint(paint).apply {
+        this.style=Paint.Style.STROKE
+        strokeJoin=Paint.Join.ROUND
+        strokeWidth=paint.textSize*layer.outline*2
+        color=if(Color.luminance(layer.color)>.45f) Color.BLACK else Color.WHITE
+        alpha=opacity
+    } else null
+    if(layer.shadow) {
+        (outline ?: paint).setShadowLayer(maxOf(1f,paint.textSize*.065f),paint.textSize*.035f,
+            paint.textSize*.06f,Color.argb((opacity*.8f).toInt(),0,0,0))
+    }
+    if(layer.gradient) {
+        val end=if(layer.color==0xffb397ff.toInt()) 0xffffbc59.toInt() else 0xffb397ff.toInt()
+        paint.shader=android.graphics.LinearGradient(centerX-width/2,centerY,centerX+width/2,centerY,
+            layer.color,end,Shader.TileMode.CLAMP)
+    }
+    lines.forEachIndexed { i,line ->
+        val y=baseline+i*spacing
+        if(outline!=null) canvas.drawText(line,x,y,outline)
+        canvas.drawText(line,x,y,paint)
     }
 }

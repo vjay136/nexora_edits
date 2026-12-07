@@ -117,9 +117,19 @@ class PhotoControlsTest {
             click("Remove layer")
             ui.runOnIdle { assertEquals(1, project.value.adjustments.layers.size) }
             click("Add Text")
-            ui.onNode(hasText("Layer text") and hasSetTextAction()).performScrollTo().performTextReplacement("Nexora")
+            ui.onNode(hasText("Layer text") and hasSetTextAction()).performScrollTo().performTextReplacement("Nexora\nEdits")
             click("Save text")
-            ui.runOnIdle { assertEquals("Nexora", project.value.adjustments.layers.last().text) }
+            click("Align right")
+            click("Italic")
+            click("Text shadow")
+            click("Gradient fill")
+            ui.runOnIdle {
+                val text=project.value.adjustments.layers.last()
+                assertEquals("Nexora\nEdits", text.text)
+                assertEquals("Right",text.textAlign)
+                assertEquals("Italic",text.textStyle)
+                assertTrue(text.shadow && text.gradient)
+            }
             click("Export")
             click("PNG")
             click("Save to gallery")

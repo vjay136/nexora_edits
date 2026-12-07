@@ -19,6 +19,80 @@ import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class VideoRenderTest {
+    private fun encode(project: Project, output: File) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val done = CountDownLatch(1)
+        var error: ExportException? = null
+        var engine: Transformer? = null
+        try {
+            instrumentation.runOnMainSync {
+                engine = timelineEncoder(context, project.clips, project.videoOutput).addListener(object : Transformer.Listener {
+                    override fun onCompleted(composition: Composition, exportResult: ExportResult) { done.countDown() }
+                    override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+                        error = exportException
+                        done.countDown()
+                    }
+                }).build()
+                requireNotNull(engine).start(videoComposition(project.clips, project.audioTracks, project.overlays, output = project.videoOutput), output.absolutePath)
+            }
+            assertTrue("Timed out encoding ${project.title}", done.await(90, TimeUnit.SECONDS))
+            error?.let { throw AssertionError("Motion encode failed", it) }
+        } finally { if (done.count > 0) instrumentation.runOnMainSync { engine?.cancel() } }
+    }
+
+    @Test fun mixedStillsAndVideoExportWithFreezeAndSourceAudio() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val source = File.createTempFile("still-source", ".mp4", context.cacheDir)
+        val red = File.createTempFile("red-still", ".png", context.cacheDir)
+        val out = File(context.cacheDir, "still-test-${System.nanoTime()}.mp4")
+        var freezeFile: File? = null
+        try {
+            instrumentation.context.assets.open("timeline.mp4").use { input -> source.outputStream().use { input.copyTo(it) } }
+            val bitmap = Bitmap.createBitmap(160, 90, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(Color.RED)
+            try { red.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) } } finally { bitmap.recycle() }
+            val intro = readClip(context, Uri.fromFile(red)).copy(endMs = 400)
+            val video = readClip(context, Uri.fromFile(source)).copy(endMs = 1000)
+            val (file, initial) = freezeFrame(context, video, 400)
+            freezeFile = file
+            val frozen = initial.copy(endMs = 500)
+            val sequence = listOf(intro) + insertFreeze(video, 400, frozen)
+            val project = Project(title = "Stills and original video", clips = sequence)
+            assertEquals("image/png", intro.imageMime)
+            assertEquals(listOf(400L, 400L, 500L, 600L), sequence.map { it.lengthMs })
+            assertEquals(33L, adjacentFrame(context, sequence, 0, true))
+            assertEquals(project, Projects(context).decodeLocal(Projects(context).document(project)))
+            assertTrue("Preview lost the original audio", measurePreview(project) > .008f)
+            encode(project, out)
+            val reader = MediaMetadataRetriever()
+            try {
+                reader.setDataSource(out.absolutePath)
+                val duration = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
+                assertEquals(1900.0, duration.toDouble(), 150.0)
+                assertEquals("yes", reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))
+                val start = requireNotNull(reader.getFrameAtTime(150000, MediaMetadataRetriever.OPTION_CLOSEST))
+                val c = start.getPixel(start.width / 2, start.height / 2)
+                start.recycle()
+                assertTrue(Color.red(c) > 180 && Color.green(c) < 65 && Color.blue(c) < 65)
+                val held = requireNotNull(reader.getFrameAtTime(950000, MediaMetadataRetriever.OPTION_CLOSEST))
+                val expected = android.graphics.BitmapFactory.decodeFile(file.absolutePath)
+                var error = 0L
+                var count = 0
+                for (y in 4 until held.height step 8) for (x in 4 until held.width step 8) {
+                    val a = held.getPixel(x,y)
+                    val b = expected.getPixel(x * expected.width / held.width, y * expected.height / held.height)
+                    error += kotlin.math.abs(Color.red(a) - Color.red(b)) + kotlin.math.abs(Color.green(a) - Color.green(b)) +
+                        kotlin.math.abs(Color.blue(a) - Color.blue(b))
+                    count++
+                }
+                held.recycle(); expected.recycle()
+                assertTrue("Frozen frame exceeded mean RGB tolerance", error / (count * 3) < 30)
+            } finally { reader.release() }
+        } finally { freezeFile?.delete(); red.delete(); source.delete(); out.delete() }
+    }
+
     @Test fun legacyOverlayAndOrderedTimedLayersRoundTrip() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = Projects(context)
@@ -40,9 +114,6 @@ class VideoRenderTest {
         val source = File.createTempFile("motion-qa", ".mp4", context.cacheDir)
         val image = File.createTempFile("overlay-test", ".png", context.cacheDir)
         val output = File(context.cacheDir, "motion-qa-${System.nanoTime()}.mp4")
-        val done = CountDownLatch(1)
-        var error: ExportException? = null
-        var engine: Transformer? = null
         try {
             instrumentation.context.assets.open("timeline.mp4").use { input -> source.outputStream().use { input.copyTo(it) } }
             val raw = readClip(context, Uri.fromFile(source))
@@ -58,18 +129,7 @@ class VideoRenderTest {
             val project = Project(title = "Animation plane", clips = listOf(clip), videoOutput = profile, overlays = layers)
             val storage = Projects(context)
             try { storage.save(project); assertEquals(project, storage.list().single { it.id == project.id }) } finally { storage.delete(project) }
-            instrumentation.runOnMainSync {
-                engine = timelineEncoder(context, listOf(clip), profile).addListener(object : Transformer.Listener {
-                    override fun onCompleted(composition: Composition, exportResult: ExportResult) { done.countDown() }
-                    override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
-                        error = exportException
-                        done.countDown()
-                    }
-                }).build()
-                requireNotNull(engine).start(videoComposition(listOf(clip), overlays = layers, output = profile), output.absolutePath)
-            }
-            assertTrue("Timed out encoding motion", done.await(90, TimeUnit.SECONDS))
-            error?.let { throw AssertionError("Motion encode failed", it) }
+            encode(project, output)
             val reader = MediaMetadataRetriever()
             try {
                 reader.setDataSource(output.absolutePath)
@@ -100,7 +160,6 @@ class VideoRenderTest {
                 assertTrue("Speed-adjusted audio was silent", measurePreview(Project(title = "Rendered motion", clips = listOf(saved))) > .004f)
             } finally { reader.release() }
         } finally {
-            if (done.count > 0) instrumentation.runOnMainSync { engine?.cancel() }
             source.delete(); image.delete(); output.delete()
         }
     }

@@ -95,6 +95,9 @@ internal class Projects(context: Context) {
                     JSONObject().put("type", layer.type).put("text", layer.text).put("source", layer.source)
                         .put("x", layer.x.toDouble()).put("y", layer.y.toDouble()).put("scale", layer.scale.toDouble())
                         .put("opacity", layer.opacity.toDouble()).put("color", layer.color).put("font", layer.font).put("blend", layer.blend)
+                        .put("rotationDegrees",layer.rotationDegrees.toDouble()).put("textAlign",layer.textAlign)
+                        .put("textStyle",layer.textStyle).put("outline",layer.outline.toDouble())
+                        .put("shadow",layer.shadow).put("gradient",layer.gradient)
                 })))
             .put("overlays", JSONArray(project.overlays.map { it.document() }))
             .put("audioTracks", JSONArray(project.audioTracks.map { track ->
@@ -109,7 +112,7 @@ internal class Projects(context: Context) {
                     .put("mute", clip.mute).put("saturation", clip.saturation.toDouble())
                     .put("rotation", clip.rotation).put("title", clip.title)
                     .put("titleAnimation", clip.titleAnimation).put("introMs", clip.introMs)
-                    .put("style", clip.style.document()).put("hasAudio", clip.hasAudio).put("brightness", clip.brightness.toDouble()).put("contrast", clip.contrast.toDouble())
+                    .put("imageMime", clip.imageMime).put("style", clip.style.document()).put("hasAudio", clip.hasAudio).put("brightness", clip.brightness.toDouble()).put("contrast", clip.contrast.toDouble())
             }))
         return json
     }
@@ -190,7 +193,10 @@ internal class Projects(context: Context) {
                         val layer = layers.getJSONObject(index)
                         PhotoLayer(layer.getString("type"), layer.optString("text"), layer.optString("source"),
                             layer.getDouble("x").toFloat(), layer.getDouble("y").toFloat(), layer.getDouble("scale").toFloat(),
-                            layer.getDouble("opacity").toFloat(), layer.getInt("color"), layer.optString("font"), layer.optString("blend", "Normal"))
+                            layer.getDouble("opacity").toFloat(), layer.getInt("color"), layer.optString("font"), layer.optString("blend", "Normal"),
+                            layer.optDouble("rotationDegrees",0.0).toFloat().coerceIn(-180f,180f),
+                            layer.optString("textAlign","Center"), layer.optString("textStyle","Original"),
+                            layer.optDouble("outline",0.0).toFloat().coerceIn(0f,.15f),layer.optBoolean("shadow"),layer.optBoolean("gradient"))
                     }
                 }.orEmpty(),
                 edit.optDouble("warmth", 0.0).toFloat(), edit.optDouble("vignette", 0.0).toFloat(),
@@ -216,7 +222,8 @@ internal class Projects(context: Context) {
                     clip.getLong("end"), clip.getBoolean("mute"), clip.getDouble("saturation").toFloat(),
                     clip.optInt("rotation"), clip.optString("title"), clip.optString("titleAnimation", "Still"),
                     clip.optLong("introMs", 700), clip.optDouble("brightness", 0.0).toFloat(), clip.optDouble("contrast", 0.0).toFloat(),
-                    clip.optBoolean("hasAudio", true), readClipStyle(clip.optJSONObject("style")))
+                    clip.optBoolean("hasAudio", true), readClipStyle(clip.optJSONObject("style")),
+                    clip.optString("imageMime").takeIf { it.isNotBlank() })
             },
         )
     }

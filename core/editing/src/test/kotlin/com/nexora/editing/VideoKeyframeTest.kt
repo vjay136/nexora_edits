@@ -15,6 +15,8 @@ class VideoKeyframeTest {
         val clip = Clip("source", 2200, startMs = 200, endMs = 1800, style = style)
         assertEquals(800L, clip.lengthMs)
         val (left, right) = clip.split(250)
+        assertEquals(clip, left.joinFollowing(right))
+        assertNull(left.joinFollowing(right.copy(saturation = 0f)))
         assertEquals(700L, left.endMs)
         assertEquals(700L, right.startMs)
         assertEquals(clip.lengthMs, left.lengthMs + right.lengthMs)

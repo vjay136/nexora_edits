@@ -47,8 +47,9 @@ internal suspend fun pruneExportSnapshots(context: Context, jobs: List<WorkInfo>
     retained
 }
 
-internal suspend fun enqueueDraft(context: Context,project:Project): UUID=withContext(Dispatchers.IO) {
-    val request=OneTimeWorkRequestBuilder<StudioExportWorker>().addTag(EXPORT_QUEUE)
+internal suspend fun enqueueDraft(context: Context,project:Project,exportId:UUID=UUID.randomUUID()): UUID=withContext(Dispatchers.IO) {
+    val request=OneTimeWorkRequestBuilder<StudioExportWorker>().addTag(EXPORT_QUEUE).addTag("output=$exportId")
+        .setInputData(workDataOf("output" to exportId.toString()))
         .addTag("title="+project.title.take(80)).setConstraints(Constraints.Builder().setRequiresStorageNotLow(true).build()).build()
     val file=AtomicFile(queueFile(context,request.id))
     val stream=file.startWrite()
@@ -91,7 +92,8 @@ class StudioExportWorker(context:Context,params:WorkerParameters):CoroutineWorke
                 val collection=if(video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
                 val resolver=applicationContext.contentResolver
                 val prefix=doc.title.replace(Regex("[^\\p{L}\\p{N} _-]"),"_").take(48)
-                val name="$prefix-$id.$extension"
+                val outputId=inputData.getString("output")?.let(UUID::fromString) ?: id
+                val name="$prefix-$outputId.$extension"
                 val relative=(if(video)"Movies" else "Pictures")+"/Nexora Edits/"
                 val storage=MediaStore.setIncludePending(collection)
                 val existing=resolver.query(storage,arrayOf("_id","is_pending"),"_display_name=? AND relative_path=?",arrayOf(name,relative),null)?.use { rows->

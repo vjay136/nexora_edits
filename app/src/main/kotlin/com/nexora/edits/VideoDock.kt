@@ -81,6 +81,7 @@ internal fun VideoDock(player: Player, meter: PreviewMeter, clips: List<Clip>, s
                             runCatching {
                                 val reader = MediaMetadataRetriever()
                                 try {
+                                    if (selectedClip.imageMime != null) return@runCatching decodePhoto(context, Uri.parse(selectedClip.source), 720)
                                     reader.setDataSource(context, Uri.parse(selectedClip.source))
                                     reader.getScaledFrameAtTime(selectedClip.startMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 720, 720)
                                 } finally { reader.release() }
@@ -253,6 +254,7 @@ private fun ClipTile(clip: Clip, index: Int, selected: Boolean, zoom: Float, tri
                 runCatching {
                     MediaMetadataRetriever().let { reader ->
                         try {
+                            if (clip.imageMime != null) return@runCatching decodePhoto(context, Uri.parse(clip.source), 160)
                             reader.setDataSource(context, Uri.parse(clip.source))
                             reader.getScaledFrameAtTime(clip.startMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 160, 90)
                         } finally { reader.release() }

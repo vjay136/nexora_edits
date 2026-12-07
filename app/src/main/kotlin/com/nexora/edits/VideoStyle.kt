@@ -12,6 +12,7 @@ private fun readEdge(json: JSONObject?) = TransitionEdge(
 internal fun ClipStyle.document() = JSONObject().put("look", look).put("gain", gain.toDouble())
     .put("entrance", entrance.document()).put("exit", exit.document())
     .put("flipX", flipX).put("flipY", flipY).put("speed", speed.toDouble()).put("markers", JSONArray(markers))
+    .put("subtitles",JSONArray(subtitles.map { JSONArray(listOf(it.start,it.end,it.text)) }))
     .put("motion", JSONArray(motion.map { point ->
         val value = point.value
         JSONObject().put("time", point.timeMs).put("x", value.x.toDouble()).put("y", value.y.toDouble())
@@ -25,6 +26,7 @@ internal fun readClipStyle(json: JSONObject?): ClipStyle {
     val points = json.optJSONArray("motion") ?: JSONArray()
     val markers = json.optJSONArray("markers") ?: JSONArray()
     return ClipStyle(
+        subtitles=json.optJSONArray("subtitles")?.let {a-> List(a.length()){i->val c=a.getJSONArray(i);Subtitle(c.getLong(0),c.getLong(1),c.getString(2))} }.orEmpty(),
         entrance = readEdge(json.optJSONObject("entrance")), exit = readEdge(json.optJSONObject("exit")),
         motion = List(points.length()) { index ->
             val p = points.getJSONObject(index)

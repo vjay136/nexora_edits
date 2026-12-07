@@ -43,6 +43,8 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var selection by remember { mutableIntStateOf(0) }
+    val latestProject by rememberUpdatedState(project)
+    var capturingStill by remember { mutableStateOf(false) }
     val clips = project.clips
     val index = selection.coerceIn(0, (clips.size - 1).coerceAtLeast(0))
     val clip = clips.getOrNull(index)
@@ -139,7 +141,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
             val start = clip.startMs.coerceAtMost(media.durationMs - 1)
             val end = clip.endMs.coerceIn(start + 1, media.durationMs)
             replace(clip.copy(source = media.source, durationMs = media.durationMs, startMs = start, endMs = end,
-                hasAudio = media.hasAudio, style = clip.style.copy(motion = clip.style.motion.filter { it.timeMs < media.durationMs },
+                hasAudio = media.hasAudio, imageMime = media.imageMime, style = clip.style.copy(motion = clip.style.motion.filter { it.timeMs < media.durationMs },
                     markers = clip.style.markers.filter { it < media.durationMs })))
         }.onFailure { report(it.message ?: "Could not replace the clip") }
     }
@@ -241,6 +243,10 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         TextButton({ update(clips.toMutableList().apply { add(index + 1, clip) }) }, enabled = clips.size < 30) { Text("Duplicate") }
                         TextButton({ update(clips.toMutableList().apply { removeAt(index) }) }) { Text("Remove clip") }
                     }
+                    val joined = clips.getOrNull(index + 1)?.let(clip::joinFollowing)
+                    if (joined != null) TextButton({
+                        update(clips.toMutableList().apply { set(index, joined); removeAt(index + 1) })
+                    }) { Text("Join adjacent source segments") }
                     EditorActions {
                         TextButton({ move(index - 1) }, enabled = index > 0) { Text("Move earlier") }
                         TextButton({ move(index + 1) }, enabled = index < clips.lastIndex) { Text("Move later") }
@@ -276,6 +282,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         TextButton({ player.seekTo(clipOffset + (clip.lengthMs - edge.durationMs - 250).coerceAtLeast(0)); player.play() }) { Text("Preview transition") }
                     }
                 }
+                if(tool=="Titles" && clip!=null)key(index,clip.source){SubtitlesPanel(clip,{(player.currentPosition-clipOffset).coerceIn(0,clip.lengthMs)},{replace(clip.copy(style=clip.style.copy(subtitles=it)))},report)}
                 if(tool=="AI" && clip!=null) key(index,clip){ClipAssistant(clip,::replace)}
                 if (tool == "Motion" && clip != null) {
                     MotionPanel(clip, { (player.currentPosition - clipOffset).coerceIn(0, clip.lengthMs) },
@@ -312,7 +319,38 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         } }, enabled = clipboard != null && clips.size < 30) { Text("Paste clip") }
                     }
                     if (clip != null) {
-                        TextButton({ replacement.launch(arrayOf("video/*")) }) { Text("Replace source video") }
+                        TextButton({ replacement.launch(timelineMediaTypes) }) { Text("Replace clip source") }
+                        if (clip.imageMime != null) {
+                            var seconds by remember(clip.startMs, clip.endMs) { mutableStateOf(((clip.endMs - clip.startMs) / 1000.0).toString()) }
+                            val ms = seconds.toDoubleOrNull()?.takeIf { it in .033..600.0 }?.times(1000)?.toLong()
+                            OutlinedTextField(seconds, { seconds = it.take(8) }, label = { Text("Still duration · seconds") }, singleLine = true)
+                            TextButton({
+                                ms?.let { length ->
+                                    val end = clip.startMs + length
+                                    replace(clip.copy(durationMs = maxOf(clip.durationMs, end), endMs = end))
+                                }
+                            }, enabled = ms != null && ms != clip.endMs - clip.startMs) { Text("Set still duration") }
+                        } else {
+                            TextButton({
+                                val local = (player.currentPosition - clipOffset).coerceIn(0, clip.lengthMs)
+                                player.pause()
+                                capturingStill = true
+                                scope.launch {
+                                    try {
+                                        val (file, still) = withContext(Dispatchers.IO) { freezeFrame(context, clip, local) }
+                                        if (latestProject.id != project.id || latestProject.clips != clips) {
+                                            file.delete()
+                                            report("The timeline changed. Capture the frame again.")
+                                        } else {
+                                            val pieces = insertFreeze(clip, local, still)
+                                            commit(latestProject.copy(clips = clips.take(index) + pieces + clips.drop(index + 1)))
+                                            selection = index + pieces.indexOf(still)
+                                        }
+                                    } catch (failure: Exception) { report(failure.message ?: "Could not freeze the frame") }
+                                    finally { capturingStill = false }
+                                }
+                            }, enabled = !capturingStill && clips.size <= 28) { Text(if (capturingStill) "Capturing frame…" else "Freeze source frame") }
+                        }
                         LayerSlider("Playback speed", clip.style.speed, .1f..10f) { replace(clip.copy(style = clip.style.copy(speed = it))) }
                         EditorActions {
                             FilterChip(clip.style.flipX, { replace(clip.copy(style = clip.style.copy(flipX = !clip.style.flipX))) }, { Text("Mirror horizontally") })
@@ -382,6 +420,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         else Text("This source has no audio track.")
                     }
                     Heading("Audio tracks")
+                    NarrationControls(clips.isNotEmpty() && tracks.size < 4,{track -> commit(project.copy(audioTracks=tracks+track))},report)
                     VoiceoverControls(clips.isNotEmpty() && tracks.size < 4, {player.pause()},
                         {track -> commit(project.copy(audioTracks=tracks+track))},report)
                     tracks.forEachIndexed { trackIndex, track ->

@@ -127,7 +127,7 @@ private fun NexoraStudio(model: StudioModel) {
                 }
                 active != null -> key(active.id) {
                     VideoStudio(active, model.canUndo, model.canRedo, width, model::commit, model::undo, model::redo,
-                        { videoPicker.launch(arrayOf("video/*")) }, { exported = it to "video/mp4" }, { message = it })
+                        { videoPicker.launch(timelineMediaTypes) }, { exported = it to "video/mp4" }, { message = it })
                 }
                 page == "Assets" || page == "Exports" -> key(page) {LibraryScreen(model,width,page){message=it}}
                 page == "Settings" -> StudioSettings(width)
@@ -141,7 +141,7 @@ private fun NexoraStudio(model: StudioModel) {
                         item { Heading("Create a project") }
                         item {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                NewProjectTile(false, Modifier.weight(1f)) { videoPicker.launch(arrayOf("video/*")) }
+                                NewProjectTile(false, Modifier.weight(1f)) { videoPicker.launch(timelineMediaTypes) }
                                 NewProjectTile(true, Modifier.weight(1f)) { photoPicker.launch(arrayOf("image/*")) }
                             }
                         }

@@ -67,17 +67,36 @@ internal fun PhotoLayers(layers: List<PhotoLayer>, preview: (List<PhotoLayer>) -
     if (current == null) return
     if (current.type == "Text") {
         var caption by remember(index, current.text) { mutableStateOf(current.text) }
-        OutlinedTextField(caption, { caption = it.take(80) }, label = { Text("Layer text") }, singleLine = true)
+        OutlinedTextField(caption, { caption = it.take(320).lines().take(12).joinToString("\n") },
+            label = { Text("Layer text") }, minLines = 2, maxLines = 5)
         EditorActions {
             TextButton({ replace(current.copy(text = caption)) }, enabled = caption != current.text) { Text("Save text") }
             TextButton({ font.launch(arrayOf("*/*")) }) { Text("Import font") }
             if (current.font.isNotBlank()) TextButton({ replace(current.copy(font = "")) }) { Text("Default font") }
         }
+        EditorActions {
+            listOf("Left", "Center", "Right").forEach { align ->
+                FilterChip(current.textAlign==align, {replace(current.copy(textAlign=align))}, {Text("Align " + align.lowercase())})
+            }
+        }
+        EditorActions {
+            listOf("Original", "Regular", "Bold", "Italic", "Bold italic").forEach { style ->
+                FilterChip(current.textStyle==style, {replace(current.copy(textStyle=style))}, {Text(style)})
+            }
+        }
+        EditorActions {
+            FilterChip(current.shadow, {replace(current.copy(shadow=!current.shadow))}, {Text("Text shadow")})
+            FilterChip(current.gradient, {replace(current.copy(gradient=!current.gradient))}, {Text("Gradient fill")})
+        }
+        PreciseSlider("Outline width (% of type size)",current.outline*100,0f..15f,.5f,0f,
+            {replace(current.copy(outline=it/100),preview)},{replace(current.copy(outline=it/100))})
     }
     LayerSlider("Horizontal position", current.x, 0f..1f, preview = { replace(current.copy(x = it), preview) }) { replace(current.copy(x = it)) }
     LayerSlider("Vertical position", current.y, 0f..1f, preview = { replace(current.copy(y = it), preview) }) { replace(current.copy(y = it)) }
     LayerSlider("Size", current.scale, .05f..1f, preview = { replace(current.copy(scale = it), preview) }) { replace(current.copy(scale = it)) }
     LayerSlider("Opacity", current.opacity, 0f..1f, preview = { replace(current.copy(opacity = it), preview) }) { replace(current.copy(opacity = it)) }
+    PreciseSlider("Layer rotation (degrees)",current.rotationDegrees,-180f..180f,1f,0f,
+        {replace(current.copy(rotationDegrees=it),preview)},{replace(current.copy(rotationDegrees=it))})
     if (current.type != "Image") EditorActions {
         mapOf("White" to -1, "Black" to 0xff000000.toInt(), "Violet" to 0xffb397ff.toInt(),
             "Amber" to 0xffffbc59.toInt(), "Mint" to 0xff83f1cd.toInt()).forEach { (name, color) ->

@@ -25,8 +25,14 @@ internal fun adjacentFrame(context: Context, clips: List<Clip>, positionMs: Long
             forward -> clip.startMs * 1000 - 1000
             else -> clip.endMs * 1000
         }
+        val candidate = if (clip.imageMime != null) {
+            val frame = if (forward) kotlin.math.ceil((anchor - clip.startMs * 1000 + 1000) * 30.0 / 1_000_000).toLong()
+                else kotlin.math.floor((anchor - clip.startMs * 1000 - 1) * 30.0 / 1_000_000).toLong()
+            val pts = clip.startMs * 1000 + frame * 1_000_000 / 30
+            pts.takeIf { it >= clip.startMs * 1000 && it < clip.endMs * 1000 }
+        } else {
         val extractor = MediaExtractor()
-        val candidate = try {
+        try {
             extractor.setDataSource(context, Uri.parse(clip.source), null)
             val video = (0 until extractor.trackCount).firstOrNull {
                 extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
@@ -51,6 +57,7 @@ internal fun adjacentFrame(context: Context, clips: List<Clip>, positionMs: Long
             }
             best
         } finally { extractor.release() }
+        }
         if (candidate != null) return (offset + clip.timelineOffset(candidate / 1000)).coerceIn(0, total - 1)
         if (forward) { offset += clip.lengthMs; index++ } else { index--; if (index >= 0) offset -= clips[index].lengthMs }
     }

@@ -19,7 +19,7 @@ import kotlinx.coroutines.*
 import java.nio.ByteOrder
 import kotlin.math.abs
 
-internal suspend fun readWaveform(context: Context,source: String,startMs: Long,durationMs: Long): FloatArray = withContext(Dispatchers.IO) {
+internal suspend fun readWaveform(context: Context,source: String,startMs: Long,endMs: Long): FloatArray = withContext(Dispatchers.IO) {
     val bins=FloatArray(96)
     val extractor=MediaExtractor()
     var codec: MediaCodec?=null
@@ -29,7 +29,7 @@ internal suspend fun readWaveform(context: Context,source: String,startMs: Long,
         val format=extractor.getTrackFormat(index)
         extractor.selectTrack(index)
         val lower=startMs*1000
-        val upper=lower+minOf(30_000L,durationMs-startMs).coerceAtLeast(1)*1000
+        val upper=lower+minOf(30_000L,endMs-startMs).coerceAtLeast(1)*1000
         extractor.seekTo(lower,MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
         val decoder=MediaCodec.createDecoderByType(requireNotNull(format.getString(MediaFormat.KEY_MIME)))
         codec=decoder
@@ -87,9 +87,9 @@ internal suspend fun readWaveform(context: Context,source: String,startMs: Long,
 @Composable
 internal fun AudioWaveform(track: AudioTrack) {
     val context=LocalContext.current
-    val bins by produceState<FloatArray?>(null,track.source,track.startMs) {
+    val bins by produceState<FloatArray?>(null,track.source,track.startMs,track.endMs) {
         value=null
-        try {value=readWaveform(context,track.source,track.startMs,track.durationMs)}
+        try {value=readWaveform(context,track.source,track.startMs,track.endMs)}
         catch(e:CancellationException){throw e}catch(_:Exception){value=floatArrayOf()}
     }
     val values=bins
@@ -97,7 +97,7 @@ internal fun AudioWaveform(track: AudioTrack) {
     else if(values.isEmpty()) Text("Waveform unavailable for this audio format.",style=MaterialTheme.typography.labelSmall)
     else {
         val color=MaterialTheme.colorScheme.secondary
-        Text("Waveform · first ${minOf(30_000L,track.durationMs-track.startMs)/1000f} s",style=MaterialTheme.typography.labelSmall)
+        Text("Waveform · first ${minOf(30_000L,track.endMs-track.startMs)/1000f} s",style=MaterialTheme.typography.labelSmall)
         Canvas(Modifier.fillMaxWidth().height(38.dp)) {
             val step=size.width/values.size
             values.forEachIndexed {i,v -> val h=maxOf(.6f,v*size.height*.5f)

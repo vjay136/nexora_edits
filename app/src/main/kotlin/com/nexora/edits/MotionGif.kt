@@ -87,6 +87,20 @@ private fun writeLzw(pixels: IntArray, out: OutputStream) {
     out.write(0)
 }
 
+internal suspend fun writeProjectGif(context: Context, scene: MotionScene, fps: Int, loop: Boolean,
+    out: OutputStream, progress: (Float) -> Unit = {}) {
+    val assets = mutableMapOf<String,MotionMedia>()
+    try {
+        for (layer in scene.layers) if (layer.kind in setOf("Image", "GIF") && layer.source !in assets) {
+            currentCoroutineContext().ensureActive()
+            assets[layer.source] = loadMotionMedia(context,layer.source,layer.kind)
+        }
+        writeMotionGif(scene,fps,loop,out,assets,progress)
+    } finally {
+        assets.values.forEach { it.bitmap?.recycle() }
+    }
+}
+
 internal suspend fun exportMotion(context: Context, project: Project, fps: Int, loop: Boolean, progress: (Float) -> Unit): Uri =
     withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
@@ -99,8 +113,7 @@ internal suspend fun exportMotion(context: Context, project: Project, fps: Int, 
         val uri = requireNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,metadata))
         try {
             val scene=requireNotNull(project.motion)
-            val media=scene.layers.filter { it.kind=="Image" || it.kind=="GIF" }.associate { it.source to loadMotionMedia(context,it.source,it.kind) }
-            requireNotNull(resolver.openOutputStream(uri)).buffered().use { writeMotionGif(scene,fps,loop,it,media,progress) }
+            requireNotNull(resolver.openOutputStream(uri)).buffered().use { writeProjectGif(context,scene,fps,loop,it,progress) }
             currentCoroutineContext().ensureActive()
             check(resolver.update(uri,ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING,0) },null,null)==1)
             uri

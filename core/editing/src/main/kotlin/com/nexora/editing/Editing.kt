@@ -11,6 +11,12 @@ data class PhotoLayer(
     val color: Int = -1,
     val font: String = "",
     val blend: String = "Normal",
+    val rotationDegrees: Float = 0f,
+    val textAlign: String = "Center",
+    val textStyle: String = "Original",
+    val outline: Float = 0f,
+    val shadow: Boolean = false,
+    val gradient: Boolean = false,
 )
 
 data class PhotoEdit(
@@ -53,6 +59,7 @@ data class Clip(
     val contrast: Float = 0f,
     val hasAudio: Boolean = true,
     val style: ClipStyle = ClipStyle(),
+    val imageMime: String? = null,
 ) {
     init {
         require(source.isNotBlank() && durationMs > 0 && startMs in 0 until endMs && endMs <= durationMs)
@@ -61,6 +68,15 @@ data class Clip(
     val lengthMs get() = timelineOffset(endMs).coerceAtLeast(1)
     fun sourceTime(offsetMs: Long) = (startMs + Math.round(offsetMs * style.speed.toDouble())).coerceIn(startMs, endMs)
     fun timelineOffset(sourceMs: Long) = Math.round((sourceMs - startMs) / style.speed.toDouble())
+
+    fun joinFollowing(next: Clip): Clip? {
+        if (source != next.source || durationMs != next.durationMs || endMs != next.startMs) return null
+        if (style.exit.kind != CutTransition.NONE || next.style.entrance.kind != CutTransition.NONE) return null
+        val first = copy(startMs = 0, endMs = durationMs, style = style.copy(entrance = TransitionEdge(), exit = TransitionEdge()))
+        val second = next.copy(startMs = 0, endMs = durationMs, style = next.style.copy(entrance = TransitionEdge(), exit = TransitionEdge()))
+        if (first != second) return null
+        return copy(endMs = next.endMs, style = style.copy(exit = next.style.exit))
+    }
 
     fun split(offsetMs: Long): Pair<Clip, Clip> {
         require(offsetMs in 1 until lengthMs) { "Move the playhead inside the clip" }

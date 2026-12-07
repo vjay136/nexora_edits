@@ -51,6 +51,7 @@ data class TransitionEdge(val kind: CutTransition = CutTransition.NONE, val dura
 
 data class ClipStyle(
     val motion: List<MotionPoint> = emptyList(),
+    val subtitles: List<Subtitle> = emptyList(),
     val markers: List<Long> = emptyList(),
     val look: String = "Original",
     val gain: Float = 1f,

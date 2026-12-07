@@ -67,5 +67,6 @@ internal fun ExportQueue(model:StudioModel,modifier:Modifier,report:(String)->Un
 
 private suspend fun retryQueued(context: Context,job:WorkInfo)=withContext(Dispatchers.IO){
     val file=java.io.File(context.filesDir,"export-queue/${job.id}.json")
-    enqueueDraft(context,Projects(context).decodeLocal(JSONObject(android.util.AtomicFile(file).readFully().decodeToString())))
+    val output = job.tags.firstOrNull { it.startsWith("output=") }?.removePrefix("output=")?.let(java.util.UUID::fromString) ?: job.id
+    enqueueDraft(context,Projects(context).decodeLocal(JSONObject(android.util.AtomicFile(file).readFully().decodeToString())),output)
 }

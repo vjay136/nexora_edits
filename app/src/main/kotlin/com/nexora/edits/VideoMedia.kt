@@ -32,6 +32,8 @@ import androidx.media3.transformer.Effects
 import com.nexora.editing.Clip
 
 internal fun readClip(context: Context, uri: Uri): Clip {
+    val imageMime = timelineImageMime(context, uri)
+    if (imageMime != null) return Clip(uri.toString(), 3000L, hasAudio = false, imageMime = imageMime)
     val retriever = MediaMetadataRetriever()
     try {
         retriever.setDataSource(context, uri)
@@ -46,11 +48,11 @@ internal fun readClip(context: Context, uri: Uri): Clip {
     }
 }
 
-internal fun Clip.mediaItem(): MediaItem = MediaItem.Builder()
-    .setUri(Uri.parse(source))
-    .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
+internal fun Clip.mediaItem(): MediaItem = MediaItem.Builder().setUri(Uri.parse(source)).apply {
+    if (imageMime == null) setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
         .setStartPositionMs(startMs).setEndPositionMs(endMs).build())
-    .build()
+    else setMimeType(imageMime).setImageDurationMs(endMs - startMs)
+}.build()
 
 internal fun Clip.videoEffects(): List<Effect> = buildList {
     if (saturation != 1f) add(HslAdjustment.Builder().adjustSaturation((saturation - 1f) * 100f).build())
@@ -85,6 +87,7 @@ internal fun Clip.videoEffects(): List<Effect> = buildList {
         }
         add(OverlayEffect(listOf(overlay)))
     }
+    if(style.subtitles.isNotEmpty())add(captionEffect())
     if (style.speed != 1f) add(androidx.media3.effect.SpeedChangeEffect(style.speed))
 }
 
@@ -107,8 +110,9 @@ internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> =
     val solo = audioTracks.any { it.solo }
     val edits = clips.map { clip ->
         val effects = Effects(clip.audioEffects(), clip.videoEffects())
-        EditedMediaItem.Builder(clip.mediaItem()).setDurationUs(clip.durationMs * 1000)
-            .setRemoveAudio(clip.mute || solo).setEffects(effects).build()
+        EditedMediaItem.Builder(clip.mediaItem()).apply {
+            if (clip.imageMime != null) setFrameRate(30) else setDurationUs(clip.durationMs * 1000)
+        }.setRemoveAudio(clip.mute || solo).setEffects(effects).build()
     }
     val sequences = mutableListOf(EditedMediaItemSequence(edits))
     val timelineMs = clips.sumOf { it.lengthMs }
