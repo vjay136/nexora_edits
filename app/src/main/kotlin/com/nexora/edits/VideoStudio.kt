@@ -35,7 +35,7 @@ import java.util.UUID
 
 private val videoTools = linkedMapOf("Cut" to R.drawable.studio_cut, "Color" to R.drawable.studio_adjust, "Motion" to R.drawable.studio_transform,
     "Titles" to R.drawable.studio_text, "Audio" to R.drawable.studio_audio, "Overlay" to R.drawable.studio_layers, "AI" to R.drawable.studio_ai, "Timing" to R.drawable.studio_histogram,
-    "Transitions" to R.drawable.studio_compare, "Markers" to R.drawable.studio_cut, "Sequence" to R.drawable.studio_layers, "Frame" to R.drawable.studio_transform)
+    "Transitions" to R.drawable.studio_compare, "Markers" to R.drawable.studio_cut, "Sequence" to R.drawable.studio_layers, "Frame" to R.drawable.studio_transform, "Effects" to R.drawable.studio_retouch)
 
 @Composable
 internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, modifier: Modifier,
@@ -204,7 +204,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
             report(e.message ?: "Video export failed")
         }
     }
-    if (outputDialog) VideoOutputPanel(project.videoOutput, clips.sumOf { it.lengthMs }, { outputDialog = false }) {
+    if (outputDialog) VideoOutputPanel(project, clips.sumOf { it.lengthMs }, { outputDialog = false }) {
         if (it != project.videoOutput) commit(project.copy(videoOutput = it))
         outputDialog = false
         export(it)
@@ -485,7 +485,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                     }
                 }
                 if(tool=="Titles" && clip!=null)key(index,clip.source){SubtitlesPanel(clip,{(player.currentPosition-clipOffset).coerceIn(0,clip.lengthMs)},{replace(clip.copy(style=clip.style.copy(subtitles=it)))},report)}
-                if(tool=="Color" && clip!=null)ClipEffectStack(clip.style.effects){replace(clip.copy(style=clip.style.copy(effects=it)))}
+                if(tool in listOf("Effects", "Color") && clip!=null)ClipEffectStack(clip,clip.style.effects, initiallyOpen = tool == "Effects"){replace(clip.copy(style=clip.style.copy(effects=it)))}
                 if (tool == "Color" && clip != null) {
                         key(index,clip.source){ VideoLutPanel(clip.style,{lut,name,strength ->
                             replace(clip.copy(style=clip.style.copy(lut=lut,lutName=name,lutStrength=strength)))
@@ -584,7 +584,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
         } else {
             Column(Modifier.fillMaxSize()) {
                 dock(minOf(availableWidth * .5625f, availableHeight * .30f).coerceIn(64.dp, 320.dp))
-                Box(Modifier.weight(1f).padding(horizontal = 8.dp)) { inspector() }
+                Surface(modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.surface) { inspector() }
             }
         }
     }

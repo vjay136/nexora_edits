@@ -1,6 +1,11 @@
 package com.nexora.edits
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
@@ -39,8 +44,26 @@ internal fun PrimaryGradePanel(edit:PhotoEdit,wheels:Boolean,preview:(PhotoEdit)
         return
     }
     var zone by rememberSaveable {mutableStateOf("Shadows")}
-    WrapActions {for(name in listOf("Shadows","Midtones","Highlights"))
-        FilterChip(zone==name,{zone=name},{Text(name)})}
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        listOf("Shadows" to p.low,"Midtones" to p.mid,"Highlights" to p.high).forEach { (name,value) ->
+            val shape=RoundedCornerShape(10.dp)
+            Column(Modifier.weight(1f).background(CreativeSurface,shape)
+                .border(1.dp,if(zone==name) CreativeViolet else CreativeLine,shape)
+                .selectable(zone==name,onClick={zone=name}).padding(5.dp),
+                horizontalAlignment=Alignment.CenterHorizontally) {
+                Canvas(Modifier.size(38.dp)) {
+                    val r=size.minDimension*.46f
+                    drawCircle(Brush.sweepGradient(listOf(Color.Red,Color.Yellow,Color.Green,Color.Cyan,Color.Blue,Color.Magenta,Color.Red),center),r)
+                    drawCircle(Brush.radialGradient(listOf(Color.White,Color.Transparent),center,r),r)
+                    val a=Math.toRadians(value.hue.toDouble())
+                    val pos=center+Offset(cos(a).toFloat(),sin(a).toFloat())*r*value.strength
+                    drawCircle(Color.Black,3.dp.toPx(),pos)
+                    drawCircle(Color.White,2.dp.toPx(),pos)
+                }
+                Text(name,color=Color.White,style=MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
     val tint=when(zone) {"Shadows"->p.low;"Midtones"->p.mid;else->p.high}
     fun withTint(t:WheelTint)=changed(when(zone) {
         "Shadows"->p.copy(low=t)

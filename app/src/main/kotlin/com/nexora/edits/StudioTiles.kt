@@ -6,6 +6,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.LruCache
 import android.util.Size
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -31,35 +32,29 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun NewProjectTile(photo: Boolean, modifier: Modifier, create: () -> Unit) {
-    val base = if (photo) Color(0xffc7e4bb) else Color(0xffc5bafa)
-    val ink = if (photo) Color(0xff254334) else Color(0xff33295b)
-    Surface(onClick = create, modifier = modifier.height(144.dp), color = base,
-        shape = RoundedCornerShape(16.dp)) {
-        Box {
-            Canvas(Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                if (photo) {
-                    drawCircle(ink.copy(alpha = .34f), h * .24f, Offset(w * .78f, h * .26f))
-                    val ridge = Path().apply { moveTo(0f,h); lineTo(w*.62f,h*.21f); lineTo(w,h*.64f); lineTo(w,h);close() }
-                    drawPath(ridge, Brush.linearGradient(listOf(base,ink.copy(alpha=.45f))))
-                    val hill = Path().apply { moveTo(w*.33f,h); lineTo(w,h*.29f); lineTo(w,h); close() }
-                    drawPath(hill,ink.copy(alpha=.24f))
-                } else {
-                    repeat(7) { i ->
-                        val x = w * (.41f + i*.105f)
-                        val stripe = Path().apply {
-                            moveTo(x,0f); lineTo(x+w*.064f,0f); lineTo(x-w*.32f,h);lineTo(x-w*.39f,h);close()
-                        }
-                        drawPath(stripe,ink.copy(alpha=.10f+i*.045f))
-                    }
-                }
+internal fun ProjectTool(label:String, icon:Int, colors:List<Color>, modifier:Modifier, create:()->Unit) {
+    val shape=RoundedCornerShape(14.dp)
+    Surface(onClick=create,modifier=modifier,shape=shape,color=Color.Transparent,
+        border=androidx.compose.foundation.BorderStroke(1.dp,colors.first().copy(alpha=.85f))) {
+        Column(Modifier.background(Brush.linearGradient(colors)).heightIn(min=80.dp).padding(horizontal=14.dp,vertical=9.dp),
+            verticalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterVertically)) {
+            Icon(painterResource(icon),null,Modifier.size(23.dp),tint=Color.White)
+            Text(label,color=Color.White,style=MaterialTheme.typography.titleSmall,fontWeight=FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+internal fun StudioCover(open:()->Unit) {
+    Surface(onClick=open,shape=RoundedCornerShape(18.dp),color=Color(0xff201134),
+        border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xff694294))) {
+        Box(Modifier.fillMaxWidth().heightIn(min=118.dp)) {
+            Image(painterResource(R.drawable.neon_studio_cover),null,Modifier.matchParentSize(),contentScale=ContentScale.Crop)
+            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color(0xdd140d28),Color.Transparent))))
+            Column(Modifier.align(Alignment.CenterStart).padding(15.dp)) {
+                Text("Create with AI",color=Color.White,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.headlineSmall)
+                Text("Open AI Studio  →",color=Color(0xffe2caff),style=MaterialTheme.typography.labelLarge)
             }
-            Icon(painterResource(if (photo) R.drawable.studio_photo else R.drawable.studio_video),
-                null, Modifier.align(Alignment.TopStart).padding(14.dp).size(24.dp), tint = ink)
-            Text(if (photo) "New Photo" else "New Video", Modifier.align(Alignment.BottomStart).padding(14.dp),
-                color = ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -103,4 +98,24 @@ private fun readThumbnail(context: Context, uri: Uri, photo: Boolean): Bitmap? {
             } finally { reader.release() }
         }
     }.getOrNull()
+}
+
+@Composable
+internal fun StudioTour(modifier:Modifier,finish:()->Unit) {
+    var index by androidx.compose.runtime.saveable.rememberSaveable {mutableIntStateOf(0)}
+    val steps=listOf("Edit photo and video" to "Choose a photo or video in Studio. The preview stays in place as you adjust your project.",
+        "Animate a design" to "Start with a motion template or a blank animation. Use keyframes to move layers over time.",
+        "Create with AI" to "Open AI Studio to see the available tools. Local editing works offline.")
+    Column(modifier.fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp),
+        verticalArrangement=Arrangement.spacedBy(16.dp)){
+        Image(painterResource(R.drawable.neon_studio_cover),null,
+            Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(18.dp)),contentScale=ContentScale.Crop)
+        Text("Studio tour · ${index+1} / ${steps.size}",style=MaterialTheme.typography.labelLarge,color=MaterialTheme.colorScheme.primary)
+        Text(steps[index].first,style=MaterialTheme.typography.headlineMedium)
+        Text(steps[index].second,style=MaterialTheme.typography.bodyLarge)
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            if(index>0)OutlinedButton({index--}){Text("Previous")}
+            Button({if(index<steps.lastIndex)index++ else finish()}){Text(if(index==steps.lastIndex)"Open Studio" else "Next")}
+        }
+    }
 }

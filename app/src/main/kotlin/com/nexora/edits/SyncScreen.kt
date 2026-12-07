@@ -65,12 +65,14 @@ internal fun SyncScreen(model: StudioModel, modifier: Modifier, account: () -> U
     }
     if(showBackups && current!=null) BackupScreen(model,current.owner,Modifier.weight(1f))
     else LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Heading("Cloud sync", "Save edit settings to your account. Source media stays on this device.") }
+        item { WorkspaceHeading("Cloud sync", R.drawable.studio_layers, "Save edit settings to your account. Source media stays on this device.") }
         if (email == null) item { Button(onClick = account) { Text("Sign in to sync") } }
         else {
             item {
+                WorkspaceCard {
                 OutlinedButton(onClick = { refresh() }, enabled = !busy) { Text("Refresh status") }
                 Text(if (busy) "Contacting Supabase…" else message)
+                }
             }
             val status = index
             if (status != null) {
@@ -81,7 +83,7 @@ internal fun SyncScreen(model: StudioModel, modifier: Modifier, account: () -> U
                     val head = status.heads[id]
                     val baseline = cloud.baseline(status.owner,id)
                     val different = head != null && baseline?.updatedAt != head.stamp.updatedAt
-                    Column {
+                    WorkspaceCard {
                         Text(project?.title ?: head?.title.orEmpty(), style = MaterialTheme.typography.titleMedium)
                         Text(when {
                             head == null -> "Local draft"

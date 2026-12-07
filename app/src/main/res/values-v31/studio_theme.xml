@@ -1,0 +1,1 @@
+<resources><style name="StudioLaunchTheme" parent="@android:style/Theme.Material.NoActionBar"><item name="android:windowBackground">#090910</item><item name="android:windowSplashScreenBackground">#090910</item><item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher</item></style></resources>

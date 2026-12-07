@@ -97,6 +97,7 @@ class PhotoControlsTest {
                 click(center+androidx.compose.ui.geometry.Offset(height*.18f,0f))
             }
             ui.runOnIdle {assertTrue(project.value.adjustments.grade.primaries.mid.strength>.2f)}
+            captureStudioScreen("photo-color-wheels")
             click("Retouch")
             val brushCanvas=ui.onNodeWithTag("Retouch source canvas")
             brushCanvas.performTouchInput { swipe(center,center+androidx.compose.ui.geometry.Offset(15f,0f)) }
@@ -133,6 +134,10 @@ class PhotoControlsTest {
             click("Redo")
             click("Layers")
             click("Effects")
+            click("Color effects")
+            click("Sepia")
+            ui.runOnIdle {assertEquals(.85f,project.value.adjustments.raster.sepia,.001f)}
+            captureStudioScreen("photo-effect-looks")
             click("Chroma key")
             click("Green")
             click("White")

@@ -33,15 +33,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
-private val Night = Color(0xFF101113)
-private val Panel = Color(0xFF1E2024)
-private val Accent = Color(0xFFD5B7FF)
-private val Soft = Color(0xFFC9BDD5)
-private val Line = Color(0xFF44454D)
-private val Mint = Color(0xFFA3E6D4)
-internal val StudioColors = darkColorScheme(primary = Accent, onPrimary = Color(0xFF26143B),
-    secondary = Mint, background = Night, surface = Panel, onSurface = Color(0xFFF4EEF9),
-    onSurfaceVariant = Soft, outline = Line, surfaceVariant = Color(0xFF282132))
+private val Night = Color(0xff090910)
+private val Panel = Color(0xff161520)
+private val Accent = Color(0xffc6a2ff)
+private val Soft = Color(0xffc4bed1)
+private val Line = Color(0xff494454)
+internal val StudioColors = darkColorScheme(
+    primary=Accent,onPrimary=Color(0xff281143),primaryContainer=Color(0xff57328c),onPrimaryContainer=Color.White,
+    secondary=Color(0xff78e1e2),onSecondary=Color(0xff08272f),secondaryContainer=Color(0xff322340),
+    onSecondaryContainer=Color(0xffebd9ff),tertiary=Color(0xffff9bd8),background=Night,onBackground=Color(0xfffaf7ff),
+    surface=Panel,onSurface=Color(0xfffaf7ff),surfaceVariant=Color(0xff242131),onSurfaceVariant=Soft,
+    surfaceContainerLowest=Night,surfaceContainerLow=Color(0xff12111b),surfaceContainer=Panel,
+    surfaceContainerHigh=Color(0xff211e2b),surfaceContainerHighest=Color(0xff2a2536),
+    outline=Color(0xff81758f),outlineVariant=Line
+)
 
 class MainActivity : ComponentActivity() {
     override fun onTrimMemory(level:Int) { super.onTrimMemory(level);trimDraftThumbnails(level) }
@@ -65,6 +70,7 @@ private fun NexoraStudio(model: StudioModel) {
     var title by rememberSaveable { mutableStateOf("") }
     var draftFilter by rememberSaveable {mutableStateOf("All")}
     var search by rememberSaveable {mutableStateOf("")}
+    var createSheet by rememberSaveable {mutableStateOf(false)}
     var workspaceMenu by rememberSaveable { mutableStateOf(false) }
     var newDesign by rememberSaveable { mutableStateOf(false) }
     var details by remember {mutableStateOf<Project?>(null)}
@@ -115,7 +121,9 @@ private fun NexoraStudio(model: StudioModel) {
                             maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
                         TextButton(onClick = { title = active.title; rename = true }) { Text("Rename") }
                     } else {
-                        Text("Nexora Edits Pro", Modifier.weight(1f), style=MaterialTheme.typography.titleLarge,
+                        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ic_launcher),null,Modifier.size(32.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Nexora Edits", Modifier.weight(1f), style=MaterialTheme.typography.titleLarge,
                             fontWeight=FontWeight.SemiBold)
                         TextButton({workspaceMenu=true}) { Text("Workspace") }
                     }
@@ -123,7 +131,7 @@ private fun NexoraStudio(model: StudioModel) {
             }
         },
         bottomBar = {
-            if (active == null) StudioNavigation(page) { page=it }
+            if (active == null) StudioNavigation(page,{createSheet=true}) { page=it }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
@@ -144,6 +152,7 @@ private fun NexoraStudio(model: StudioModel) {
                 }
                 page == "Assets" || page == "Exports" -> key(page) {LibraryScreen(model,width,page){message=it}}
                 page == "Templates" -> MotionTemplates(width,model::createMotion)
+                page == "Tour" -> StudioTour(width){page="Studio"}
                 page == "Settings" -> StudioSettings(width)
                 page == "Queue" -> ExportQueue(model,width){message=it}
                 page == "Library" -> LibraryScreen(model, width) { message = it }
@@ -152,15 +161,15 @@ private fun NexoraStudio(model: StudioModel) {
                 page == "AI" -> AiStudio(model, width, { photoPicker.launch(arrayOf("image/*")) }, { page = "Account" }, { message = it })
                 else -> LazyColumn(width.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (page == "Studio") {
-                        item { Heading("Create a project") }
+                        item { StudioCover { page="AI" } }
                         item {
-                            AdaptivePair({width -> NewProjectTile(false,width) {videoPicker.launch(timelineMediaTypes)} },
-                                {width -> NewProjectTile(true,width) {photoPicker.launch(arrayOf("image/*"))} })
+                            AdaptivePair({m-> ProjectTool("New Video",R.drawable.studio_video,listOf(Color(0xff813fe2),Color(0xff452593)),m){videoPicker.launch(timelineMediaTypes)}},
+                                {m->ProjectTool("New Photo",R.drawable.studio_photo,listOf(Color(0xff196b82),Color(0xff13415f)),m){photoPicker.launch(arrayOf("image/*"))}})
                         }
-                    }
-                    if (page=="Studio") item {
-                        AdaptivePair({width -> OutlinedButton({newDesign=true},width.heightIn(min=52.dp)) {Text("New Design")} },
-                            {width -> OutlinedButton({model.newAnimation()},width.heightIn(min=52.dp)) {Text("New Animation")} })
+                        item {
+                            AdaptivePair({m->ProjectTool("New Design",R.drawable.studio_layers,listOf(Color(0xff6541a3),Color(0xff392563)),m){newDesign=true}},
+                                {m->ProjectTool("New Animation",R.drawable.studio_transform,listOf(Color(0xff9b387f),Color(0xff542456)),m){model.newAnimation()}})
+                        }
                     }
                     item {
                         Heading(if (page == "Studio") "Recent projects" else "Projects",
@@ -218,6 +227,17 @@ private fun NexoraStudio(model: StudioModel) {
                 }
             }
         },confirmButton={TextButton({relinkClips=null}){Text("Cancel")}})
+    }
+    if(createSheet) CreateStudioSheet({createSheet=false}){kind->
+        createSheet=false
+        when(kind){
+            "New Video"->videoPicker.launch(timelineMediaTypes)
+            "New Photo"->photoPicker.launch(arrayOf("image/*"))
+            "New Design"->newDesign=true
+            "New Animation"->model.newAnimation()
+            "AI Studio"->page="AI"
+            "Templates"->page="Templates"
+        }
     }
     if(workspaceMenu) WorkspaceMenu({workspaceMenu=false},{page=it}) {loadBundle.launch(arrayOf("application/zip","application/octet-stream"))}
     details?.let {MediaDetails(it){details=null}}

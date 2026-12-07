@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 Creative Studio redesign
+
+- Open video, photo, design, animation, templates and AI from a shared Create menu.
+- Browse visual editing tools against a dark studio canvas with violet selections and cyan accents.
+- Inspect the selected footage when choosing effects and export settings. Manage audio by processing category.
+- Updated account, project library, backup, sync and export screens share the studio theme.
+
 ## 0.6.0 Pro Android pilot
 
 - Keep the preview visible while editing on small phones. Enter exact values or use touch controls that wrap at larger font sizes.

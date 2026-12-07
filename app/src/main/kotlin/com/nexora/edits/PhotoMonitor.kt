@@ -41,7 +41,7 @@ private val photoTools = linkedMapOf("Adjust" to R.drawable.studio_adjust, "Tran
 
 @Composable
 internal fun PhotoDock(selected: String, choose: (String) -> Unit) {
-    StudioToolRail(photoTools, selected, choose)
+    CreativeTileGrid(photoTools, selected, choose)
 }
 
 @Composable
@@ -62,7 +62,7 @@ internal fun PhotoMonitor(source: Bitmap?, preview: Bitmap?, undo: () -> Unit, r
         zoom = nextZoom
     }
     val picture = if (compare || pressed) source else preview
-    Column(modifier.background(Color(0xff101113)).testTag("photo-monitor")) {
+    Column(modifier.background(creativePanel).testTag("photo-monitor")) {
         Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().onSizeChanged { viewport = it }
             .transformable(transform).pointerInput(source) {
                 detectTapGestures(onDoubleTap = {

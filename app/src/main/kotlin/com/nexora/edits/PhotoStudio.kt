@@ -95,16 +95,16 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
         } else PhotoMonitor(source, preview, undo, redo, canUndo, canRedo, area)
     }
     val inspector: @Composable (Modifier) -> Unit = { panel ->
-        Column(panel.background(MaterialTheme.colorScheme.surface)) {
+        Column(panel.background(creativePanel)) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(key(tab) { rememberScrollState() })
                 .padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 when (tab) {
-                    "Effects" -> PhotoEffectsPanel(edit, { edit=it }, ::save)
+                    "Effects" -> PhotoEffectsPanel(edit, { edit=it }, ::save,source)
                     "Retouch" -> RetouchPanel(brush, undo, redo, canUndo, canRedo)
                     "Adjust" -> {
                         var group by rememberSaveable { mutableStateOf("Basic") }
                         WrapActions { listOf("Basic","Pro grade","Primaries","Color wheels","Curves","HSL","LUT").forEach { name ->
-                            FilterChip(group == name, { group = name }, { Text(name) })
+                            CreativeTab(name,group==name,{group=name})
                         } }
                         if (group == "Basic") PhotoAdjustmentPanel(edit, { edit = it }, ::save)
                         else if (group == "HSL") PhotoHslPanel(edit, { edit = it }, ::save)

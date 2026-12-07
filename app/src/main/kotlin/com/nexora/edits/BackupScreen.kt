@@ -36,7 +36,7 @@ internal fun BackupScreen(model:StudioModel,owner:String,modifier:Modifier=Modif
     }
     LaunchedEffect(owner){run {load(0)}}
     LazyColumn(modifier.padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        item {Heading("Media backups","Save a private copy of a project with its source files. Each compressed backup can use up to 50 MiB of your account storage.")}
+        item {WorkspaceHeading("Media backups",R.drawable.studio_layers,"Save a private copy of a project with its source files. Each compressed backup can use up to 50 MiB of your account storage.")}
         item {EditorActions {
             Button(enabled=!busy && model.projects.isNotEmpty(),onClick={picking=true}){Text("Back up project")}
             TextButton(enabled=!busy,onClick={run {load(0)}}){Text("Refresh backups")}
@@ -44,7 +44,7 @@ internal fun BackupScreen(model:StudioModel,owner:String,modifier:Modifier=Modif
         if(busy || message.isNotBlank()) item {Text(if(busy)"Working on your cloud backup…" else message)}
         if(!busy && items.isEmpty() && message.isEmpty())item{Text("No media backups yet")}
         items(items,key={it.file}){item->
-            Column{
+            WorkspaceCard {
                 Text(item.title,style=MaterialTheme.typography.titleMedium)
                 Text("${item.created} · ${(item.size+1023)/1024} KiB")
                 EditorActions {

@@ -4,11 +4,18 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -68,6 +75,19 @@ internal fun VideoGeneration(model: StudioModel) {
     }
 
     Heading("Generate a video", note)
+    image?.let {selected ->
+        val frame by produceState<android.graphics.Bitmap?>(null,selected) {
+            value=null
+            value=try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){decodePhoto(context,selected,440)}
+            } catch(e:CancellationException){throw e} catch(_:Exception){null}
+        }
+        frame?.let {bitmap ->
+            val shape=RoundedCornerShape(10.dp)
+            Image(bitmap.asImageBitmap(),"Selected first frame",Modifier.fillMaxWidth().height(136.dp).clip(shape)
+                .background(CreativeInk).border(1.dp,CreativeLine,shape),contentScale=ContentScale.Fit)
+        }
+    }
     OutlinedTextField(prompt, { prompt = it.take(1500) }, label = { Text("Scene and camera movement") },
         minLines = 2, modifier = Modifier.fillMaxWidth(), enabled = !busy)
     Row {
@@ -80,7 +100,7 @@ internal fun VideoGeneration(model: StudioModel) {
         Checkbox(consent, { consent = it }, enabled = !busy && enabled)
         Text("Send my prompt and selected frame to generate a video.")
     }
-    Button(enabled = consent && enabled && !busy && prompt.isNotBlank(), onClick = {
+    CreativeAction(if (image == null) "Generate from text" else "Animate first frame",enabled = consent && enabled && !busy && prompt.isNotBlank()) {
         run {
             consent = false
             note = "Submitting video job…"
@@ -90,14 +110,14 @@ internal fun VideoGeneration(model: StudioModel) {
             cloud.providerRequest(request)
             listJobs()
         }
-    }) { Text(if (image == null) "Generate from text" else "Animate first frame") }
+    }
     TextButton(enabled = !busy, onClick = { run {
         listJobs()
         jobs.filter { it.status in pendingStates }.forEach { cloud.providerRequest(JSONObject().put("action","video-status").put("job",it.id)) }
         listJobs()
     } }) { Text("Refresh video jobs") }
     for (job in jobs) {
-        Surface(shape = MaterialTheme.shapes.medium) {
+        Surface(shape = MaterialTheme.shapes.medium,color=CreativeSurface,border=androidx.compose.foundation.BorderStroke(1.dp,CreativeLine)) {
             Column(Modifier.fillMaxWidth().padding(12.dp)) {
                 Text(job.prompt, maxLines = 2)
                 Text(job.status.replace('_', ' '), style = MaterialTheme.typography.labelMedium)

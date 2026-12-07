@@ -2,12 +2,17 @@ package com.nexora.edits
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.nexora.editing.*
 
@@ -30,25 +35,31 @@ internal val motionTemplates = listOf(
 
 @Composable
 internal fun MotionTemplates(modifier: Modifier, create: (String, MotionScene) -> Unit) {
-    LazyColumn(modifier, contentPadding=PaddingValues(16.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        item { Heading("Motion templates") }
+    LazyVerticalGrid(GridCells.Adaptive(144.dp),modifier.background(CreativeInk),contentPadding=PaddingValues(14.dp),
+        horizontalArrangement=Arrangement.spacedBy(10.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        item(span={GridItemSpan(maxLineSpan)}) { Heading("Motion templates") }
         items(motionTemplates) { template ->
-            Surface(onClick={ create(template.name,template.scene) },shape=MaterialTheme.shapes.large) {
+            Surface(onClick={ create(template.name,template.scene) },shape=RoundedCornerShape(12.dp),color=CreativeSurface,
+                border=BorderStroke(1.dp,CreativeLine)) {
                 Column {
-                    Canvas(Modifier.fillMaxWidth().height(115.dp)) {
+                    Canvas(Modifier.fillMaxWidth().aspectRatio(1.22f)) {
                         val scene=template.scene
                         val native=drawContext.canvas.nativeCanvas
                         native.drawColor(scene.background)
                         val scale=minOf(size.width/scene.width,size.height/scene.height)
                         val mark=native.save()
-                        native.translate((size.width-scene.width*scale)/2,0f)
+                        native.translate((size.width-scene.width*scale)/2,(size.height-scene.height*scale)/2)
                         native.scale(scale,scale)
                         drawMotion(native,scene,scene.duration,scene.width.toFloat(),scene.height.toFloat())
                         native.restoreToCount(mark)
                     }
-                    Row(Modifier.fillMaxWidth().padding(16.dp),horizontalArrangement=Arrangement.SpaceBetween) {
-                        Text(template.name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-                        Text("Use",color=MaterialTheme.colorScheme.primary)
+                    Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(template.name,color=Color.White,style=MaterialTheme.typography.titleSmall)
+                            Text("${template.scene.width} × ${template.scene.height} · ${template.scene.layers.size} layers",
+                                color=CreativeCyan,style=MaterialTheme.typography.labelSmall)
+                        }
+                        Icon(painterResource(R.drawable.studio_layers),"Use",Modifier.size(17.dp),tint=CreativeViolet)
                     }
                 }
             }

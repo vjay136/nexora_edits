@@ -10,6 +10,16 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -60,29 +70,31 @@ internal fun AiStudio(model: StudioModel, modifier: Modifier, pick: () -> Unit, 
             finally { busy = false }
         }
     }
-    Column(modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Heading("AI Studio")
-        WrapActions {
-            listOf("Generate", "Video", "Edit photo", "Storyboard").forEach { name ->
-                FilterChip(selected = name == tab, onClick = { tab = name }, label = { Text(name) })
-            }
+    Column(modifier.background(CreativeInk).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val shape=RoundedCornerShape(14.dp)
+        Box(Modifier.fillMaxWidth().height(118.dp).clip(shape).border(1.dp,CreativeLine,shape)) {
+            Image(painterResource(R.drawable.neon_studio_cover),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(CreativeInk.copy(alpha=.90f),Color.Transparent))))
+            Text("AI Studio",Modifier.align(Alignment.BottomStart).padding(16.dp),style=MaterialTheme.typography.headlineMedium,color=Color.White)
         }
+        CreativeTileGrid(linkedMapOf("Generate" to R.drawable.studio_ai,"Video" to R.drawable.studio_video,
+            "Edit photo" to R.drawable.studio_photo,"Storyboard" to R.drawable.studio_layers),tab,{tab=it})
         if (tab == "Edit photo") {
             Heading("Photo edit assistant", "Preview adjustments, rotation, and captions before applying them.")
-            Button(onClick = pick) { Text("Open a photo") }
+            CreativeAction("Open a photo",action=pick)
         } else if (tab == "Storyboard") {
             if (cloud.session == null) {
                 Heading("Storyboard", "Sign in to turn a script into a shot list.")
-                Button(onClick = accountPage) { Text("Sign in") }
+                CreativeAction("Sign in",action=accountPage)
             } else tabState.SaveableStateProvider("storyboard") { Storyboard(cloud, report) }
         } else if (tab == "Video") {
             if (cloud.session == null) {
                 Heading("Generate a video", "Sign in to create and track video jobs.")
-                Button(onClick = accountPage) { Text("Sign in") }
+                CreativeAction("Sign in",action=accountPage)
             } else VideoGeneration(model)
         } else if (cloud.session == null) {
             Heading("Generate an image", "Sign in to create a photo project from a prompt.")
-            Button(onClick = accountPage) { Text("Sign in") }
+            CreativeAction("Sign in",action=accountPage)
         } else {
             Heading("Generate an image")
             Text(state)
@@ -111,11 +123,11 @@ internal fun AiStudio(model: StudioModel, modifier: Modifier, pick: () -> Unit, 
                 Checkbox(checked = confirmPaid, onCheckedChange = { confirmPaid = it }, enabled = !busy)
                 Text("Authorize one billable studio image request")
             }
-            Button(enabled = !busy && available && composed!=null && (!paid || confirmPaid), onClick = {
+            CreativeAction("Generate and open project",enabled = !busy && available && composed!=null && (!paid || confirmPaid)) {
                 val authorized = paid && confirmPaid
                 confirmPaid = false
                 run("Generating image…") { model.generatePhoto(requireNotNull(composed), steps, authorized,crop) }
-            }) { Text("Generate and open project") }
+            }
             TextButton(enabled = !busy, onClick = { run("Checking availability…") { refresh() } }) { Text("Refresh status") }
         }
     }

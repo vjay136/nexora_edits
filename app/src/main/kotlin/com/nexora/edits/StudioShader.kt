@@ -125,36 +125,17 @@ private fun fragment(name:String):String=when(name){
 }
 
 @Composable
-internal fun ClipEffectStack(stack:List<StudioEffect>,save:(List<StudioEffect>)->Unit){
-    var open by remember {mutableStateOf(false)}
+internal fun ClipEffectStack(clip:com.nexora.editing.Clip,stack:List<StudioEffect>,initiallyOpen:Boolean=false,save:(List<StudioEffect>)->Unit){
+    var open by remember(initiallyOpen) {mutableStateOf(initiallyOpen)}
     OutlinedButton({open=!open}){Text(if(open)"Close effect stack" else "Effect stack")}
     if(!open)return
     var adding by remember {mutableStateOf(false)}
     OutlinedButton({adding=true},enabled=stack.size<8,modifier=Modifier.fillMaxWidth()){Text("Add effect")}
     if(adding) {
-        var search by remember {mutableStateOf("")}
-        val prefs=studioPrefs(LocalContext.current)
-        var favorites by remember {mutableStateOf(prefs.getStringSet("favorite-video-effects",emptySet()).orEmpty().toSet())}
-        var starred by remember {mutableStateOf(false)}
-        AlertDialog(onDismissRequest={adding=false},title={Text("Effects library")},text={
-            Column {
-                OutlinedTextField(search,{search=it},Modifier.fillMaxWidth(),label={Text("Find an effect")},singleLine=true)
-                FilterChip(starred,{starred=!starred},{Text("Favorites")})
-                val matches=StudioEffect.names.filter {it.contains(search,true) && (!starred || it in favorites)}
-                if(matches.isEmpty())Text("No matching effects")
-                LazyColumn(Modifier.fillMaxWidth().heightIn(max=330.dp)) {
-                    items(matches,key={it}) {name->
-                        Row(Modifier.fillMaxWidth()) {
-                            TextButton({save(stack+StudioEffect(name));adding=false},Modifier.weight(1f).heightIn(min=48.dp)){Text(name)}
-                            TextButton({
-                                favorites=if(name in favorites) favorites-name else favorites+name
-                                prefs.edit().putStringSet("favorite-video-effects",favorites).apply()
-                            },Modifier.widthIn(min=48.dp)){Text(if(name in favorites)"★" else "☆",modifier=Modifier.semantics {contentDescription="Favorite $name"})}
-                        }
-                    }
-                }
-            }
-        },confirmButton={TextButton({adding=false}){Text("Done")}})
+        VideoEffectBrowser(clip, { adding = false }) { name ->
+            save(stack + StudioEffect(name))
+            adding = false
+        }
     }
     stack.forEachIndexed {i,fx->
         fun replace(v:StudioEffect)=save(stack.toMutableList().apply{set(i,v)})

@@ -2,6 +2,7 @@ package com.nexora.edits
 
 import android.os.SystemClock
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -85,10 +86,10 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
         }
     }
     val inspector: @Composable (Modifier)->Unit = { modifier ->
-        Column(modifier) {
+        Column(modifier.background(creativePanel)) {
             var menu by remember { mutableStateOf(false) }
             Box(Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
-                OutlinedButton({ menu=true },Modifier.fillMaxWidth()) { Text("Tools · $tab ▾") }
+                CreativeTab("Tools · $tab ▾",true,{menu=true},Modifier.fillMaxWidth(),R.drawable.studio_layers)
                 DropdownMenu(menu,{menu=false}) { listOf("Layers","Animate","Canvas","Export").forEach { name ->
                     DropdownMenuItem({Text(name)},{tab=name;menu=false;drawMode="";traced.clear()})
                 } }
@@ -165,6 +166,7 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                             if(drawMode=="Path")Text("Draw on the preview. The path replaces keyframes from the playhead to the end.")
                         }
                         Text("Keyframes · ${layer.kind}")
+                        MotionKeyGraph(layer,scene.duration,cursor){running=false;time=it}
                         WrapActions { layer.keys.forEach { key -> FilterChip(cursor==key.timeMs,{running=false;time=key.timeMs},{Text("${key.timeMs} ms")}) } }
                         WrapActions {
                             Button({applyPose(pose)},enabled=layer.keys.none {it.timeMs==cursor}){Text("Add keyframe")}
@@ -250,8 +252,8 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
         }
     }
     val monitor: @Composable (Modifier)->Unit = { modifier ->
-        Column(modifier, horizontalAlignment=Alignment.CenterHorizontally) {
-            Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
+        Column(modifier.background(creativePanel), horizontalAlignment=Alignment.CenterHorizontally) {
+            Box(Modifier.weight(1f).fillMaxWidth().background(CreativeInk),contentAlignment=Alignment.Center) {
                 val apply by rememberUpdatedState(::applyPose)
                 val current by rememberUpdatedState(pose)
                 Canvas(Modifier.aspectRatio(scene.width.toFloat()/scene.height).semantics {contentDescription="Motion preview"}

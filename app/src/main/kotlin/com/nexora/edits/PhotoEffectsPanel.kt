@@ -27,7 +27,7 @@ internal fun decodeRaster(json: JSONObject?): PhotoRaster {
 }
 
 @Composable
-internal fun PhotoEffectsPanel(edit:PhotoEdit,preview:(PhotoEdit)->Unit,save:(PhotoEdit)->Unit) {
+internal fun PhotoEffectsPanel(edit:PhotoEdit,preview:(PhotoEdit)->Unit,save:(PhotoEdit)->Unit,source:android.graphics.Bitmap?=null) {
     val r=edit.raster
     var page by rememberSaveable {mutableStateOf("Detail")}
     WrapActions {
@@ -45,6 +45,7 @@ internal fun PhotoEffectsPanel(edit:PhotoEdit,preview:(PhotoEdit)->Unit,save:(Ph
             control("Sharpen (%)",r.sharpen,0f){r.copy(sharpen=it)}
         }
         "Color effects" -> {
+            if(source!=null) PhotoEffectLooks(source,edit){save(edit.copy(raster=it))}
             control("Sepia (%)",r.sepia,0f){r.copy(sepia=it)}
             control("Posterize (%)",r.posterize,0f){r.copy(posterize=it)}
             control("Film grain (%)",r.grain,0f){r.copy(grain=it)}

@@ -62,7 +62,7 @@ private fun timecode(ms: Long) = String.format(Locale.ROOT, "%02d:%02d.%03d", ms
 internal fun VideoDock(player: Player, meter: PreviewMeter, clips: List<Clip>, selected: Int,
     select: (Int) -> Unit, playerHeight: Dp, add: () -> Unit, previous: () -> Unit, next: () -> Unit,
     canUndo: Boolean, canRedo: Boolean, batchSelection: Set<Int>, exportLabel: String, exportEnabled: Boolean, trim: (Int, Boolean, Long) -> Unit, reorder: (Int, Int) -> Unit, export: () -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
         val context = LocalContext.current
         var rendered by remember(player) { mutableStateOf(false) }
         DisposableEffect(player) {
@@ -96,12 +96,13 @@ internal fun VideoDock(player: Player, meter: PreviewMeter, clips: List<Clip>, s
             }
         }
         VideoTransport(player, meter, clips)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(add, enabled = clips.size < 30) { Text("Add clips") }
             IconButton(previous, enabled = canUndo) { Icon(painterResource(R.drawable.studio_undo), "Undo", Modifier.size(20.dp)) }
             IconButton(next, enabled = canRedo) { Icon(painterResource(R.drawable.studio_redo), "Redo", Modifier.size(20.dp)) }
             Spacer(Modifier.weight(1f))
-            FilledTonalButton(export, enabled = exportEnabled, modifier = Modifier.semantics { contentDescription = exportLabel },
+            Button(export, enabled = exportEnabled, modifier = Modifier.semantics { contentDescription = exportLabel },
                 contentPadding = PaddingValues(horizontal = 12.dp)) {
                 val label = when {
                     exportLabel == "Export MP4" -> "Export"
@@ -165,7 +166,7 @@ internal fun VideoTransport(player: Player, meter: PreviewMeter, clips: List<Cli
         }
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(enabled = duration > 0, onClick = {
+        FilledTonalButton(enabled = duration > 0, contentPadding = PaddingValues(horizontal = 14.dp), onClick = {
             if (playing) player.pause() else {
                 if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
                 player.play()
@@ -258,16 +259,23 @@ private fun TimelineScrubber(value: Float, duration: Long, onDrag: (Float) -> Un
         }
     }) {
         val x = (value / range.endInclusive).coerceIn(0f, 1f) * size.width
-        drawLine(inactive, Offset(0f, center.y), Offset(size.width, center.y), 3.dp.toPx())
+        val tickCount = (size.width / 8.dp.toPx()).toInt().coerceAtLeast(1)
+        for (tick in 0..tickCount) {
+            val tickX = size.width * tick / tickCount
+            val length = if (tick % 5 == 0) 7.dp.toPx() else 3.dp.toPx()
+            drawLine(inactive, Offset(tickX, center.y - length), Offset(tickX, center.y), 1.dp.toPx())
+        }
+        drawLine(inactive, Offset(0f, center.y), Offset(size.width, center.y), 2.dp.toPx())
         drawLine(active, Offset(0f, center.y), Offset(x, center.y), 3.dp.toPx())
-        drawCircle(active, 5.dp.toPx(), Offset(x.coerceIn(0f, size.width), center.y))
+        drawLine(active, Offset(x, center.y - 11.dp.toPx()), Offset(x, center.y + 8.dp.toPx()), 2.dp.toPx())
+        drawCircle(active, 3.dp.toPx(), Offset(x, center.y - 11.dp.toPx()))
     }
 }
 
 @Composable
 private fun ClipTile(clip: Clip, index: Int, selected: Boolean, zoom: Float, trim: (Boolean, Long) -> Unit, move: (Int) -> Unit, select: () -> Unit) {
     val context = LocalContext.current
-    val cacheKey = "${clip.source}#${clip.startMs}"
+    val cacheKey = "${clip.source}#${clip.startMs}:${clip.endMs}"
     val frame by produceState<Bitmap?>(initialValue = thumbnailCache.get(cacheKey), cacheKey) {
         value = thumbnailCache.get(cacheKey) ?: withContext(Dispatchers.IO) {
             thumbnailDecoders.withPermit {
@@ -276,7 +284,24 @@ private fun ClipTile(clip: Clip, index: Int, selected: Boolean, zoom: Float, tri
                         try {
                             if (clip.imageMime != null) return@runCatching decodePhoto(context, Uri.parse(clip.source), 160)
                             reader.setDataSource(context, Uri.parse(clip.source))
-                            reader.getScaledFrameAtTime(clip.startMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 160, 90)
+                            val strip = Bitmap.createBitmap(216, 72, Bitmap.Config.ARGB_8888)
+                            val canvas = android.graphics.Canvas(strip)
+                            val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+                            try {
+                                for (slot in 0 until 3) {
+                                    val time = clip.startMs + (clip.endMs - clip.startMs - 1) * slot / 2
+                                    val sample = requireNotNull(reader.getScaledFrameAtTime(time * 1000,
+                                        MediaMetadataRetriever.OPTION_CLOSEST, 128, 128))
+                                    try {
+                                        val edge = minOf(sample.width, sample.height)
+                                        val x = (sample.width - edge) / 2
+                                        val y = (sample.height - edge) / 2
+                                        canvas.drawBitmap(sample, android.graphics.Rect(x,y,x+edge,y+edge),
+                                            android.graphics.Rect(slot*72,0,(slot+1)*72,72), paint)
+                                    } finally { sample.recycle() }
+                                }
+                                strip
+                            } catch (e: Exception) { strip.recycle(); throw e }
                         } finally { reader.release() }
                     }
                 }.getOrNull()?.also { thumbnailCache.put(cacheKey, it) }
@@ -298,7 +323,7 @@ private fun ClipTile(clip: Clip, index: Int, selected: Boolean, zoom: Float, tri
         .clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)
         .border(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
         .clickable(onClick = select).padding(3.dp)) {
-        frame?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        frame?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = if (clip.imageMime == null) ContentScale.FillBounds else ContentScale.Crop) }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .8f)))))
         Canvas(Modifier.fillMaxWidth().height(7.dp)) {
             clip.style.markers.filter { it in clip.startMs until clip.endMs }.forEach {

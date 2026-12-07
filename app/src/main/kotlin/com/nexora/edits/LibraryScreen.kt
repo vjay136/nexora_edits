@@ -58,7 +58,7 @@ internal fun LibraryScreen(model: StudioModel, modifier: Modifier, initialTab:St
         }
     }
     LazyColumn(modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Heading("Media library") }
+        item { WorkspaceHeading("Media library",R.drawable.studio_layers) }
         item { EditorActions {
             listOf("Templates","Assets","Imports","Exports").forEach { name ->
                 FilterChip(selected = tab == name, onClick = { tab = name }, label = { Text(name) })
@@ -67,21 +67,21 @@ internal fun LibraryScreen(model: StudioModel, modifier: Modifier, initialTab:St
         when(tab) {
             "Assets" -> {item {CaptureActions(model,report)};item {AssetCatalog(model,report)}}
             "Templates" -> items(presets.keys.toList()) { name ->
-                ListItem(headlineContent = { Text(name) }, supportingContent = { Text("Photo color preset") },
+                ListItem(leadingContent = { Icon(androidx.compose.ui.res.painterResource(R.drawable.studio_photo),null,tint=MaterialTheme.colorScheme.primary) }, headlineContent = { Text(name) }, supportingContent = { Text("Photo color preset") },
                     trailingContent = { TextButton(onClick = { preset = name; picker.launch(arrayOf("image/*")) }) { Text("Use template") } })
             }
             "Imports" -> {
                 if (model.projects.isEmpty()) item { Text("Import media from the Studio to see it here.") }
                 items(model.projects) { project ->
                     val sources = listOfNotNull(project.photo?.toString()) + project.clips.map { it.source }
-                    ListItem(headlineContent = { Text(project.title) }, supportingContent = { Text("${sources.distinct().size} source files") },
+                    ListItem(leadingContent = { DraftThumbnail(project) }, headlineContent = { Text(project.title) }, supportingContent = { Text("${sources.distinct().size} source files") },
                         trailingContent = { TextButton(onClick = { model.open(project) }) { Text("Open") } })
                 }
             }
             else -> {
                 item { Text(if (loading) "Reading gallery…" else "${records.size} exports · ${"%.1f".format(records.sumOf { it.size } / 1048576.0)} MB") }
                 items(records) { record ->
-                    ListItem(headlineContent = { Text(record.name) }, supportingContent = { Text(record.mime) },
+                    ListItem(leadingContent = { Icon(androidx.compose.ui.res.painterResource(if(record.mime.startsWith("video")) R.drawable.studio_video else R.drawable.studio_photo),null,tint=MaterialTheme.colorScheme.secondary) }, headlineContent = { Text(record.name) }, supportingContent = { Text(record.mime) },
                         trailingContent = { TextButton(onClick = {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(record.uri,record.mime)
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }.onFailure { report("No viewer is available") }

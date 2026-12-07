@@ -45,11 +45,14 @@ class StudioTest {
         studio.onNodeWithText("Workspace").performClick()
         studio.onNodeWithText("Templates").performClick()
         studio.onNodeWithText("Motion templates").assertIsDisplayed()
+        captureStudioScreen("motion-templates")
         studio.onNodeWithText("Opening title").performClick()
         studio.onNodeWithContentDescription("Motion preview").assertIsDisplayed()
         studio.onNodeWithText("Tools · Layers ▾").performClick()
         studio.onNodeWithText("Animate").performClick()
         studio.onNodeWithText("Keyframes · Text").assertExists()
+        studio.onNodeWithContentDescription("Vertical position over time").performScrollTo().assertIsDisplayed()
+        captureStudioScreen("motion-keyframes")
         studio.onNodeWithText("Back").performClick()
     }
 
@@ -68,6 +71,19 @@ class StudioTest {
             assertEquals(uri,intent.clipData!!.getItemAt(0).uri)
             assertEquals(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,intent.flags)
         } finally {src.delete();dst.delete()}
+    }
+
+    @Test fun createSheetOpensTemplatesAndTourReturnsHome() {
+        studio.onNodeWithText("Create",substring=false).performClick()
+        studio.onNodeWithText("Templates").performClick()
+        studio.onNodeWithText("Motion templates").assertIsDisplayed()
+        studio.onNodeWithText("Workspace").performClick()
+        studio.onNodeWithText("Studio tour").performScrollTo().performClick()
+        studio.onNodeWithText("Edit photo and video").assertIsDisplayed()
+        studio.onNodeWithText("Next").performClick()
+        studio.onNodeWithText("Next").performClick()
+        studio.onNodeWithText("Open Studio").performClick()
+        studio.onNodeWithText("New Photo").assertHasClickAction()
     }
 
     @Test fun homeNavigationAndAccountValidation() {

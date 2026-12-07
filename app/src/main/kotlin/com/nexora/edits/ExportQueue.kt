@@ -29,9 +29,9 @@ internal fun ExportQueue(model:StudioModel,modifier:Modifier,report:(String)->Un
     var output by remember {mutableStateOf<Uri?>(null)}
     var submitting by remember{mutableStateOf(false)}
     LazyColumn(modifier.padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        item {Heading("Export queue","Queue a saved version for background rendering. Output goes to your Nexora Edits gallery album.")}
+        item {WorkspaceHeading("Export queue",R.drawable.studio_export,"Queue a saved version for background rendering. Output goes to your Nexora Edits gallery album.")}
         item {Button({adding=true},enabled=model.projects.isNotEmpty()){Text("Queue projects")}}
-        if(jobs.isEmpty())item{Text("No queued exports")}
+        if(jobs.isEmpty())item{WorkspaceCard { Text("No queued exports",style=MaterialTheme.typography.titleMedium) }}
         items(jobs,key={it.id}) {job->
             val title=job.tags.find {it.startsWith("title=")}?.removePrefix("title=") ?: "Export"
             val label=when(job.state){
@@ -39,7 +39,16 @@ internal fun ExportQueue(model:StudioModel,modifier:Modifier,report:(String)->Un
                 WorkInfo.State.FAILED->job.outputData.getString("error") ?: "Failed"
                 WorkInfo.State.BLOCKED->"Waiting";WorkInfo.State.CANCELLED->"Cancelled"
             }
-            ListItem(headlineContent={Text(title)},supportingContent={Text(label)},trailingContent={
+            ListItem(headlineContent={Text(title)},supportingContent={
+                Column {
+                    Text(label)
+                    if(job.state==WorkInfo.State.RUNNING){
+                        val percent=job.progress.getInt("percent",-1)
+                        if(percent in 0..100) LinearProgressIndicator(progress={percent/100f},modifier=Modifier.fillMaxWidth())
+                        else LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
+                    }
+                }
+            },trailingContent={
                 if(!job.state.isFinished) TextButton({manager.cancelWorkById(job.id)}){Text("Cancel")}
                 else if(job.state==WorkInfo.State.SUCCEEDED)TextButton({
                     job.outputData.getString("uri")?.let {output=Uri.parse(it)}

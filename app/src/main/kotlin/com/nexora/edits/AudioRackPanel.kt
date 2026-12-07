@@ -2,6 +2,10 @@
 package com.nexora.edits
 
 import androidx.compose.material3.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.*
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
@@ -46,21 +50,38 @@ internal class RackProcessor(private val rack:AudioRack):BaseAudioProcessor(){
 @Composable
 internal fun AudioRackPanel(value:AudioRack,save:(AudioRack)->Unit){
     var open by remember {mutableStateOf(false)}
-    TextButton({open=!open}){Text(if(open)"Close effects" else "Audio effects")}
+    OutlinedButton({open=!open},modifier=Modifier.fillMaxWidth()){
+        Icon(painterResource(R.drawable.studio_audio), null, Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(if(open)"Close effects" else "Audio effects")
+    }
     if(open){
+        var page by remember { mutableStateOf("Tone") }
+        VideoActions {
+            listOf("Tone", "Dynamics", "Space").forEach { name ->
+                FilterChip(page == name, { page = name }, { Text(name) })
+            }
+        }
+        if (page == "Tone") {
+        LayerSlider("Pitch (semitones)",value.pitchSemitones,-12f..12f){save(value.copy(pitchSemitones=it))}
         LayerSlider("Bass (dB)",value.bassDb,-12f..12f){save(value.copy(bassDb=it))}
         LayerSlider("Treble (dB)",value.trebleDb,-12f..12f){save(value.copy(trebleDb=it))}
+        }
+        if (page == "Dynamics") {
+        LayerSlider("Noise gate (dBFS)",value.gateDb,-90f..-18f){save(value.copy(gateDb=it))}
+        LayerSlider("Peak ceiling (dBFS)",value.ceilingDb,-18f..0f){save(value.copy(ceilingDb=it))}
         LayerSlider("Compressor threshold (dB)",value.thresholdDb,-48f..0f){save(value.copy(thresholdDb=it))}
         LayerSlider("Compression ratio",value.ratio,1f..12f){save(value.copy(ratio=it))}
+        }
+        if (page == "Space") {
         LayerSlider("Echo delay (ms)",value.echoMs.toFloat(),0f..1000f){save(value.copy(echoMs=it.roundToInt()))}
         LayerSlider("Echo mix",value.echoMix,0f..0.8f){save(value.copy(echoMix=it))}
         LayerSlider("Room reverb",value.roomMix,0f..0.8f){save(value.copy(roomMix=it))}
-        LayerSlider("Noise gate (dBFS)",value.gateDb,-90f..-18f){save(value.copy(gateDb=it))}
-        LayerSlider("Pitch (semitones)",value.pitchSemitones,-12f..12f){save(value.copy(pitchSemitones=it))}
+        }
         TextButton({save(value.copy(bassDb=-3f,trebleDb=3f,thresholdDb=-12f,ratio=3f,gateDb=-48f,ceilingDb=-1f))}){
             Text("Speech clarity preset")
         }
-        LayerSlider("Peak ceiling (dBFS)",value.ceilingDb,-18f..0f){save(value.copy(ceilingDb=it))}
+
         TextButton({save(AudioRack())},enabled=value!=AudioRack()){Text("Reset audio effects")}
     }
 }
