@@ -11,6 +11,7 @@ export default function AdminProviderPanel({token}:{token:string}) {
   const [selected,select]=useState<Provider>("gemini")
   const [entries,setEntries]=useState<Entry[]>([])
   const [busy,setBusy]=useState(false)
+  const [loaded,setLoaded]=useState(false)
   const [message,setMessage]=useState("")
   const [family,setFamily]=useState("sd")
   const selectedEntry=entries.find(e=>e.provider_id===selected)
@@ -21,7 +22,7 @@ export default function AdminProviderPanel({token}:{token:string}) {
     if(!res.ok)throw Error(result.error || "Provider request failed")
     return result
   },[token])
-  const refresh=useCallback(async()=>setEntries((await invoke({action:"admin-list"})).providers),[invoke])
+  const refresh=useCallback(async()=>{ const result=await invoke({action:"admin-list"}); if(!Array.isArray(result.providers))throw Error("Provider status is unavailable"); setEntries(result.providers);setLoaded(true) },[invoke])
   useEffect(()=>{refresh().catch(e=>setMessage(e.message))},[refresh])
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault()
@@ -47,7 +48,8 @@ export default function AdminProviderPanel({token}:{token:string}) {
   return <section><h2>Studio AI providers</h2>
     <label>Service <select value={selected} disabled={busy} onChange={e=>{select(e.target.value as Provider);setFamily(entries.find(entry=>entry.provider_id===e.target.value)?.config.family || "sd");setMessage("")}}>
       {Object.entries(labels).map(([id,label])=><option value={id} key={id}>{label}</option>)}</select></label>
-    <p>{selectedEntry ? "Credential configured" : "Credential required"}</p>
+    <p role="status">{loaded ? (selectedEntry ? "Credential configured" : "Credential required") : "Checking provider configuration…"}</p>
+    {!loaded && message && <button type="button" onClick={()=>refresh().catch(e=>setMessage(e.message))}>Retry provider status</button>}
     <form key={selected+JSON.stringify(selectedEntry?.config)} onSubmit={submit} autoComplete="off">
       {selected==="gemini" && <label>Gemini model ID<input required name="model" defaultValue={selectedEntry?.config.model || "gemini-3.5-flash-lite"}/></label>}
       {selected==="gemini-image" && <><label>Image model<select name="model" defaultValue={selectedEntry?.config.model || "gemini-3.1-flash-lite-image"}>
@@ -61,7 +63,7 @@ export default function AdminProviderPanel({token}:{token:string}) {
       {selected==="cloudflare" && <p>Use a dedicated Workers Free account. The token needs Workers AI Read/Edit and Account Billing Read.</p>}
       <label>{selectedEntry?"Replacement API credential":"API credential"}<input type="password" required autoComplete="new-password" name="credential" minLength={20} maxLength={200}/></label>
       {selected==="replicate" && <label><input type="checkbox" name="paid" defaultChecked={selectedEntry?.config.enabled}/>Enable billable video jobs for studio users</label>}
-      <div className="actions"><button disabled={busy}>Verify and save</button>
+      <div className="actions"><button disabled={busy || !loaded}>Verify and save</button>
       {selectedEntry && <button type="button" disabled={busy} onClick={remove}>Remove credential</button>}</div>
     </form><p role="status">{busy?"Contacting provider…":message}</p><ImageRouting invoke={invoke} configured={entries.map(entry=>entry.provider_id)}/></section>
 }

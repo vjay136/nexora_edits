@@ -100,6 +100,15 @@ test("browser flows for projects, usage, operator denial and operator overview",
     await visit("/admin",false);await login();await see("This account does not have operator access")
     assert.equal(await execute("return document.body.innerText.includes('Studio AI providers')"),false)
     await visit("/admin",true);await login();await see("Verified accounts");await see("Studio AI providers")
+    for(const width of [320,390,1024]){
+      await command("POST","/session/"+session+"/window/rect",{width,height:820})
+      assert.equal(await execute("return document.documentElement.scrollWidth<=window.innerWidth"),true,"Horizontal overflow at "+width)
+      assert.equal(await execute("const el=document.querySelector('input[name=credential]');const r=el.getBoundingClientRect();return r.left>=0 && r.right<=innerWidth && r.height>=44"),true,"Credential input outside viewport")
+    }
+    const allowed=await fetch(origin+"/api/admin/providers",{method:"POST",headers:{Origin:origin,"Content-Type":"application/json"},body:"{}"})
+    assert.equal(allowed.status,401)
+    const foreign=await fetch(origin+"/api/admin/providers",{method:"POST",headers:{Origin:"https://unrelated.invalid","Content-Type":"application/json"},body:"{}"})
+    assert.equal(foreign.status,403)
     await see("Image routing status is unavailable")
     await click("Refresh usage");await see("Today’s image usage");await see("58 neurons reserved")
     async function chooseRoute(value){
@@ -121,4 +130,3 @@ test("browser flows for projects, usage, operator denial and operator overview",
     driver.kill();server.kill()
   }
 })
-

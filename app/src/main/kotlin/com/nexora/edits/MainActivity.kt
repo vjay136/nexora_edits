@@ -241,18 +241,7 @@ private fun NexoraStudio(model: StudioModel) {
             dismissButton = { TextButton(onClick = { delete = null }) { Text("Cancel") } })
     }
     exported?.let { (uri, mime) ->
-        AlertDialog(onDismissRequest = { exported = null }, title = { Text("Export saved") },
-            text = { Text("Find your export in the Nexora Edits gallery album.") },
-            confirmButton = { TextButton(onClick = {
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                } catch (_: ActivityNotFoundException) {
-                    message = "No gallery app is available"
-                }
-                exported = null
-            }) { Text("Open export") } },
-            dismissButton = { TextButton(onClick = { exported = null }) { Text("Done") } })
+        ExportActions(uri,mime,{exported=null},{message=it})
     }
 }
 

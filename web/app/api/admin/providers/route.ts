@@ -3,7 +3,9 @@ const publishable=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || "sb_publis
 export async function POST(request:Request) {
   const headers={"Cache-Control":"no-store"}
   const origin=request.headers.get("origin")
-  if(origin && origin!==new URL(request.url).origin) return Response.json({error:"Invalid origin"},{status:403,headers})
+  const upstream=new URL(request.url)
+  const expectedOrigin=upstream.protocol+"//"+(request.headers.get("host") || upstream.host)
+  if(origin && origin!==expectedOrigin) return Response.json({error:"Invalid origin"},{status:403,headers})
   const auth=request.headers.get("authorization") || ""
   if(!auth.startsWith("Bearer "))return Response.json({error:"Sign in required"},{status:401,headers})
   if(!request.headers.get("content-type")?.startsWith("application/json") || Number(request.headers.get("content-length"))>8192)

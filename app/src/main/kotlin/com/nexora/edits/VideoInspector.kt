@@ -35,7 +35,7 @@ internal fun VideoToolPicker(tools: Map<String, Int>, active: String, choose: (S
                 VideoActions { options.forEach { tool ->
                     tools[tool]?.let { icon ->
                         FilterChip(active == tool, { open = false; choose(tool) }, { Text(tool) },
-                            leadingIcon = { Icon(painterResource(icon), null, Modifier.size(16.dp)) })
+                            modifier = Modifier.testTag("video-tool-$tool"), leadingIcon = { Icon(painterResource(icon), null, Modifier.size(16.dp)) })
                     }
                 } }
             }

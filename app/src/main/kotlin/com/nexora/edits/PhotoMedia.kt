@@ -31,7 +31,7 @@ internal val photoBlendModes=linkedMapOf("Normal" to BlendMode.SRC_OVER,"Multipl
     "Darken" to BlendMode.DARKEN,"Lighten" to BlendMode.LIGHTEN,"Color" to BlendMode.COLOR,
     "Saturation" to BlendMode.SATURATION,"Hue" to BlendMode.HUE,"Luminosity" to BlendMode.LUMINOSITY)
 
-internal fun decodePhoto(context: Context, uri: Uri, limit: Int, export: Boolean = false): Bitmap {
+internal fun decodePhoto(context: Context, uri: Uri, limit: Int, export: Boolean = false, bytesPerPixelBudget:Int=20): Bitmap {
     val source = ImageDecoder.createSource(context.contentResolver, uri)
     return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
         val width = info.size.width
@@ -43,7 +43,7 @@ internal fun decodePhoto(context: Context, uri: Uri, limit: Int, export: Boolean
         if (export) {
             val runtime = Runtime.getRuntime()
             val available = runtime.maxMemory() - runtime.totalMemory() + runtime.freeMemory()
-            require(targetWidth.toLong() * targetHeight * 20 + 8L * 1024 * 1024 < available) {
+            require(targetWidth.toLong() * targetHeight * bytesPerPixelBudget + 8L * 1024 * 1024 < available) {
                 "There is not enough memory for this export. Choose a smaller long edge."
             }
         }
@@ -128,7 +128,7 @@ internal fun renderPhoto(source: Bitmap, edit: PhotoEdit, context: Context? = nu
         }
         canvas.drawText(edit.caption, output.width / 2f, output.height * .9f, paint)
     }
-    for (layer in edit.layers) drawPhotoLayer(canvas, layer, context)
+    drawPhotoLayers(canvas, edit.layers, context)
     return output
 }
 
@@ -142,7 +142,8 @@ internal fun exportPhoto(context: Context, project: Project, png: Boolean, maxEd
 @Suppress("DEPRECATION")
 internal fun exportPhoto(context: Context, project: Project, format: PhotoFormat, maxEdge: Int, quality: Int): Uri {
     require(maxEdge in 16..8192 && quality in 1..100)
-    val photo = decodePhoto(context, requireNotNull(project.photo), maxEdge, export = true)
+    val complexLayers=project.adjustments.layers.any {it.mask.isNotEmpty() || it.clipToBelow}
+    val photo = decodePhoto(context, requireNotNull(project.photo), maxEdge, export = true, bytesPerPixelBudget=if(complexLayers) 32 else 20)
     val result = try { renderPhoto(photo, project.adjustments, context) } finally { photo.recycle() }
     try {
         val codec = when (format) {
@@ -188,17 +189,30 @@ private fun saveExport(context: Context, title: String, extension: String, mime:
 }
 
 
+private fun drawPhotoLayers(canvas:Canvas,layers:List<PhotoLayer>,context:Context?) {
+    val bounds=android.graphics.Rect(0,0,canvas.width,canvas.height)
+    var below:Bitmap?=null
+    try {
+        layers.forEachIndexed { i,layer ->
+            val keep=layers.getOrNull(i+1)?.clipToBelow==true
+            if(!keep && below==null && layer.mask.isEmpty()) drawPhotoLayer(canvas,layer,context)
+            else {
+                val plane=Bitmap.createBitmap(canvas.width,canvas.height,Bitmap.Config.ARGB_8888)
+                try {
+                    val local=Canvas(plane)
+                    drawPhotoLayer(local,layer.copy(blend="Normal"),context)
+                    if(layer.mask.isNotEmpty()) applyLayerMask(plane,layer)
+                    below?.let {local.drawBitmap(it,bounds,bounds,Paint().apply {blendMode=BlendMode.DST_IN})}
+                    canvas.drawBitmap(plane,bounds,bounds,Paint().apply {blendMode=photoBlendModes[layer.blend] ?: BlendMode.SRC_OVER})
+                    below?.recycle()
+                    below=if(keep) plane else null
+                } finally {if(below!==plane) plane.recycle()}
+            }
+        }
+    } finally {below?.recycle()}
+}
+
 private fun drawPhotoLayer(canvas: Canvas, layer: PhotoLayer, context: Context?) {
-    if (layer.mask.isNotEmpty()) {
-        val bitmap=Bitmap.createBitmap(canvas.width,canvas.height,Bitmap.Config.ARGB_8888)
-        try {
-            drawPhotoLayer(Canvas(bitmap),layer.copy(blend="Normal",mask=emptyList()),context)
-            applyLayerMask(bitmap,layer)
-            val bounds=android.graphics.Rect(0,0,canvas.width,canvas.height)
-            canvas.drawBitmap(bitmap,bounds,bounds,Paint().apply {blendMode=photoBlendModes[layer.blend] ?: BlendMode.SRC_OVER})
-        } finally {bitmap.recycle()}
-        return
-    }
     val width = canvas.width.toFloat()
     val height = canvas.height.toFloat()
     val centerX = width * layer.x

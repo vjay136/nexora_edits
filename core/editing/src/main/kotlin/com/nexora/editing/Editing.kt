@@ -23,6 +23,7 @@ data class PhotoLayer(
     val lineSpacing: Float = 1f,
     val highlight: Boolean = false,
     val mask: List<LayerMaskStroke> = emptyList(),
+    val clipToBelow: Boolean = false,
 )
 
 data class LayerMaskStroke(val stroke: RetouchStroke,val x:Float,val y:Float,val scale:Float,

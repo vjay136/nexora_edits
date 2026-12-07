@@ -15,6 +15,35 @@ import org.junit.runner.RunWith
 class StudioTest {
     @get:Rule val studio = createAndroidComposeRule<MainActivity>()
 
+    @Test fun workspaceTemplatesCreateAnEditableProject() {
+        studio.onNodeWithText("Workspace").performClick()
+        studio.onNodeWithText("Templates").performClick()
+        studio.onNodeWithText("Motion templates").assertIsDisplayed()
+        studio.onNodeWithText("Opening title").performClick()
+        studio.onNodeWithContentDescription("Motion preview").assertIsDisplayed()
+        studio.onNodeWithText("Tools · Layers ▾").performClick()
+        studio.onNodeWithText("Animate").performClick()
+        studio.onNodeWithText("Keyframes · Text").assertExists()
+        studio.onNodeWithText("Back").performClick()
+    }
+
+    @Test fun exportCopyPreservesBytesAndShareGrantsReadOnlyAccess() = kotlinx.coroutines.runBlocking {
+        val context=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val src=java.io.File.createTempFile("original",".png",context.cacheDir)
+        val dst=java.io.File.createTempFile("copy",".png",context.cacheDir)
+        try {
+            val bytes=ByteArray(200000){(it%251).toByte()}
+            src.writeBytes(bytes)
+            val uri=android.net.Uri.fromFile(src)
+            assertEquals(bytes.size.toLong(),copyExport(context,uri,android.net.Uri.fromFile(dst)))
+            assertArrayEquals(bytes,dst.readBytes())
+            val intent=shareExport(context,uri,"image/png")
+            assertEquals(android.content.Intent.ACTION_SEND,intent.action)
+            assertEquals(uri,intent.clipData!!.getItemAt(0).uri)
+            assertEquals(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,intent.flags)
+        } finally {src.delete();dst.delete()}
+    }
+
     @Test fun homeNavigationAndAccountValidation() {
         studio.onNodeWithText("New Photo").assertHasClickAction()
         studio.onNodeWithText("New Video").assertHasClickAction()

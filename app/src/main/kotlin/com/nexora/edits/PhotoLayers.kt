@@ -67,6 +67,7 @@ internal fun PhotoLayers(layers: List<PhotoLayer>, preview: (List<PhotoLayer>) -
     if (current == null) return
     WrapActions {
         OutlinedButton(paintMask) {Text("Paint layer mask")}
+        if(index>0) FilterChip(current.clipToBelow,{replace(current.copy(clipToBelow=!current.clipToBelow))},{Text("Clip to layer below")})
         if(current.mask.isNotEmpty()) TextButton({replace(current.copy(mask=emptyList()))}) {Text("Clear layer mask")}
     }
     if (current.type == "Text") {

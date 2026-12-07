@@ -83,6 +83,13 @@ test('PostgreSQL migration, RLS, ownership, entitlement and storage checks', asy
     await assert.rejects(db.query("select public.nexora_ai_global_list($1)",[bob]),/permission denied/i);
     const project=(await db.query("insert into public.projects(title,kind) values('Alice project','video') returning id")).rows[0].id;
     await db.query("insert into storage.objects(bucket_id,name) values('user-media',$1)",[alice+'/source.mp4']);
+    const bundlePath=alice+'/backups/test.zip';
+    await db.query("insert into storage.objects(bucket_id,name,metadata) values('project-assets',$1,$2)",[bundlePath,{size:256,mimetype:'application/zip'}]);
+    await assert.rejects(db.query("insert into storage.objects(bucket_id,name,metadata) values('user-media',$1,$2)",[bundlePath,{size:256,mimetype:'application/zip'}]),/MIME/i);
+    await login(bob);
+    assert.equal((await db.query("select name from storage.objects where name=$1",[bundlePath])).rows.length,0);
+    await login(alice);
+    await db.query("delete from storage.objects where name=$1",[bundlePath]);
     const payload = [project,'Sync project','video',{version:1}];
     await db.query("select public.save_studio_project($1,$2,$3,$4)",payload);
     assert.equal((await db.query("select public.studio_sync_status() as result")).rows[0].result.projects.length,1);

@@ -17,6 +17,18 @@ class PhotoLayerMaskTest {
     private val brush=RetouchStroke(BrushMode.Erase,.075f,1f,listOf(BrushPoint(.4f,.5f)))
     private val mask=LayerMaskStroke(brush,.5f,.5f,.75f,0f,1f)
 
+    @Test fun clippingUsesUnderlyingLayerSilhouetteIncludingItsPaintedMask() {
+        val source=Bitmap.createBitmap(160,160,Bitmap.Config.ARGB_8888)
+        source.eraseColor(Color.BLUE)
+        val parent=PhotoLayer("Circle",scale=.5f,color=Color.GREEN,mask=listOf(mask.copy(scale=.5f)))
+        val clipped=renderPhoto(source,PhotoEdit(layers=listOf(parent,bounds.copy(clipToBelow=true))))
+        try {
+            assertEquals(Color.RED,clipped.getPixel(88,80))
+            assertEquals(Color.BLUE,clipped.getPixel(64,80))
+            assertEquals(Color.BLUE,clipped.getPixel(25,80))
+        } finally {source.recycle();clipped.recycle()}
+    }
+
     @Test fun maskFollowsLayerPositionRotationAndScaleWithoutChangingTheBase() {
         val source=Bitmap.createBitmap(160,160,Bitmap.Config.ARGB_8888)
         source.eraseColor(Color.BLUE)

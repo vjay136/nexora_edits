@@ -25,6 +25,8 @@ internal fun SyncScreen(model: StudioModel, modifier: Modifier, account: () -> U
     var viewing by remember(email) { mutableStateOf<CloudHead?>(null) }
     var versions by remember { mutableStateOf(emptyList<CloudVersion>()) }
     var more by remember { mutableStateOf(false) }
+    var showBackups by remember(email) { mutableStateOf(false) }
+    var comparison by remember(email) { mutableStateOf<Pair<String,RevisionDiff>?>(null) }
     val scope = rememberCoroutineScope()
     fun perform(done: String, work: suspend () -> Unit) {
         if (busy) return
@@ -55,7 +57,14 @@ internal fun SyncScreen(model: StudioModel, modifier: Modifier, account: () -> U
         viewing = head
     }
     LaunchedEffect(email) { if (email != null) refresh() }
-    LazyColumn(modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier) {
+    val current=index
+    if(email!=null && current!=null) Row(Modifier.padding(horizontal=20.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        FilterChip(selected=!showBackups,onClick={showBackups=false},label={Text("Edit settings")})
+        FilterChip(selected=showBackups,onClick={showBackups=true},label={Text("Media backups")})
+    }
+    if(showBackups && current!=null) BackupScreen(model,current.owner,Modifier.weight(1f))
+    else LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Heading("Cloud sync", "Save edit settings to your account. Source media stays on this device.") }
         if (email == null) item { Button(onClick = account) { Text("Sign in to sync") } }
         else {
@@ -80,7 +89,7 @@ internal fun SyncScreen(model: StudioModel, modifier: Modifier, account: () -> U
                             different -> "Cloud copy available for review"
                             else -> "Last cloud save ${head.stamp.updatedAt}"
                         })
-                        Row {
+                        EditorActions {
                             if (project != null) TextButton(enabled = !busy, onClick = {
                                 if (different) action = SyncAction("Replace cloud copy?", "Save this local draft over the cloud copy you reviewed.") {
                                     model.sync(project,status,true)
@@ -94,23 +103,50 @@ internal fun SyncScreen(model: StudioModel, modifier: Modifier, account: () -> U
                             if (head != null && status.revisions) TextButton(enabled = !busy, onClick = {
                                 loadVersions(head,status,null)
                             }) { Text("Versions") }
+                            if (project!=null && head!=null) TextButton(enabled=!busy,onClick={
+                                perform("Compared cloud and local settings") {
+                                    comparison="Cloud → local draft" to compareDocuments(
+                                        cloud.download(head,null,status),model.projectDocument(project))
+                                }
+                            }){Text("Compare")}
                         }
                     }
                 }
             }
         }
     }
+    }
     viewing?.let { head ->
         val status = index ?: return@let
         AlertDialog(onDismissRequest = { viewing = null }, title = { Text("Cloud revisions") },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) {
                 versions.forEach { version ->
-                    TextButton(onClick = { viewing = null; restore(head,version.revision,status) }, enabled = !busy) {
-                        Text("Revision ${version.revision} · ${version.title}\n${version.createdAt}")
+                    Text("Revision ${version.revision} · ${version.title}\n${version.createdAt}")
+                    EditorActions {
+                        TextButton(onClick={viewing=null;restore(head,version.revision,status)},enabled=!busy){Text("Restore")}
+                        if(version.revision!=head.stamp.revision)TextButton(enabled=!busy,onClick={
+                            perform("Compared cloud revisions"){
+                                val prior=cloud.download(head,version.revision,status)
+                                comparison="Revision ${version.revision} → ${head.stamp.revision}" to compareDocuments(prior,cloud.download(head,null,status))
+                                viewing=null
+                            }
+                        }){Text("Compare to latest")}
                     }
                 }
                 if (more) TextButton(onClick = { loadVersions(head,status,versions.last().revision) }, enabled = !busy) { Text("Load older revisions") }
             } }, confirmButton = { TextButton(onClick = { viewing = null }) { Text("Close") } })
+    }
+    comparison?.let { (title,diff)->
+        AlertDialog(onDismissRequest={comparison=null},title={Text(title)},text={
+            LazyColumn(Modifier.heightIn(max=360.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                if(diff.changes.isEmpty())item{Text("The edit settings match.")}
+                items(diff.changes){change->Column{
+                    Text(change.field,style=MaterialTheme.typography.labelLarge)
+                    Text("${change.before} → ${change.after}")
+                }}
+                if(diff.truncated)item{Text("Showing the first ${diff.changes.size} changes.")}
+            }
+        },confirmButton={TextButton(onClick={comparison=null}){Text("Close")}})
     }
     action?.let { selected ->
         AlertDialog(onDismissRequest = { action = null }, title = { Text(selected.title) },

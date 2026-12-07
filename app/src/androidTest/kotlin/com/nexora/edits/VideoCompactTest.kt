@@ -1,0 +1,67 @@
+package com.nexora.edits
+
+import android.net.Uri
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import java.io.File
+
+class VideoCompactTest {
+    @get:Rule val ui = createComposeRule()
+
+    @Test fun compactTransportToolDirectoryAndPreciseTrimsRemainReachable() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val ctx = instrumentation.targetContext
+        val file = File.createTempFile("compact-timeline", ".mp4", ctx.cacheDir)
+        try {
+            instrumentation.context.assets.open("timeline.mp4").use { input -> file.outputStream().use { input.copyTo(it) } }
+            val clip = readClip(ctx, Uri.fromFile(file))
+            val project = mutableStateOf(Project(title = "Compact QA", clips = listOf(clip)))
+            ui.setContent {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.25f)) {
+                    MaterialTheme { Surface(Modifier.width(320.dp).height(590.dp).systemBarsPadding()) {
+                        VideoStudio(project.value, false, false, Modifier.fillMaxSize(), { project.value = it }, {}, {}, {}, {}, {})
+                    } }
+                }
+            }
+            fun action(name: String) = ui.onNode((hasText(name) or hasContentDescription(name)) and hasClickAction())
+                .performSemanticsAction(SemanticsActions.OnClick)
+            val monitor = ui.onNodeWithTag("video-preview")
+            val originalTop = monitor.fetchSemanticsNode().boundsInRoot.top
+            ui.onNodeWithContentDescription("Previous frame").assertWidthIsAtLeast(48.dp)
+            ui.onNodeWithContentDescription("Next frame").assertWidthIsAtLeast(48.dp)
+            ui.onNodeWithTag("video-scrubber").assertWidthIsAtLeast(165.dp)
+            ui.onNodeWithTag("video-timecode").performClick()
+            ui.onNode(hasText("Timeline position · ms") and hasSetTextAction()).performTextReplacement("700")
+            action("Seek")
+            action("Exact trim")
+            ui.onNode(hasText("Source in · ms") and hasSetTextAction()).performTextReplacement("200")
+            ui.onNode(hasText("Source out · ms") and hasSetTextAction()).performTextReplacement("1200")
+            action("Apply")
+            ui.runOnIdle { assertEquals(200L, project.value.clips.single().startMs); assertEquals(1200L, project.value.clips.single().endMs) }
+            action("Slip source")
+            ui.onNode(hasText("Source offset · ms") and hasSetTextAction()).performTextReplacement("-100")
+            action("Apply")
+            ui.runOnIdle { assertEquals(100L, project.value.clips.single().startMs); assertEquals(1000L, project.value.clips.single().lengthMs) }
+            ui.onNodeWithTag("video-tools-menu").performClick()
+            ui.onNodeWithTag("video-tool-Timing").performClick()
+            ui.onNodeWithText("Time remapping").assertExists()
+            ui.waitUntil(5000) { kotlin.math.abs(monitor.fetchSemanticsNode().boundsInRoot.top - originalTop) <= 2f }
+            monitor.assertIsDisplayed()
+            ui.onNodeWithTag("video-timeline").assertIsDisplayed()
+            captureStudioScreen("video-compact")
+        } finally { file.delete() }
+    }
+}

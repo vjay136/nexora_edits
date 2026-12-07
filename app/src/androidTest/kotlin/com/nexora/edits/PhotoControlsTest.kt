@@ -135,6 +135,9 @@ class PhotoControlsTest {
             click("Clear layer mask")
             ui.runOnIdle {assertTrue(project.value.adjustments.layers.single().mask.isEmpty())}
             click("Add Rectangle")
+            click("Clip to layer below")
+            ui.runOnIdle {assertTrue(project.value.adjustments.layers.last().clipToBelow)}
+            click("Clip to layer below")
             click("2 · Rectangle")
             ui.onNodeWithText("2 · Rectangle").assertIsSelected()
             click("Move backward")
