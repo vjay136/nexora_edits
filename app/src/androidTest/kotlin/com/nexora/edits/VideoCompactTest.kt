@@ -40,9 +40,11 @@ class VideoCompactTest {
                 .performSemanticsAction(SemanticsActions.OnClick)
             val monitor = ui.onNodeWithTag("video-preview")
             val originalTop = monitor.fetchSemanticsNode().boundsInRoot.top
-            ui.onNodeWithContentDescription("Previous frame").assertWidthIsAtLeast(48.dp)
-            ui.onNodeWithContentDescription("Next frame").assertWidthIsAtLeast(48.dp)
-            ui.onNodeWithTag("video-scrubber").assertWidthIsAtLeast(165.dp)
+            val density = ctx.resources.displayMetrics.density
+            for (label in listOf("Previous frame", "Next frame")) {
+                assertTrue("$label target is too small", ui.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot.width >= 48 * density - 1)
+            }
+            assertTrue("Scrub lane is too narrow", ui.onNodeWithTag("video-scrubber").fetchSemanticsNode().boundsInRoot.width >= 165 * density)
             ui.onNodeWithTag("video-timecode").performClick()
             ui.onNode(hasText("Timeline position · ms") and hasSetTextAction()).performTextReplacement("700")
             action("Seek")

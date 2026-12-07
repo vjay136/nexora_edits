@@ -13,13 +13,17 @@ internal fun studioPrefs(context:Context)=context.getSharedPreferences("studio-d
 
 @Composable
 internal fun StudioSettings(modifier:Modifier){
-    val prefs=studioPrefs(LocalContext.current)
+    val context=LocalContext.current
+    val prefs=studioPrefs(context)
+    val budget=remember { previewBudget(context) }
     var size by remember {mutableIntStateOf(prefs.getInt("photoEdge",4096))}
     var format by remember {mutableStateOf(prefs.getString("photoFormat","JPEG") ?: "JPEG")}
     var fps by remember {mutableIntStateOf(prefs.getInt("motionFps",15))}
     var loop by remember {mutableStateOf(prefs.getBoolean("motionLoop",true))}
     LazyColumn(modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         item{Heading("Studio settings")}
+        item{Text("Preview quality",style=MaterialTheme.typography.titleMedium)
+            Text("${budget.reason} · Photos ${budget.photoEdge} px · Video proxies ${budget.videoHeight}p")}
         item{Text("Photo export format");WrapActions {PhotoFormat.entries.forEach {f->
             FilterChip(format==f.name,{format=f.name;prefs.edit().putString("photoFormat",f.name).apply()},{Text(f.label)})
         }}}

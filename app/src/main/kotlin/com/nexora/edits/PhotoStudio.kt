@@ -44,7 +44,7 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
     var quality by rememberSaveable { mutableIntStateOf(94) }
     val proposed = plan.fold(edit) { current, operation -> operation.apply(current) }
     LaunchedEffect(project.photo) {
-        runCatching { withContext(Dispatchers.IO) { decodePhoto(context, requireNotNull(project.photo), 1080) } }
+        runCatching { withContext(Dispatchers.IO) { decodePhoto(context, requireNotNull(project.photo), previewBudget(context).photoEdge) } }
             .onSuccess { source = it }.onFailure { report(it.message ?: "Could not open photo") }
     }
     val currentProposal by rememberUpdatedState(proposed)

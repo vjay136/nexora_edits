@@ -333,6 +333,9 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                     if (groupJob != null) TextButton({ groupJob?.cancel() }) { Text("Cancel sequence render") }
                 }
                 if (tool == "Sequence") {
+                    if (clips.size < 2 && clip?.children.isNullOrEmpty()) {
+                        Text("Add a second clip to group a sequence.")
+                    }
                     if (clip != null && clip.children.isNotEmpty()) {
                         Text("${clip.groupType} · ${clip.children.size} source segments")
                         if (clip.groupType == "Sequence") {
@@ -549,15 +552,16 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
         }
     }
     BoxWithConstraints(modifier.fillMaxSize().imePadding()) {
+        val availableWidth = maxWidth
         val availableHeight = maxHeight
-        if (maxWidth >= 600.dp && maxWidth > availableHeight * 1.35f) {
+        if (availableWidth >= 600.dp && availableWidth > availableHeight * 1.35f) {
             Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1.15f)) { dock((availableHeight - 192.dp).coerceIn(54.dp, 370.dp)) }
                 Box(Modifier.weight(1f)) { inspector() }
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                dock(minOf(maxWidth * .5625f, availableHeight * .30f).coerceIn(64.dp, 320.dp))
+                dock(minOf(availableWidth * .5625f, availableHeight * .30f).coerceIn(64.dp, 320.dp))
                 Box(Modifier.weight(1f).padding(horizontal = 8.dp)) { inspector() }
             }
         }

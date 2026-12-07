@@ -1,6 +1,12 @@
 package com.nexora.edits
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -22,7 +28,31 @@ internal fun VideoActions(content: @Composable () -> Unit) {
 internal fun VideoToolPicker(tools: Map<String, Int>, active: String, choose: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { StudioToolRail(tools, active, choose) }
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val cell = 72.dp
+            val width = maxWidth
+            val scroll = rememberScrollState()
+            val density = LocalDensity.current
+            LaunchedEffect(active, width) {
+                val index = tools.keys.indexOf(active).coerceAtLeast(0)
+                scroll.scrollTo(with(density) { (cell * index - (width - cell) / 2).roundToPx() }.coerceAtLeast(0))
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(scroll)) {
+                for ((label, icon) in tools) {
+                    val selected = label == active
+                    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    Column(Modifier.width(cell).heightIn(min = 52.dp).selectable(selected, role = Role.Tab) { choose(label) }
+                        .padding(vertical = 4.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.width(40.dp).height(24.dp).background(
+                            if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+                            RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                            Icon(painterResource(icon), null, Modifier.size(18.dp), tint = tint)
+                        }
+                        Text(label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
+                    }
+                }
+            }
+        }
         TextButton({ open = true }, modifier = Modifier.heightIn(min = 48.dp).testTag("video-tools-menu"),
             contentPadding = PaddingValues(horizontal = 10.dp)) { Text("Tools") }
     }

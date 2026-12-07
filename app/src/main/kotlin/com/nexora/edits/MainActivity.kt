@@ -44,6 +44,8 @@ internal val StudioColors = darkColorScheme(primary = Accent, onPrimary = Color(
     onSurfaceVariant = Soft, outline = Line, surfaceVariant = Color(0xFF282132))
 
 class MainActivity : ComponentActivity() {
+    override fun onTrimMemory(level:Int) { super.onTrimMemory(level);trimDraftThumbnails(level) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.BLACK))

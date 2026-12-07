@@ -135,6 +135,7 @@ private class OverlayPreview(
     private val exo: ExoPlayer,
     private val meter: PreviewMeter,
 ) : ForwardingPlayer(exo) {
+    private val previewSize=previewBudget(context).videoHeight
     private val directory = File(context.cacheDir, "overlay-previews").apply { mkdirs() }
     private val output: File
     private val working = File(directory, UUID.randomUUID().toString() + ".pending")
@@ -142,7 +143,7 @@ private class OverlayPreview(
     private var pendingSeek = 0L
 
     init {
-        val identity = listOf("preview-v2", project.id, project.clips, project.audioTracks, project.overlays).toString()
+        val identity = listOf("preview-v3", previewSize, project.id, project.clips, project.audioTracks, project.overlays).toString()
         val digest = MessageDigest.getInstance("SHA-256").digest(identity.encodeToByteArray())
         val name = digest.joinToString("") { "%02x".format(it) }
         output = File(directory, name + ".mp4")
@@ -159,7 +160,7 @@ private class OverlayPreview(
         if (output.isFile && output.length() > 0) { openPreview(); return }
         meter.status = "Preparing edited preview…"
         try {
-            val composition = videoComposition(project.clips, project.audioTracks, project.overlays, previewHeight = 480)
+            val composition = videoComposition(project.clips, project.audioTracks, project.overlays, previewHeight = previewSize)
             encoder = timelineEncoder(context, project.clips).addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     encoder = null

@@ -68,6 +68,11 @@ private val thumbnails = object : LruCache<String, Bitmap>(3 * 1024 * 1024) {
     override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
 }
 
+internal fun trimDraftThumbnails(level:Int) {
+    if(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND || level==android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) thumbnails.evictAll()
+    else if(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) thumbnails.trimToSize(thumbnails.maxSize()/2)
+}
+
 @Composable
 internal fun DraftThumbnail(project: Project) {
     val context = LocalContext.current

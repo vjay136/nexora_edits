@@ -15,6 +15,15 @@ import org.junit.runner.RunWith
 class StudioTest {
     @get:Rule val studio = createAndroidComposeRule<MainActivity>()
 
+    @Test fun pressureReducesPreviewResolutionWithoutChangingExportSettings() {
+        val baseline=previewBudget(false,false,android.os.PowerManager.THERMAL_STATUS_NONE)
+        val low=previewBudget(false,true,android.os.PowerManager.THERMAL_STATUS_NONE)
+        val hot=previewBudget(false,false,android.os.PowerManager.THERMAL_STATUS_SEVERE)
+        assertTrue(low.photoEdge<baseline.photoEdge && low.videoHeight<baseline.videoHeight)
+        assertTrue(hot.photoEdge<low.photoEdge && hot.videoHeight<low.videoHeight)
+        assertEquals(low,previewBudget(true,false,android.os.PowerManager.THERMAL_STATUS_NONE))
+    }
+
     @Test fun workspaceTemplatesCreateAnEditableProject() {
         studio.onNodeWithText("Workspace").performClick()
         studio.onNodeWithText("Templates").performClick()
