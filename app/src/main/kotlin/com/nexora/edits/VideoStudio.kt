@@ -2,9 +2,12 @@
 
 package com.nexora.edits
 
+import android.app.Activity
+import android.media.AudioManager
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import android.net.Uri
 import android.content.Intent
-import androidx.media3.effect.PreviewingMultipleInputVideoGraph
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -13,13 +16,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.transformer.CompositionPlayer
 import androidx.media3.common.Player
 import androidx.media3.common.PlaybackException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.media3.ui.PlayerView
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
@@ -30,6 +30,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
+
+private val videoTools = linkedMapOf("Cut" to R.drawable.studio_cut, "Color" to R.drawable.studio_adjust,
+    "Titles" to R.drawable.studio_text, "Audio" to R.drawable.studio_audio, "Overlay" to R.drawable.studio_layers)
 
 @Composable
 internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, modifier: Modifier,
@@ -69,6 +72,14 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
         onDispose { transformer?.cancel(); if (!publishing) output?.delete() }
     }
     DisposableEffect(player) {
+        val activity = context as? Activity
+        val previousStream = activity?.volumeControlStream
+        activity?.volumeControlStream = AudioManager.STREAM_MUSIC
+        val lifecycle = (context as? LifecycleOwner)?.lifecycle
+        val observer = object : DefaultLifecycleObserver {
+            override fun onStop(owner: LifecycleOwner) { player.pause() }
+        }
+        lifecycle?.addObserver(observer)
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) { report(error.message ?: "Preview failed") }
         })
@@ -78,6 +89,8 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
             player.playWhenReady = resumePlaying
         }.onFailure { report(it.message ?: "Preview failed") }
         onDispose {
+            lifecycle?.removeObserver(observer)
+            if (previousStream != null) activity?.volumeControlStream = previousStream
             resumePosition = player.currentPosition.coerceAtLeast(0)
             resumePlaying = player.playWhenReady && player.playbackState != Player.STATE_ENDED
             player.release()
@@ -139,133 +152,129 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
     }
     val inspector: @Composable () -> Unit = {
         Column(Modifier.fillMaxSize()) {
-            EditorActions {
-                listOf("Cut", "Color", "Titles", "Audio", "Overlay").forEach { name ->
-                    FilterChip(tool == name, { tool = name }, { Text(name) })
-                }
-            }
-            HorizontalDivider()
+            StudioToolRail(videoTools, tool) { tool = it }
             key(tool) {
             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        if (tool == "Cut" && clip != null) {
-            var start by remember(index, clip) { mutableFloatStateOf(clip.startMs.toFloat()) }
-            var end by remember(index, clip) { mutableFloatStateOf(clip.endMs.toFloat()) }
-            Text("Trim start  ${"%.2f".format(start / 1000)} s")
-            Slider(start, { start = it.coerceAtMost(end - 1) }, valueRange = 0f..clip.durationMs.toFloat(),
-                onValueChangeFinished = { replace(clip.copy(startMs = start.toLong().coerceIn(0, clip.endMs - 1))) })
-            Text("Trim end  ${"%.2f".format(end / 1000)} s")
-            Slider(end, { end = it.coerceAtLeast(start + 1) }, valueRange = 0f..clip.durationMs.toFloat(),
-                onValueChangeFinished = { replace(clip.copy(endMs = end.toLong().coerceIn(clip.startMs + 1, clip.durationMs))) })
-            EditorActions {
-                TextButton({
-                    val offset = player.currentPosition - clipOffset
-                    if (offset !in 1 until clip.lengthMs) report("Seek inside the selected clip first")
-                    else {
-                        val (left, right) = clip.split(offset)
-                        update(clips.toMutableList().apply { set(index, left); add(index + 1, right) })
+                if (tool == "Cut" && clip != null) {
+                    var start by remember(index, clip) { mutableFloatStateOf(clip.startMs.toFloat()) }
+                    var end by remember(index, clip) { mutableFloatStateOf(clip.endMs.toFloat()) }
+                    Text("Trim start  ${"%.2f".format(start / 1000)} s")
+                    Slider(start, { start = it.coerceAtMost(end - 1) }, valueRange = 0f..clip.durationMs.toFloat(),
+                        onValueChangeFinished = { replace(clip.copy(startMs = start.toLong().coerceIn(0, clip.endMs - 1))) })
+                    Text("Trim end  ${"%.2f".format(end / 1000)} s")
+                    Slider(end, { end = it.coerceAtLeast(start + 1) }, valueRange = 0f..clip.durationMs.toFloat(),
+                        onValueChangeFinished = { replace(clip.copy(endMs = end.toLong().coerceIn(clip.startMs + 1, clip.durationMs))) })
+                    EditorActions {
+                        TextButton({
+                            val offset = player.currentPosition - clipOffset
+                            if (offset !in 1 until clip.lengthMs) report("Seek inside the selected clip first")
+                            else {
+                                val (left, right) = clip.split(offset)
+                                update(clips.toMutableList().apply { set(index, left); add(index + 1, right) })
+                            }
+                        }, enabled = clips.size < 30) { Text("Split at playhead") }
+                        TextButton({ update(clips.toMutableList().apply { add(index + 1, clip) }) }, enabled = clips.size < 30) { Text("Duplicate") }
+                        TextButton({ update(clips.toMutableList().apply { removeAt(index) }) }) { Text("Remove clip") }
                     }
-                }, enabled = clips.size < 30) { Text("Split at playhead") }
-                TextButton({ update(clips.toMutableList().apply { add(index + 1, clip) }) }, enabled = clips.size < 30) { Text("Duplicate") }
-                TextButton({ update(clips.toMutableList().apply { removeAt(index) }) }) { Text("Remove clip") }
-            }
-            EditorActions {
-                TextButton({ move(index - 1) }, enabled = index > 0) { Text("Move earlier") }
-                TextButton({ move(index + 1) }, enabled = index < clips.lastIndex) { Text("Move later") }
-                TextButton({ replace(clip.copy(rotation = (clip.rotation + 90) % 360)) }) { Text("Rotate clip 90°") }
+                    EditorActions {
+                        TextButton({ move(index - 1) }, enabled = index > 0) { Text("Move earlier") }
+                        TextButton({ move(index + 1) }, enabled = index < clips.lastIndex) { Text("Move later") }
+                        TextButton({ replace(clip.copy(rotation = (clip.rotation + 90) % 360)) }) { Text("Rotate clip 90°") }
 
-            }
-        }
-        if (tool == "Titles" && clip != null) {
-            var title by remember(index, clip.title) { mutableStateOf(clip.title) }
-            OutlinedTextField(title, { title = it.take(80) }, label = { Text("Clip title overlay") }, singleLine = true)
-            EditorActions {
-                TextButton({ replace(clip.copy(title = title)) }, enabled = title != clip.title) { Text("Save title") }
-            }
-            if (clip.title.isNotBlank()) {
-                Text("Title animation")
-                EditorActions {
-                    listOf("Still", "Typewriter", "Fade", "Slide", "Zoom").forEach { animation ->
-                        FilterChip(clip.titleAnimation == animation, { replace(clip.copy(titleAnimation = animation)) }, { Text(animation) })
                     }
                 }
-                if (clip.titleAnimation != "Still") {
-                    var intro by remember(clip) { mutableFloatStateOf(clip.introMs.toFloat()) }
-                    Text("Entrance duration  ${intro.toInt()} ms")
-                    Slider(intro, { intro = it }, valueRange = 100f..3000f,
-                        onValueChangeFinished = { replace(clip.copy(introMs = intro.toLong())) })
+                if (tool == "Titles" && clip != null) {
+                    var title by remember(index, clip.title) { mutableStateOf(clip.title) }
+                    OutlinedTextField(title, { title = it.take(80) }, label = { Text("Clip title overlay") }, singleLine = true)
+                    EditorActions {
+                        TextButton({ replace(clip.copy(title = title)) }, enabled = title != clip.title) { Text("Save title") }
+                    }
+                    if (clip.title.isNotBlank()) {
+                        Text("Title animation")
+                        EditorActions {
+                            listOf("Still", "Typewriter", "Fade", "Slide", "Zoom").forEach { animation ->
+                                FilterChip(clip.titleAnimation == animation, { replace(clip.copy(titleAnimation = animation)) }, { Text(animation) })
+                            }
+                        }
+                        if (clip.titleAnimation != "Still") {
+                            var intro by remember(clip) { mutableFloatStateOf(clip.introMs.toFloat()) }
+                            Text("Entrance duration  ${intro.toInt()} ms")
+                            Slider(intro, { intro = it }, valueRange = 100f..3000f,
+                                onValueChangeFinished = { replace(clip.copy(introMs = intro.toLong())) })
+                        }
+                    }
                 }
-            }
-        }
-        if (tool == "Color" && clip != null) {
-                FilterChip(clip.saturation == 0f, { replace(clip.copy(saturation = if (clip.saturation == 0f) 1f else 0f)) }, { Text("Monochrome") })
-            var brightness by remember(clip) { mutableFloatStateOf(clip.brightness) }
-            var contrast by remember(clip) { mutableFloatStateOf(clip.contrast) }
-            Text("Clip brightness  ${"%.2f".format(brightness)}")
-            Slider(brightness, { brightness = it }, valueRange = -.9f..0.9f,
-                onValueChangeFinished = { replace(clip.copy(brightness = brightness)) })
-            Text("Clip contrast  ${"%.2f".format(contrast)}")
-            Slider(contrast, { contrast = it }, valueRange = -.9f..0.9f,
-                onValueChangeFinished = { replace(clip.copy(contrast = contrast)) })
-        }
-        if (tool == "Overlay") {
-        Heading("Video overlay", "A second video can loop as a picture-in-picture layer.")
-        EditorActions {
-            OutlinedButton({ overlayPicker.launch(arrayOf("video/*")) }, enabled = clips.isNotEmpty()) {
-                Text(if (overlay == null) "Add overlay video" else "Replace overlay")
-            }
-            if (overlay != null) TextButton({ commit(project.copy(overlay = null)) }) { Text("Remove overlay") }
-        }
-        if (overlay != null) {
-            var size by remember(overlay) { mutableFloatStateOf(overlay.scale) }
-            Text("Overlay size  ${(size * 100).toInt()}%")
-            Slider(size, { size = it }, valueRange = .15f..0.8f,
-                onValueChangeFinished = { commit(project.copy(overlay = overlay.copy(scale = size))) })
-            OutlinedButton({ commit(project.copy(overlay = overlay.copy(left = !overlay.left))) }) {
-                Text(if (overlay.left) "Move overlay right" else "Move overlay left")
-            }
-        }
-        }
-        if (tool == "Audio") {
-        if (clip != null) {
-            Text("Clip ${index + 1} audio")
-            if (clip.hasAudio) FilterChip(clip.mute, { replace(clip.copy(mute = !clip.mute)) }, { Text("Mute audio") })
-            else Text("This source has no audio track.")
-        }
-        Heading("Audio tracks")
-        tracks.forEachIndexed { trackIndex, track ->
-            Text(track.title, style = MaterialTheme.typography.titleMedium)
-            var gain by remember(track) { mutableFloatStateOf(track.volume) }
-            var start by remember(track) { mutableFloatStateOf(track.startMs.toFloat()) }
-            fun updateTrack(updated: AudioTrack) {
-                commit(project.copy(audioTracks = tracks.toMutableList().apply { set(trackIndex, updated) }))
-            }
-            Text("Track volume  ${(gain * 100).toInt()}%")
-            Slider(gain, { gain = it }, onValueChangeFinished = { updateTrack(track.copy(volume = gain)) })
-            Text("Start from  ${"%.2f".format(start / 1000f)} s")
-            Slider(start, { start = it }, valueRange = 0f..maxOf(1f, (track.durationMs - 1).toFloat()),
-                onValueChangeFinished = { updateTrack(track.copy(startMs = start.toLong().coerceIn(0, track.durationMs - 1))) })
-            TextButton({ commit(project.copy(audioTracks = tracks.toMutableList().apply { removeAt(trackIndex) })) }) {
-                Text("Remove audio track ${trackIndex + 1}")
-            }
-        }
-        OutlinedButton({ audioPicker.launch(arrayOf("audio/*", "video/*")) }, enabled = tracks.size < 4 && clips.isNotEmpty()) {
-            Text("Add audio track")
-        }
-        }
+                if (tool == "Color" && clip != null) {
+                        FilterChip(clip.saturation == 0f, { replace(clip.copy(saturation = if (clip.saturation == 0f) 1f else 0f)) }, { Text("Monochrome") })
+                    var brightness by remember(clip) { mutableFloatStateOf(clip.brightness) }
+                    var contrast by remember(clip) { mutableFloatStateOf(clip.contrast) }
+                    Text("Clip brightness  ${"%.2f".format(brightness)}")
+                    Slider(brightness, { brightness = it }, valueRange = -.9f..0.9f,
+                        onValueChangeFinished = { replace(clip.copy(brightness = brightness)) })
+                    Text("Clip contrast  ${"%.2f".format(contrast)}")
+                    Slider(contrast, { contrast = it }, valueRange = -.9f..0.9f,
+                        onValueChangeFinished = { replace(clip.copy(contrast = contrast)) })
+                }
+                if (tool == "Overlay") {
+                    Heading("Video overlay", "A second video can loop as a picture-in-picture layer.")
+                    EditorActions {
+                        OutlinedButton({ overlayPicker.launch(arrayOf("video/*")) }, enabled = clips.isNotEmpty()) {
+                            Text(if (overlay == null) "Add overlay video" else "Replace overlay")
+                        }
+                        if (overlay != null) TextButton({ commit(project.copy(overlay = null)) }) { Text("Remove overlay") }
+                    }
+                    if (overlay != null) {
+                        var size by remember(overlay) { mutableFloatStateOf(overlay.scale) }
+                        Text("Overlay size  ${(size * 100).toInt()}%")
+                        Slider(size, { size = it }, valueRange = .15f..0.8f,
+                            onValueChangeFinished = { commit(project.copy(overlay = overlay.copy(scale = size))) })
+                        OutlinedButton({ commit(project.copy(overlay = overlay.copy(left = !overlay.left))) }) {
+                            Text(if (overlay.left) "Move overlay right" else "Move overlay left")
+                        }
+                    }
+                }
+                if (tool == "Audio") {
+                    if (clip != null) {
+                        Text("Clip ${index + 1} audio")
+                        if (clip.hasAudio) FilterChip(clip.mute, { replace(clip.copy(mute = !clip.mute)) }, { Text("Mute audio") })
+                        else Text("This source has no audio track.")
+                    }
+                    Heading("Audio tracks")
+                    tracks.forEachIndexed { trackIndex, track ->
+                        Text(track.title, style = MaterialTheme.typography.titleMedium)
+                        var gain by remember(track) { mutableFloatStateOf(track.volume) }
+                        var start by remember(track) { mutableFloatStateOf(track.startMs.toFloat()) }
+                        fun updateTrack(updated: AudioTrack) {
+                            commit(project.copy(audioTracks = tracks.toMutableList().apply { set(trackIndex, updated) }))
+                        }
+                        Text("Track volume  ${(gain * 100).toInt()}%")
+                        Slider(gain, { gain = it }, onValueChangeFinished = { updateTrack(track.copy(volume = gain)) })
+                        Text("Start from  ${"%.2f".format(start / 1000f)} s")
+                        Slider(start, { start = it }, valueRange = 0f..maxOf(1f, (track.durationMs - 1).toFloat()),
+                            onValueChangeFinished = { updateTrack(track.copy(startMs = start.toLong().coerceIn(0, track.durationMs - 1))) })
+                        TextButton({ commit(project.copy(audioTracks = tracks.toMutableList().apply { removeAt(trackIndex) })) }) {
+                            Text("Remove audio track ${trackIndex + 1}")
+                        }
+                    }
+                    OutlinedButton({ audioPicker.launch(arrayOf("audio/*", "video/*")) }, enabled = tracks.size < 4 && clips.isNotEmpty()) {
+                        Text("Add audio track")
+                    }
+                }
             }
             }
         }
     }
     BoxWithConstraints(modifier.fillMaxSize()) {
-        if (maxWidth > maxHeight * 1.35f) {
+        val availableHeight = maxHeight
+        if (maxWidth > availableHeight * 1.35f) {
             Row(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1.15f)) { dock((maxHeight - 160.dp).coerceIn(56.dp, 320.dp)) }
+                Box(Modifier.weight(1.15f)) { dock((availableHeight - 160.dp).coerceIn(56.dp, 320.dp)) }
                 Box(Modifier.weight(1f)) { inspector() }
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                dock((maxHeight * .34f).coerceIn(74.dp, 310.dp))
+                dock((availableHeight * .34f).coerceIn(74.dp, 310.dp))
                 Box(Modifier.weight(1f).padding(horizontal = 8.dp)) { inspector() }
             }
         }

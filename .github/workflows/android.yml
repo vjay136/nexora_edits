@@ -30,7 +30,9 @@ jobs:
           api-level: 35
           arch: x86_64
           disable-animations: true
-          script: bash gradlew connectedDebugAndroidTest
+          script: |
+            bash gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.captureStudio=true
+            adb pull /sdcard/Download/Nexora-QA studio-screens
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -38,3 +40,4 @@ jobs:
           path: |
             app/build/reports/androidTests
             core/editing/build/reports/tests
+            studio-screens

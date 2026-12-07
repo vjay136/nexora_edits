@@ -2,6 +2,10 @@ package com.nexora.edits
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import android.net.Uri
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
@@ -26,7 +30,17 @@ class PhotoControlsTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val file = File.createTempFile("editor-control", ".png", context.cacheDir)
         val bitmap = Bitmap.createBitmap(120, 80, Bitmap.Config.ARGB_8888)
-        bitmap.eraseColor(Color.CYAN)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val canvas = Canvas(bitmap)
+        paint.shader = LinearGradient(0f,0f,0f,80f,Color.rgb(31,50,82),Color.rgb(247,170,126),Shader.TileMode.CLAMP)
+        canvas.drawRect(0f,0f,120f,80f,paint)
+        paint.shader = null
+        paint.color = Color.rgb(255,220,166)
+        canvas.drawCircle(82f,34f,15f,paint)
+        paint.color = Color.rgb(47,66,81)
+        canvas.drawOval(-34f,50f,125f,119f,paint)
+        paint.color = Color.rgb(28,44,54)
+        canvas.drawOval(29f,56f,167f,110f,paint)
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
         val history = History(Project(title = "Control QA", photo = Uri.fromFile(file)))
@@ -35,7 +49,7 @@ class PhotoControlsTest {
         var error: String? = null
         try {
             ui.setContent {
-                MaterialTheme {
+                MaterialTheme(colorScheme = StudioColors) {
                     PhotoStudio(project.value, history.canUndo, history.canRedo, remember { Cloud(context) },
                         Modifier.fillMaxWidth(), { project.value = history.commit(it) },
                         { project.value = history.undo() }, { project.value = history.redo() },
@@ -48,6 +62,11 @@ class PhotoControlsTest {
             }
             val monitor = ui.onNodeWithTag("photo-monitor")
             val initialBounds = monitor.fetchSemanticsNode().boundsInRoot
+            ui.waitUntil(8_000) { ui.onAllNodesWithContentDescription("Photo preview").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithContentDescription("Photo preview").performTouchInput { doubleClick() }
+            click("Fit")
+            click("Histogram")
+            captureStudioScreen("photo-workspace")
             click("Transform")
             click("Rotate 90°")
             ui.runOnIdle { assertEquals(90, project.value.adjustments.rotation) }

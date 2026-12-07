@@ -112,16 +112,27 @@ class MediaPipelineTest {
     @Test fun trimmedClipsExportWithExpectedTimingAndMonochromeFrames() = checkTimeline(false)
     @Test fun twoMixedAudioTracksAndPictureInPictureExport() = checkTimeline(true)
 
-    private fun checkTimeline(multitrack: Boolean) {
+    @Test fun originalAudioSurvivesSplitTrimAndExport() = checkTimeline(false, sourceMuted = false)
+
+    private fun checkTimeline(multitrack: Boolean, sourceMuted: Boolean = true) {
         val source = File.createTempFile("timeline", ".mp4", context.cacheDir)
         val output = File(context.cacheDir, "qa-render-" + System.nanoTime() + ".mp4")
         instrumentation.context.assets.open("timeline.mp4").use { input -> source.outputStream().use { input.copyTo(it) } }
         val original = readClip(context, Uri.fromFile(source))
-        val (left, right) = original.copy(startMs = 250, endMs = 1750, mute = true, saturation = 0f).split(750)
+        val (left, right) = original.copy(startMs = 250, endMs = 1750, mute = sourceMuted, saturation = 0f).split(750)
+        val audio = if (multitrack) listOf(
+            AudioTrack(original.source, "Voice", original.durationMs, .5f),
+            AudioTrack(original.source, "Bed", original.durationMs, .25f, 250),
+        ) else emptyList()
+        val overlay = if (multitrack) VideoOverlay(original.source, original.durationMs) else null
         val completed = CountDownLatch(1)
         var error: Throwable? = null
-        lateinit var transformer: Transformer
+        var transformer: Transformer? = null
         try {
+            if (multitrack) {
+                val preview = Project(title = "Timeline mix", clips = listOf(right, left), audioTracks = audio, overlay = overlay)
+                assertTrue("Mixed preview PCM was silent", measurePreview(preview) > .008f)
+            }
             instrumentation.runOnMainSync {
                 transformer = timelineEncoder(context, listOf(right, left))
                     .addListener(object : Transformer.Listener {
@@ -131,12 +142,7 @@ class MediaPipelineTest {
                             completed.countDown()
                         }
                     }).build()
-                val audio = if (multitrack) listOf(
-                    AudioTrack(original.source, "Voice", original.durationMs, .5f),
-                    AudioTrack(original.source, "Bed", original.durationMs, .25f, 250),
-                ) else emptyList()
-                val overlay = if (multitrack) VideoOverlay(original.source, original.durationMs) else null
-                transformer.start(videoComposition(listOf(right, left), audio, overlay), output.absolutePath)
+                requireNotNull(transformer).start(videoComposition(listOf(right, left), audio, overlay), output.absolutePath)
             }
             assertTrue("Encoder timed out", completed.await(90, TimeUnit.SECONDS))
             error?.let { throw AssertionError("Media3 export failed", it) }
@@ -147,10 +153,10 @@ class MediaPipelineTest {
                     retriever.setDataSource(context, uri)
                     val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
                     assertTrue("Export duration " + duration, duration in 1400..1600)
-                    if (multitrack) {
+                    if (multitrack || !sourceMuted) {
                         assertEquals("yes", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))
                         val savedClip = readClip(context, uri)
-                        val measured = measurePreview(Project(title = "Exported audio mix", clips = listOf(savedClip)))
+                        val measured = measurePreview(Project(title = if (multitrack) "Exported mix" else "Exported source audio", clips = listOf(savedClip)))
                         assertTrue("Exported track contained silent PCM: $measured", measured > .008f)
                     }
                     else assertNull(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))
@@ -169,7 +175,7 @@ class MediaPipelineTest {
                 } finally { retriever.release() }
             } finally { context.contentResolver.delete(uri, null, null) }
         } finally {
-            if (completed.count > 0) instrumentation.runOnMainSync { transformer.cancel() }
+            if (completed.count > 0) instrumentation.runOnMainSync { transformer?.cancel() }
             output.delete()
             source.delete()
         }

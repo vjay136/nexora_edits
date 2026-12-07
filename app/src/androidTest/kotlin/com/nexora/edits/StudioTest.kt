@@ -18,6 +18,7 @@ class StudioTest {
     @Test fun homeNavigationAndAccountValidation() {
         studio.onNodeWithText("New Photo").assertHasClickAction()
         studio.onNodeWithText("New Video").assertHasClickAction()
+        captureStudioScreen("studio-home")
         studio.onNodeWithText("Projects").performClick()
         studio.onNodeWithText("AI").performClick()
         studio.onNodeWithText("Edit photo").performClick()

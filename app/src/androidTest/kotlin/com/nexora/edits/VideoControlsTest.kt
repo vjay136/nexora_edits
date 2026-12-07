@@ -33,7 +33,7 @@ class VideoControlsTest {
         var mediaPickerOpened = false
         try {
             ui.setContent {
-                MaterialTheme {
+                MaterialTheme(colorScheme = StudioColors) {
                     VideoStudio(state.value, history.canUndo, history.canRedo, Modifier.fillMaxWidth(),
                         { state.value = history.commit(it) }, { state.value = history.undo() },
                         { state.value = history.redo() }, { mediaPickerOpened = true }, {}, {})
@@ -48,6 +48,7 @@ class VideoControlsTest {
             click("Duplicate")
             ui.runOnIdle { assertEquals(2, state.value.clips.size) }
             click("Clip 2")
+            captureStudioScreen("video-workspace")
             click("Audio")
             click("Mute audio")
             click("Color")
