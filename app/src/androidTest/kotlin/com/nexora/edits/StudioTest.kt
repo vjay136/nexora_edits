@@ -76,10 +76,10 @@ class StudioTest {
 
     @Test fun createSheetOpensTemplatesAndTourReturnsHome() {
         studio.onNodeWithText("Create",substring=false).performClick()
-        studio.onNodeWithText("New Video").performClick()
-        studio.onNodeWithText("9:16").performClick()
-        studio.onNodeWithText("1080p").performClick()
-        studio.onNodeWithText("30 fps").performClick()
+        studio.onNode(hasText("New Video") and hasAnyAncestor(hasTestTag("project-creation-menu"))).performClick()
+        studio.onNodeWithText("9:16").performScrollTo().performClick()
+        studio.onNodeWithText("1080p").performScrollTo().performClick()
+        studio.onNodeWithText("30 fps").performScrollTo().performClick()
         studio.onNodeWithText("9:16").assertIsSelected()
         captureStudioScreen("project-settings")
         studio.onNodeWithText("Cancel").performClick()

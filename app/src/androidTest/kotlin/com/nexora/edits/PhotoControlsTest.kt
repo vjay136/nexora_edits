@@ -191,6 +191,9 @@ class PhotoControlsTest {
                 assertEquals("Nexora\nEdits",preset.text)
                 assertTrue(preset.gradient && preset.shadow && preset.outline>0)
             }
+            ui.onNodeWithText("Neon").performScrollTo()
+            ui.onRoot().captureToImage()
+            captureStudioScreen("photo-typography-presets")
             click("Minimal")
             click("Align right")
             click("Italic")

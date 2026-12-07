@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 
@@ -80,7 +81,7 @@ internal fun AdaptivePair(first:@Composable (Modifier)->Unit,second:@Composable 
 @Composable
 internal fun CreateStudioSheet(close:()->Unit,create:(String)->Unit){
     ModalBottomSheet(onDismissRequest=close,sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)){
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=8.dp),
+        Column(Modifier.fillMaxWidth().testTag("project-creation-menu").verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=8.dp),
             verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text("Create a project",style=MaterialTheme.typography.headlineSmall)
             val actions=listOf("New Video" to R.drawable.studio_video,"New Photo" to R.drawable.studio_photo,
