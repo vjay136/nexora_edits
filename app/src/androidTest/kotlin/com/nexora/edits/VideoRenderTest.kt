@@ -41,6 +41,28 @@ class VideoRenderTest {
         } finally { if (done.count > 0) instrumentation.runOnMainSync { engine?.cancel() } }
     }
 
+    @Test fun overlappingDissolveFadesAudioInBothDirections() = kotlinx.coroutines.runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val source = File.createTempFile("dissolve-audio", ".mp4", context.cacheDir)
+        val generated = mutableListOf<File>()
+        try {
+            instrumentation.context.assets.open("timeline.mp4").use { input -> source.outputStream().use { input.copyTo(it) } }
+            val clip = readClip(context, Uri.fromFile(source))
+            for (fadeIn in listOf(true, false)) {
+                val parts = makeDissolve(context, clip.copy(mute = fadeIn), clip.copy(mute = !fadeIn), 800)
+                val transition = parts[1]
+                generated += File(requireNotNull(Uri.parse(transition.source).path))
+                val bins = readWaveform(context, transition.source, 0, 800)
+                val early = bins.slice(12..25).average()
+                val late = bins.slice(69..82).average()
+                val quiet = if (fadeIn) early else late
+                val loud = if (fadeIn) late else early
+                assertTrue("Crossfade envelope fadeIn=$fadeIn, early=$early late=$late", loud > .025 && loud > quiet * 1.8)
+            }
+        } finally { generated.forEach { it.delete() }; source.delete() }
+    }
+
     @Test fun overlappingDissolveBlendsBothSourcesAndNestedClipsRestore() = kotlinx.coroutines.runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val files = mutableListOf<File>()

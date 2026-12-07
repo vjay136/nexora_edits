@@ -55,10 +55,10 @@ class PhotoRetouchTest {
         val partial=renderRetouch(input,listOf(erase.copy(strength=.5f)))
         val result=renderRetouch(input,listOf(erase,gray,restore))
         try {
-            assertTrue(Color.alpha(partial.getPixel(90,60)) in 87..93)
+            assertEquals("Half-strength Erase on alpha 180",90.0,Color.alpha(partial.getPixel(90,60)).toDouble(),3.0)
             assertEquals(0, Color.alpha(result.getPixel(60,60)))
             val recovered=result.getPixel(90,60)
-            assertTrue(Color.alpha(recovered) in 178..181)
+            assertEquals("Restore reveals original alpha",180.0,Color.alpha(recovered).toDouble(),2.0)
             assertTrue(kotlin.math.abs(Color.red(recovered)-Color.green(recovered))<5)
             assertEquals(input.getPixel(20,20),result.getPixel(20,20))
             assertTrue(Color.red(input.getPixel(90,60))>190)

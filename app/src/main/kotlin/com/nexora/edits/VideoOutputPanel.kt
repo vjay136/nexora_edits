@@ -14,7 +14,12 @@ internal fun VideoOutputPanel(value: VideoOutput, duration: Long, cancel: () -> 
     val encoders = remember { availableEncoders() }
     var custom by remember { mutableStateOf(draft.bitrate?.div(1000)?.toString().orEmpty()) }
     val rate = custom.toIntOrNull()
-    val valid = custom.isBlank() || rate != null && rate in 128..120000
+    val ranges = remember(draft.mime) {
+        android.media.MediaCodecList(android.media.MediaCodecList.REGULAR_CODECS).codecInfos
+            .filter { it.isEncoder && it.supportedTypes.any { type -> type.equals(draft.mime, true) } }
+            .mapNotNull { runCatching { it.getCapabilitiesForType(draft.mime).videoCapabilities?.bitrateRange }.getOrNull() }
+    }
+    val valid = custom.isBlank() || rate != null && rate in 128..120000 && ranges.any { it.contains(rate * 1000) }
     AlertDialog(onDismissRequest = cancel, title = { Text("Video export") }, text = {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("MP4 · AAC audio · ${"%.2f".format(duration / 1000.0)} s")
@@ -32,7 +37,12 @@ internal fun VideoOutputPanel(value: VideoOutput, duration: Long, cancel: () -> 
             } }
             OutlinedTextField(custom, { custom = it.filter(Char::isDigit).take(6) }, label = { Text("Video bitrate · kbps") },
                 placeholder = { Text("Automatic") }, isError = !valid, singleLine = true)
-            if (!valid) Text("Enter 128–120000 kbps.")
+            if (!valid) Text("Choose a bitrate supported by this encoder" +
+                (ranges.joinToString(" or ") { "${(it.lower+999)/1000}–${it.upper/1000} kbps" }.takeIf { it.isNotEmpty() }?.let { " ($it)." } ?: "."))
+            if (valid && rate != null) {
+                val videoMiB = rate.toDouble() * duration / (8 * 1024 * 1024)
+                Text("Estimated video size · ${"%.1f".format(videoMiB)} MiB before audio and MP4 overhead")
+            }
         }
     }, confirmButton = { Button({ start(draft.copy(bitrate = rate?.times(1000))) }, enabled = valid && draft.mime in encoders.values) {
         Text("Render MP4")

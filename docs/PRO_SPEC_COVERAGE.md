@@ -755,7 +755,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Audio bitrate | Open | Acceptance outstanding |
 | Audio sample rate | Open | Acceptance outstanding |
 | Aspect ratio | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
-| File size estimate | Open | Acceptance outstanding |
+| File size estimate | Partial | Custom bitrate estimates video payload before audio and container overhead |
 | Export destination | Open | Acceptance outstanding |
 | Filename | Open | Acceptance outstanding |
 | Watermark setting | Open | Acceptance outstanding |

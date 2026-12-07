@@ -73,7 +73,8 @@ internal fun renderRetouch(source: Bitmap, strokes: List<RetouchStroke>): Bitmap
         }
         val target = if (s.mode == BrushMode.Erase || s.mode == BrushMode.Restore) {
             if (maskCanvas == null) {
-                mask = Bitmap.createBitmap(result.width, result.height, Bitmap.Config.ALPHA_8)
+                // Skia uses ALPHA_8 as draw coverage. DST_IN needs a color bitmap with a sampled source alpha.
+                mask = Bitmap.createBitmap(result.width, result.height, Bitmap.Config.ARGB_8888)
                 mask.eraseColor(Color.WHITE)
                 maskCanvas = Canvas(mask)
             }
