@@ -7,6 +7,17 @@ type Usage = {provider:string,cost_class:string,attempts:number,successes:number
 type Status = {route:{provider:Route,dailyLimit:number,attempts:number,neurons:number,quotaExhausted:boolean,fallbackEnabled:boolean,temporarilyUnavailable:boolean},usage:Usage[]}
 const names: Record<Route,string> = {cloudflare:"Cloudflare FLUX · free only",comfyui:"ComfyUI · self-hosted","gemini-image":"Gemini image · paid",off:"Disabled"}
 
+function validStatus(value: unknown): value is Status {
+  if (!value || typeof value !== "object" || !("route" in value) || !("usage" in value)) return false
+  const route=value.route as Partial<Status["route"]> | null
+  return !!route && typeof route.provider==="string" && Object.prototype.hasOwnProperty.call(names,route.provider)
+    && Number.isInteger(route.dailyLimit) && Number.isInteger(route.attempts) && Number.isFinite(route.neurons)
+    && [route.fallbackEnabled,route.quotaExhausted,route.temporarilyUnavailable].every(flag=>typeof flag==="boolean")
+    && Array.isArray(value.usage) && value.usage.every(row=>row && Object.prototype.hasOwnProperty.call(names,row.provider)
+      && [row.attempts,row.successes,row.failures,row.quota_exhaustions,row.estimated_neurons].every(Number.isFinite)
+      && (row.estimated_usd===null || Number.isFinite(row.estimated_usd)))
+}
+
 export default function ImageRouting({invoke,configured}:{invoke:(body:Record<string,unknown>)=>Promise<unknown>,configured:string[]}) {
   const [status,setStatus]=useState<Status|null>(null)
   const [route,setRoute]=useState<Route>("cloudflare")
@@ -16,7 +27,11 @@ export default function ImageRouting({invoke,configured}:{invoke:(body:Record<st
   const [busy,setBusy]=useState(false)
   const [message,setMessage]=useState("")
   const refresh=useCallback(async()=>{
-    const result=await invoke({action:"admin-image-status"}) as Status
+    const result=await invoke({action:"admin-image-status"})
+    if(!validStatus(result)){
+      setStatus(null)
+      throw Error("Image routing status is unavailable. Refresh usage to try again.")
+    }
     setStatus(result);setRoute(result.route.provider);setCap(result.route.dailyLimit);setPaid(false);setFallback(Boolean(result.route.fallbackEnabled))
   },[invoke])
   useEffect(()=>{refresh().catch(e=>setMessage(e.message))},[refresh])

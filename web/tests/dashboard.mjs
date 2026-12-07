@@ -33,6 +33,10 @@ test("browser flows for projects, usage, operator denial and operator overview",
       await execute(`
         const operator=arguments[0];
         const originalFetch=window.fetch;
+        let malformedStatus=true;
+        let route={provider:'cloudflare',dailyLimit:100,attempts:1,neurons:58,quotaExhausted:false,fallbackEnabled:false,temporarilyUnavailable:false};
+        const usage=[{provider:'cloudflare',cost_class:'free',attempts:1,successes:1,failures:0,quota_exhaustions:0,estimated_usd:0,estimated_neurons:58}];
+        window.routingChanges=[];
         window.fetch=async(url,opts)=>{
           const path=String(url);
           if(path.includes('grant_type=password'))return Response.json({user:{email_confirmed_at:'now'},access_token:'fixture-token'});
@@ -45,7 +49,23 @@ test("browser flows for projects, usage, operator denial and operator overview",
             return Response.json(Array.from({length:second?1:21},(_,i)=>({id:String(i),title:second?'Final draft':'Draft '+i,kind:'photo',updated_at:'2026-12-01T12:00:00Z'})));
           }
           if(path.includes('/auth/v1/logout'))return Response.json({});
-          if(path==='/api/admin/providers')return Response.json({providers:[]});
+          if(path==='/api/admin/providers'){
+            if(!operator)return Response.json({error:'Administrator access required'},{status:403});
+            const payload=JSON.parse(opts.body);
+            if(payload.action==='admin-list')return Response.json({providers:['cloudflare','comfyui','gemini-image'].map(id=>({provider_id:id,config:{}}))});
+            if(payload.action==='admin-image-status'){
+              if(malformedStatus){malformedStatus=false;return Response.json({providers:[]})}
+              return Response.json({route,usage});
+            }
+            if(payload.action==='admin-image-route'){
+              window.routingChanges.push(payload);
+              if(payload.provider==='gemini-image' && payload.confirmPaid!==true)return Response.json({error:'Paid confirmation required'},{status:400});
+              route={...route,provider:payload.provider,dailyLimit:payload.limit,fallbackEnabled:payload.freeFallback};
+              return Response.json({saved:true});
+            }
+            throw Error('Unmocked admin action '+payload.action);
+          }
+          if(new URL(path,location.origin).origin!==location.origin)throw Error('Unexpected external browser request');
           return originalFetch(url,opts);
         }
       `,operator)
@@ -80,6 +100,21 @@ test("browser flows for projects, usage, operator denial and operator overview",
     await visit("/admin",false);await login();await see("This account does not have operator access")
     assert.equal(await execute("return document.body.innerText.includes('Studio AI providers')"),false)
     await visit("/admin",true);await login();await see("Verified accounts");await see("Studio AI providers")
+    await see("Image routing status is unavailable")
+    await click("Refresh usage");await see("Today’s image usage");await see("58 neurons reserved")
+    async function chooseRoute(value){
+      await execute("const input=[...document.querySelectorAll('label')].find(e=>e.textContent.startsWith('Image provider')).querySelector('select');input.value=arguments[0];input.dispatchEvent(new Event('change',{bubbles:true}))",value)
+    }
+    async function check(label){
+      await execute("const checkbox=[...document.querySelectorAll('label')].find(e=>e.textContent.includes(arguments[0])).querySelector('input[type=checkbox]');checkbox.click()",label)
+    }
+    await check("Use configured self-hosted");await click("Apply routing");await see("Image routing updated")
+    assert.equal(await execute("return window.routingChanges.at(-1).freeFallback"),true)
+    await chooseRoute("gemini-image");await see("Authorize billable Gemini")
+    assert.equal(await execute("return [...document.querySelectorAll('form')].find(f=>f.innerText.includes('Apply routing')).checkValidity()"),false)
+    await check("Authorize billable Gemini");await click("Apply routing");await see("Active route · Gemini image · paid")
+    assert.equal(await execute("return window.routingChanges.at(-1).confirmPaid"),true)
+    await chooseRoute("off");await click("Apply routing");await see("Active route · Disabled")
     await click("Sign out");await see("Sign in")
   } finally {
     if(session) await fetch(chrome+"/session/"+session,{method:"DELETE"}).catch(()=>{})
