@@ -53,10 +53,12 @@ class VideoSeekTest {
             val scrubber = ui.onNodeWithTag("video-scrubber")
             scrubber.performTouchInput {
                 down(Offset(2f, centerY))
+                moveTo(Offset(width * .22f, centerY), delayMillis = 100)
                 moveTo(Offset(width * .60f, centerY), delayMillis = 160)
             }
             // Finger remains down. A timestamp from the video renderer proves an actual decoded
             // frame reached the surface before the gesture finished.
+            ui.waitUntil(8_000) { ui.runOnIdle { player.currentPosition } > 500L }
             ui.waitUntil(8_000) { frames.get() > initialFrame + 400_000 }
             scrubber.performTouchInput { moveTo(Offset(width * .72f, centerY), delayMillis = 120); up() }
             ui.waitUntil(8_000) { frames.get() > initialFrame + 1_100_000 }

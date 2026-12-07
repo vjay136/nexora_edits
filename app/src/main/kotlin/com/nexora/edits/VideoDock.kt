@@ -8,6 +8,13 @@ import android.net.Uri
 import android.os.SystemClock
 import android.util.LruCache
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -124,7 +131,7 @@ internal fun VideoTransport(player: Player, meter: PreviewMeter, clips: List<Cli
             .semantics { contentDescription = "Previous frame" }) { Text("‹") }
         Text(timecode(scrub?.toLong() ?: position), fontFamily = FontFamily.Monospace,
             style = MaterialTheme.typography.labelSmall)
-        Slider(scrub ?: position.toFloat().coerceIn(0f, duration.coerceAtLeast(1).toFloat()), { next ->
+        TimelineScrubber(scrub ?: position.toFloat(), duration, { next ->
             if (scrub == null) {
                 resumeAfterScrub = player.playWhenReady && player.playbackState != Player.STATE_ENDED
                 player.pause()
@@ -142,8 +149,7 @@ internal fun VideoTransport(player: Player, meter: PreviewMeter, clips: List<Cli
                 }
             }
         },
-            modifier = Modifier.weight(1f).padding(horizontal = 4.dp).testTag("video-scrubber"), enabled = duration > 0,
-            valueRange = 0f..duration.coerceAtLeast(1L).toFloat(), onValueChangeFinished = {
+            modifier = Modifier.weight(1f).padding(horizontal = 4.dp), onFinish = {
                 pendingSeek?.cancel()
                 scrub?.let { position = it.toLong(); player.seekTo(position) }
                 scrub = null
@@ -166,6 +172,42 @@ internal fun VideoTransport(player: Player, meter: PreviewMeter, clips: List<Cli
     frameMessage?.let { message ->
         AlertDialog(onDismissRequest = { frameMessage = null }, text = { Text(message) },
             confirmButton = { TextButton({ frameMessage = null }) { Text("Done") } })
+    }
+}
+
+@Composable
+private fun TimelineScrubber(value: Float, duration: Long, onDrag: (Float) -> Unit, modifier: Modifier, onFinish: () -> Unit) {
+    val drag by rememberUpdatedState(onDrag)
+    val finish by rememberUpdatedState(onFinish)
+    val active = MaterialTheme.colorScheme.primary
+    val inactive = MaterialTheme.colorScheme.outlineVariant
+    val range = 0f..duration.coerceAtLeast(1L).toFloat()
+    Canvas(modifier.height(48.dp).testTag("video-scrubber").semantics {
+        contentDescription = "Timeline playhead"
+        progressBarRangeInfo = ProgressBarRangeInfo(value.coerceIn(range), range)
+        setProgress {
+            if (duration <= 0) false else { drag(it.coerceIn(range)); finish(); true }
+        }
+    }.pointerInput(duration) {
+        if (duration <= 0) return@pointerInput
+        awaitEachGesture {
+            val start = awaitFirstDown(requireUnconsumed = false)
+            fun seekAt(x: Float) = drag((x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f) * duration)
+            start.consume()
+            seekAt(start.position.x)
+            while (true) {
+                val change = awaitPointerEvent().changes.firstOrNull { it.id == start.id } ?: break
+                seekAt(change.position.x)
+                change.consume()
+                if (!change.pressed) break
+            }
+            finish()
+        }
+    }) {
+        val x = (value / range.endInclusive).coerceIn(0f, 1f) * size.width
+        drawLine(inactive, Offset(0f, center.y), Offset(size.width, center.y), 3.dp.toPx())
+        drawLine(active, Offset(0f, center.y), Offset(x, center.y), 3.dp.toPx())
+        drawCircle(active, 5.dp.toPx(), Offset(x.coerceIn(0f, size.width), center.y))
     }
 }
 
