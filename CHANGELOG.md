@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 Pro Android pilot
+
+- Keep the preview visible while editing on small phones. Enter exact values or use touch controls that wrap at larger font sizes.
+- Reframe video, import LUTs, position overlays and analyze source audio. Detach, replace and export audio tracks with adjustable gain and effects.
+- Paint portrait retouches and layer masks, correct perspective, frame photos and grade shadows, midtones and highlights.
+- Draw motion paths and handwriting, edit animated masks, and export optimized GIFs.
+- Back up media bundles to private cloud storage, compare saved revisions and contact support from the dashboard.
+
 ## 0.5.0 Pro Android pilot
 
 - Save portable project bundles with source files and restore them offline.

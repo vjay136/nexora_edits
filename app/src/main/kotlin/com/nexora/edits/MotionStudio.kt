@@ -162,7 +162,7 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                     "Animate" -> if(layer==null) Text("Add a layer to animate it.") else {
                         if(layer.parentId.isEmpty() && cursor<scene.duration) {
                             OutlinedButton({running=false;drawMode=if(drawMode=="Path") "" else "Path";traced.clear()}){Text(if(drawMode=="Path")"Cancel path" else "Draw motion path")}
-                            if(drawMode=="Path")Text("Draw on the preview. The path replaces position keys from the playhead to the end.")
+                            if(drawMode=="Path")Text("Draw on the preview. The path replaces keyframes from the playhead to the end.")
                         }
                         Text("Keyframes · ${layer.kind}")
                         WrapActions { layer.keys.forEach { key -> FilterChip(cursor==key.timeMs,{running=false;time=key.timeMs},{Text("${key.timeMs} ms")}) } }

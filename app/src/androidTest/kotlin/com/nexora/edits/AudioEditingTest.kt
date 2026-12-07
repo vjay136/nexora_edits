@@ -50,6 +50,7 @@ class AudioEditingTest {
             assertEquals(track,mergeAudioSlices(left,right))
             assertNull(mergeAudioSlices(left,right.copy(offsetMs=5000)))
             assertNull(mergeAudioSlices(left,right.copy(volume=.4f)))
+            assertNull(mergeAudioSlices(left,right.copy(durationMs=right.durationMs+1000,endMs=right.durationMs+1000)))
         } finally {wave.delete();input.delete()}
         Unit
     }

@@ -88,7 +88,7 @@ internal suspend fun extractClipWave(context:Context,clip:Clip,destination:File)
 }
 
 internal fun mergeAudioSlices(left:AudioTrack,right:AudioTrack):AudioTrack? {
-    if(left.endMs!=right.startMs || left.offsetMs+(left.endMs-left.startMs)!=right.offsetMs ||
+    if(left.source!=right.source || left.durationMs!=right.durationMs || left.endMs!=right.startMs || left.offsetMs+(left.endMs-left.startMs)!=right.offsetMs ||
         left.fadeOutMs!=0L || right.fadeInMs!=0L)return null
     val expected=left.copy(startMs=right.startMs,endMs=right.endMs,offsetMs=right.offsetMs,fadeInMs=0,fadeOutMs=right.fadeOutMs)
     if(expected!=right)return null
@@ -118,14 +118,18 @@ internal fun ClipAudioActions(project:Project,index:Int,current:()->Project,comm
     val replacement=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         val source=replacing;replacing=null
         if(uri!=null && source!=null){
-            val live=getProject()
-            try{
-                require(live.clips.getOrNull(index)==source && live.audioTracks.size<4){"The selected clip changed."}
-                val imported=importAudio(context,uri)
-                val track=imported.copy(endMs=minOf(imported.durationMs,source.lengthMs),offsetMs=live.clips.take(index).sumOf{it.lengthMs})
-                commitNow(live.copy(clips=live.clips.mapIndexed{i,c->if(i==index)c.copy(mute=true)else c},audioTracks=live.audioTracks+track))
-                report("Replacement audio added")
-            }catch(e:Exception){report(e.message ?: "Could not replace clip audio")}
+            busy=true
+            job=scope.launch {
+                try {
+                    val imported=withContext(Dispatchers.IO){importAudio(context,uri)}
+                    val live=getProject()
+                    require(live.id==project.id && live.clips.getOrNull(index)==source && live.audioTracks.size<4){"The selected clip changed."}
+                    val track=imported.copy(endMs=minOf(imported.durationMs,source.lengthMs),offsetMs=live.clips.take(index).sumOf{it.lengthMs})
+                    commitNow(live.copy(clips=live.clips.mapIndexed{i,c->if(i==index)c.copy(mute=true)else c},audioTracks=live.audioTracks+track))
+                    report("Replacement audio added")
+                }catch(e:CancellationException){throw e}catch(e:Exception){report(e.message ?: "Could not replace clip audio")}
+                finally{busy=false}
+            }
         }
     }
     val picker=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")){uri->
@@ -133,8 +137,9 @@ internal fun ClipAudioActions(project:Project,index:Int,current:()->Project,comm
         if(uri!=null && source!=null){
             busy=true
             job=scope.launch {
-                val temp=File.createTempFile("clip-wave-",".wav",context.cacheDir)
+                var pending:File?=null
                 try{
+                    val temp=File.createTempFile("clip-wave-",".wav",context.cacheDir).also{pending=it}
                     extractClipWave(context,source,temp)
                     withContext(Dispatchers.IO){
                         requireNotNull(context.contentResolver.openOutputStream(uri,"wt")).use{out->
@@ -146,7 +151,7 @@ internal fun ClipAudioActions(project:Project,index:Int,current:()->Project,comm
                     }
                     report("WAV saved")
                 }catch(e:CancellationException){throw e}catch(e:Exception){report(e.message ?: "Audio extraction failed")}
-                finally{temp.delete();busy=false}
+                finally{pending?.delete();busy=false}
             }
         }
     }
@@ -154,15 +159,17 @@ internal fun ClipAudioActions(project:Project,index:Int,current:()->Project,comm
         OutlinedButton(enabled=!busy && clip.hasAudio && !clip.mute && project.audioTracks.size<4,onClick={
             busy=true
             job=scope.launch{
-                val dir=File(context.filesDir,"detached-audio").apply{mkdirs()}
-                val wav=File.createTempFile("track-",".wav",dir)
-                var used=false
+                var pending:File?=null
                 try{
+                    val dir=File(context.filesDir,"detached-audio").apply{mkdirs()}
+                    val wav=File.createTempFile("track-",".wav",dir).also{pending=it}
                     val duration=extractClipWave(context,clip,wav)
-                    commitNow(attachDetachedAudio(getProject(),index,clip,Uri.fromFile(wav),duration))
-                    used=true;report("Clip audio detached")
+                    val live=getProject()
+                    require(live.id==project.id){"The active project changed."}
+                    commitNow(attachDetachedAudio(live,index,clip,Uri.fromFile(wav),duration))
+                    pending=null;report("Clip audio detached")
                 }catch(e:CancellationException){throw e}catch(e:Exception){report(e.message ?: "Unable to detach audio")}
-                finally{if(!used)wav.delete();busy=false}
+                finally{pending?.delete();busy=false}
             }
         }){Text("Detach clip audio")}
         TextButton(enabled=!busy && clip.hasAudio,onClick={selected=clip;picker.launch("clip-${index+1}.wav")}){Text("Export clip WAV")}

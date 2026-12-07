@@ -64,8 +64,10 @@ internal suspend fun reverseClip(context: Context, clip: Clip): Clip = withConte
         val wave = File(work, "reverse.wav")
         val tracks = if (writeReversedWave(forward, wave, duration))
             listOf(AudioTrack(Uri.fromFile(wave).toString(), "Reversed source", duration)) else emptyList()
-        val reverseProfile = profile.copy(fpsLimit = 24)
-        encodeVideoComposition(context, videoComposition(frames, tracks, output = reverseProfile), duration, output, reverseProfile)
+        // Supply the sampled cadence on the still inputs. A frame-drop shader would retain
+        // a previous image texture across the per-frame asset-loader transitions.
+        val composition = videoComposition(frames, tracks, stillFrameRate = 24)
+        encodeVideoComposition(context, composition, duration, output, profile)
         val result = readClip(context, Uri.fromFile(output))
         result.copy(durationMs = duration, endMs = duration, children = listOf(clip), groupType = "Reverse")
     } catch (e: Exception) { output.delete(); throw e } finally { work.deleteRecursively() }

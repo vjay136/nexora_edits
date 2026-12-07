@@ -106,13 +106,13 @@ internal fun importAudio(context: Context, uri: Uri): AudioTrack {
     } finally { retriever.release() }
 }
 
-internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> = emptyList(), overlays: List<VideoOverlay> = emptyList(), previewHeight: Int? = null, output: VideoOutput = VideoOutput()): Composition {
+internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> = emptyList(), overlays: List<VideoOverlay> = emptyList(), previewHeight: Int? = null, output: VideoOutput = VideoOutput(), stillFrameRate: Int = 30): Composition {
     require(clips.isNotEmpty()) { "Add a video clip first" }
     val solo = audioTracks.any { it.solo }
     val edits = clips.map { clip ->
         val effects = clip.remappedEffects(audioRemoved = clip.mute || solo || !clip.hasAudio)
         EditedMediaItem.Builder(clip.mediaItem()).apply {
-            if (clip.imageMime != null) setFrameRate(30) else setDurationUs(clip.durationMs * 1000)
+            if (clip.imageMime != null) setFrameRate(stillFrameRate) else setDurationUs(clip.durationMs * 1000)
         }.setRemoveAudio(clip.mute || solo).setEffects(effects).build()
     }
     val sequences = mutableListOf(EditedMediaItemSequence(edits))

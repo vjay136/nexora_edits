@@ -470,13 +470,13 @@ This inventory preserves the individual product requests for acceptance tracking
 | Crop | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Rotate | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Flip | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
-| Perspective correction | Open | Acceptance outstanding |
+| Perspective correction | Implemented | Two-axis projective transform in photo preview and output |
 | Straighten | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Resize | Partial | PhotoLayers / PhotoMedia |
-| Canvas resize | Open | Acceptance outstanding |
+| Canvas resize | Partial | Preset canvas ratios retain source content with letterboxing |
 | Aspect ratio | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Background colour | Partial | Black and white replacement for chroma-keyed areas |
-| Border | Open | Acceptance outstanding |
+| Border | Implemented | Width and canvas color in PhotoCanvasPanel |
 | Frames | Open | Acceptance outstanding |
 | Image composition | Implemented | Editable text, image and shape layer stack |
 | Layer management | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
@@ -625,31 +625,31 @@ This inventory preserves the individual product requests for acceptance tracking
 | Import sound effects | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
 | Record voiceover | Implemented | Voiceover with runtime microphone permission |
 | Multiple audio tracks | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
-| Trim | Open | Acceptance outstanding |
+| Trim | Implemented | Independent source start and end controls in VideoStudio |
 | Split | Implemented | VideoStudio / VideoMedia / VideoDock |
-| Merge | Open | Acceptance outstanding |
-| Volume automation | Open | Acceptance outstanding |
+| Merge | Partial | Adjacent slices of one source with matching settings and contiguous timeline positions |
+| Volume automation | Implemented | TrackAutomation and TrackEnvelope interpolate up to 64 source-time gain points |
 | Fade in/out | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
 | Audio waveform | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
 | Mute | Implemented | VideoStudio / VideoMedia / VideoDock |
-| Solo | Open | Acceptance outstanding |
+| Solo | Implemented | Solo track control and mixed preview/export routing |
 | Pan | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
 | Gain | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
 | Equaliser | Partial | AudioChannelStrip bass and treble |
 | Compressor | Implemented | AudioChannelStrip linked peak compressor |
 | Limiter | Implemented | AudioChannelStrip peak ceiling |
-| Reverb | Open | Acceptance outstanding |
+| Reverb | Implemented | AudioChannelStrip three-delay room reflections with adjustable wet mix |
 | Echo | Implemented | AudioChannelStrip feedback delay |
 | Delay | Implemented | AudioChannelStrip sample delay |
-| Noise reduction | Open | Acceptance outstanding |
-| Voice enhancement | Open | Acceptance outstanding |
-| Pitch adjustment | Open | Acceptance outstanding |
-| Speed adjustment | Open | Acceptance outstanding |
+| Noise reduction | Partial | Linked level gate attenuates quiet passages |
+| Voice enhancement | Partial | Speech clarity preset combines EQ, compression and gating |
+| Pitch adjustment | Implemented | Track semitone control drives the SonicAudioProcessor |
+| Speed adjustment | Partial | Clip time remap applies to extracted audio. Independent audio track speed remains open |
 | Ducking | Open | Acceptance outstanding |
 | Beat markers | Partial | Review detected onsets, then mark or split on the selected source; AudioLandmarksTest |
 | Beat synchronisation | Partial | Review detected onsets, then mark or split on the selected source; AudioLandmarksTest |
-| Audio extraction | Open | Acceptance outstanding |
-| Audio replacement | Open | Acceptance outstanding |
+| Audio extraction | Implemented | ClipAudioActions exports trimmed, time-remapped PCM audio to WAV or detaches it as a track |
+| Audio replacement | Implemented | Document picker aligns an imported track to the clip and mutes its original audio |
 | Audio mixing | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
 
 ## 15. Professional Ui, Buttons, Sliders And Controls
@@ -751,7 +751,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Medium | Open | Acceptance outstanding |
 | High | Open | Acceptance outstanding |
 | Custom bitrate | Partial | VideoOutputPanel / StudioExportWorker |
-| Quality presets | Open | Acceptance outstanding |
+| Quality presets | Implemented | Encoder-aware Small, Balanced and High detail MP4 presets |
 | Audio bitrate | Open | Acceptance outstanding |
 | Audio sample rate | Open | Acceptance outstanding |
 | Aspect ratio | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
@@ -761,7 +761,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Watermark setting | Open | Acceptance outstanding |
 | Metadata handling | Open | Acceptance outstanding |
 | Hardware/software encoder selection | Partial | VideoOutputPanel / StudioExportWorker |
-| Export progress | Partial | VideoOutputPanel / StudioExportWorker |
+| Export progress | Implemented | Export queue reports transformer progress, GIF frames and photo processing stages |
 | Cancel | Open | Acceptance outstanding |
 | Pause/resume where supported | Open | Acceptance outstanding |
 | Background export | Implemented | StudioExportWorker foreground WorkManager job |
