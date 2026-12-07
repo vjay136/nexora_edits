@@ -36,6 +36,7 @@ private class WavRecorder(private val file:RandomAccessFile):BaseAudioProcessor(
     }
     override fun queueInput(inputBuffer:ByteBuffer) {
         val length=inputBuffer.remaining()
+        if(length==0)return
         require(bytes+length<=0xffff_ffffL-36){"The clip exceeds the WAV format size limit."}
         val pcm=inputBuffer.duplicate()
         while(pcm.hasRemaining())file.channel.write(pcm)

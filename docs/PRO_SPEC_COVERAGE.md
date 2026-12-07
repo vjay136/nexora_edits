@@ -50,7 +50,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Media relinking | Partial | Replace project photos or individual video and still clip sources while preserving trim and edits. |
 | Duplicate asset detection | Open | Acceptance outstanding |
 | Proxy generation for large media | Open | Acceptance outstanding |
-| Project templates | Open | Acceptance outstanding |
+| Project templates | Partial | Three editable motion templates with rendered thumbnail previews. |
 | Custom project dimensions and frame rates | Open | Acceptance outstanding |
 | Video tracks | Partial | VideoStudio / VideoMedia |
 | Audio tracks | Partial | VideoStudio / VideoMedia |
@@ -81,7 +81,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Playhead movement | Implemented | Frame stepping, draggable seek lane, typed milliseconds and source trim handles; VideoCompactTest |
 | Frame stepping | Implemented | VideoStudio / VideoMedia / VideoDock |
 | Timeline markers | Implemented | VideoStudio clip marker positions |
-| In/out points | Open | Acceptance outstanding |
+| In/out points | Implemented | VideoTrimActions sets source boundaries at the playhead or by typed millisecond values. |
 | Range selection | Open | Acceptance outstanding |
 | Multi-select | Partial | Clip group selection for batch duplication/deletion |
 | Undo and redo | Implemented | VideoStudio / VideoMedia / VideoDock |
@@ -102,7 +102,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Duplicate | Implemented | VideoStudio / VideoMedia / VideoDock |
 | Delete | Implemented | VideoStudio / VideoMedia / VideoDock |
 | Merge or combine where supported | Partial | VideoStudio / VideoMedia |
-| Reverse | Open | Acceptance outstanding |
+| Reverse | Partial | Reverse edited clips up to eight seconds at 24 fps with reversed mono or stereo audio. |
 | Freeze frame | Implemented | VideoStudio / VideoMedia / VideoDock |
 | Speed | Implemented | VideoStudio / VideoMedia / VideoDock |
 | Speed ramp | Implemented | Source-time remapping |
@@ -126,14 +126,14 @@ This inventory preserves the individual product requests for acceptance tracking
 | Mask | Open | Acceptance outstanding |
 | Chroma key | Open | Acceptance outstanding |
 | Replace media | Implemented | Replace clip source retains supported trim and style settings |
-| Detach audio | Open | Acceptance outstanding |
+| Detach audio | Partial | Processed mono/stereo WAV extraction and timeline placement; see the audio section. |
 | Extract frame | Partial | VideoStudio / VideoMedia |
 | Replace background | Open | Acceptance outstanding |
 | 0.1x to 10x speed where technically supported | Implemented | Variable speed timeline with source-time mapping in VideoTimeRemap |
 | Smooth speed curves | Partial | Editable per-source rates and piecewise approximated ramps |
 | Custom speed-ramp graph | Partial | Editable per-source rates and piecewise approximated ramps |
 | Preset speed curves | Implemented | Four editable ramp presets anchored to the source trim and shared output clock |
-| Reverse playback/export | Open | Acceptance outstanding |
+| Reverse playback/export | Partial | VideoRenderTest decodes reversed frames and audio from preview and the exported MP4. |
 | Freeze-frame duration | Implemented | VideoStudio still duration |
 | Time remapping | Implemented | Variable speed timeline with source-time mapping in VideoTimeRemap |
 | Optical-flow interpolation where available | Open | Acceptance outstanding |
@@ -550,7 +550,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Review results | Open | Acceptance outstanding |
 | Regenerate | Partial | Cloud / AI gateway |
 | Edit generated images | Partial | Cloud / AI gateway |
-| Send images directly into the photo/video editor | Open | Acceptance outstanding |
+| Send images directly into the photo/video editor | Partial | Generated images open as editable photo projects; hosted generation requires a configured provider. |
 | Photorealistic | Partial | ImageStyles appends explicit style instructions to the model request; live generation is credential-dependent |
 | Cinematic | Partial | ImageStyles appends explicit style instructions to the model request; live generation is credential-dependent |
 | Fantasy | Partial | ImageStyles appends explicit style instructions to the model request; live generation is credential-dependent |
@@ -762,7 +762,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Metadata handling | Open | Acceptance outstanding |
 | Hardware/software encoder selection | Partial | VideoOutputPanel / StudioExportWorker |
 | Export progress | Implemented | Export queue reports transformer progress, GIF frames and photo processing stages |
-| Cancel | Open | Acceptance outstanding |
+| Cancel | Implemented | ExportQueue and foreground notification cancel the selected WorkManager job. |
 | Pause/resume where supported | Open | Acceptance outstanding |
 | Background export | Implemented | StudioExportWorker foreground WorkManager job |
 | Export queue | Implemented | ExportQueue and StudioExportWorker |
@@ -775,9 +775,9 @@ This inventory preserves the individual product requests for acceptance tracking
 | Other formats only when supported | Open | Acceptance outstanding |
 | Original quality | Open | Acceptance outstanding |
 | Custom dimensions | Partial | Motion scene accepts custom canvas dimensions within the 16–1024 px renderer limit |
-| Compression control | Open | Acceptance outstanding |
+| Compression control | Implemented | PhotoStudio sets JPEG and WebP quality. API 30+ can select lossless WebP. |
 | Metadata handling | Open | Acceptance outstanding |
-| Transparency where supported | Open | Acceptance outstanding |
+| Transparency where supported | Implemented | PNG and WebP retain alpha in decoded-output tests. |
 | Batch export | Partial | VideoOutputPanel / StudioExportWorker |
 | Frame rate | Partial | VideoOutputPanel / StudioExportWorker |
 | Duration | Implemented | StudioExportWorker / ExportQueue / MotionGif |
