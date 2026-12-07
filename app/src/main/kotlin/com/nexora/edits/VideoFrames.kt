@@ -31,32 +31,32 @@ internal fun adjacentFrame(context: Context, clips: List<Clip>, positionMs: Long
             val pts = clip.startMs * 1000 + frame * 1_000_000 / 30
             pts.takeIf { it >= clip.startMs * 1000 && it < clip.endMs * 1000 }
         } else {
-        val extractor = MediaExtractor()
-        try {
-            extractor.setDataSource(context, Uri.parse(clip.source), null)
-            val video = (0 until extractor.trackCount).firstOrNull {
-                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
-            } ?: return null
-            extractor.selectTrack(video)
-            // Seek before the cursor so a preceding frame is available at keyframe boundaries.
-            extractor.seekTo((anchor - 1000).coerceAtLeast(0), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-            var best: Long? = null
-            var afterTarget = 0
-            var scanned = 0
-            while (extractor.sampleTime >= 0 && scanned++ < 8192) {
-                val pts = extractor.sampleTime
-                // Android seeks at millisecond resolution. Do not choose the current frame again.
-                val represented = pts / 1000
-                if (pts >= clip.startMs * 1000 && pts < clip.endMs * 1000) {
-                    if (forward && represented > anchor / 1000 && (best == null || pts < best)) best = pts
-                    if (!forward && represented < anchor / 1000 && (best == null || pts > best)) best = pts
+            val extractor = MediaExtractor()
+            try {
+                extractor.setDataSource(context, Uri.parse(clip.source), null)
+                val video = (0 until extractor.trackCount).firstOrNull {
+                    extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
+                } ?: return null
+                extractor.selectTrack(video)
+                // Seek before the cursor so a preceding frame is available at keyframe boundaries.
+                extractor.seekTo((anchor - 1000).coerceAtLeast(0), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                var best: Long? = null
+                var afterTarget = 0
+                var scanned = 0
+                while (extractor.sampleTime >= 0 && scanned++ < 8192) {
+                    val pts = extractor.sampleTime
+                    // Android seeks at millisecond resolution. Do not choose the current frame again.
+                    val represented = pts / 1000
+                    if (pts >= clip.startMs * 1000 && pts < clip.endMs * 1000) {
+                        if (forward && represented > anchor / 1000 && (best == null || pts < best)) best = pts
+                        if (!forward && represented < anchor / 1000 && (best == null || pts > best)) best = pts
+                    }
+                    // Video samples may arrive out of presentation order in streams with B-frames.
+                    if (pts > anchor || pts >= clip.endMs * 1000) afterTarget++ else afterTarget = 0
+                    if (afterTarget >= 32 || !extractor.advance()) break
                 }
-                // Video samples may arrive out of presentation order in streams with B-frames.
-                if (pts > anchor || pts >= clip.endMs * 1000) afterTarget++ else afterTarget = 0
-                if (afterTarget >= 32 || !extractor.advance()) break
-            }
-            best
-        } finally { extractor.release() }
+                best
+            } finally { extractor.release() }
         }
         if (candidate != null) return (offset + clip.timelineOffset(candidate / 1000)).coerceIn(0, total - 1)
         if (forward) { offset += clip.lengthMs; index++ } else { index--; if (index >= 0) offset -= clips[index].lengthMs }

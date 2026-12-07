@@ -146,6 +146,13 @@ internal class StudioModel(application: Application) : AndroidViewModel(applicat
         cloud.projects.accept(head.id, stamp, status.owner)
     }
 
+    fun relinkPhoto(project:Project,uri:Uri,report:(String)->Unit)=prepareImport(report) {
+        withContext(Dispatchers.IO){retain(uri);decodePhoto(context,uri,128).recycle()}
+        val current=projects.firstOrNull {it.id==project.id && it.photo!=null} ?: error("Project is unavailable")
+        open(current)
+        commit(current.copy(photo=uri))
+    }
+
     fun createMotion(name:String,scene:com.nexora.editing.MotionScene) {
         val project=Project(title=name,motion=scene)
         persist(project)

@@ -8,7 +8,9 @@
 | Web | `npm ci --prefix web`, `npm run build --prefix web`; run `node --test tests/dashboard.mjs` from web with ChromeDriver available | Real browser interaction with fixture API responses, including operator access denials. |
 | Packaging | `./gradlew assembleDebug bundleRelease` | Produces an installable debug APK and release bundle candidate. Verify signing identity and checksums before distribution. |
 
-Pro milestone local SQL run passed all three schema tests, including 10,000 synthetic accounts, owner isolation, motion documents, conflict detection, immutable revision history and restore. This is a single-machine database fixture, not a 10,000-client concurrency benchmark.
+The Pro backend run passed 29 tests, including all three database tests, including 10,000 synthetic accounts, owner isolation, motion documents, conflict detection, immutable revision history and restore. The 10,000-account test exercises provisioning and isolation on a single database fixture. Simultaneous mobile traffic requires a separate load test.
+
+The Android 15 emulator at commit `2db79cf` passed the real WorkManager cancellation, failure cleanup, idempotent animated GIF and MP4 audio offset/fade tests. All three cloud tests passed. The full run reported 30 passes and one failed video UI assertion. [CI run and individual test report](https://github.com/vjay136/nexora_edits/actions/runs/47745943175)
 
 | Device coverage | Status |
 | --- | --- |

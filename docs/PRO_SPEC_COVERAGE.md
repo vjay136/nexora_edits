@@ -1,0 +1,878 @@
+# Pro specification coverage
+
+This inventory preserves the individual product requests for acceptance tracking. **Implemented** identifies a reachable code path. **Partial** identifies a narrower implementation. **Open** means the full requested behavior has no recorded acceptance evidence. Measured results and platform restrictions are maintained in [Testing](TESTING.md) and [Known limitations](KNOWN_LIMITATIONS.md).
+
+
+## 4. Professional Application Navigation
+
+| Requested capability | Status | Implementation area |
+| --- | --- | --- |
+| Home | Open | Acceptance outstanding |
+| Video Studio | Open | Acceptance outstanding |
+| Photo Studio | Open | Acceptance outstanding |
+| Motion Studio | Open | Acceptance outstanding |
+| AI Studio | Open | Acceptance outstanding |
+| Templates | Open | Acceptance outstanding |
+| Projects | Open | Acceptance outstanding |
+| Assets | Open | Acceptance outstanding |
+| Cloud | Open | Acceptance outstanding |
+| Settings | Open | Acceptance outstanding |
+| New Video | Open | Acceptance outstanding |
+| New Photo | Open | Acceptance outstanding |
+| New Design | Open | Acceptance outstanding |
+| New Animation | Open | Acceptance outstanding |
+| AI Create | Open | Acceptance outstanding |
+| AI Edit | Open | Acceptance outstanding |
+| Continue Editing | Open | Acceptance outstanding |
+| Recent Projects | Open | Acceptance outstanding |
+| Draft Recovery | Implemented | Projects restores last readable revision |
+| Templates | Open | Acceptance outstanding |
+| Effects Library | Open | Acceptance outstanding |
+| Fonts Library | Open | Acceptance outstanding |
+| Stickers and GIFs | Open | Acceptance outstanding |
+| Music and Sound Effects | Open | Acceptance outstanding |
+| Export History | Implemented | AssetCatalog / CaptureActions / LibraryScreen |
+
+## 5. Professional Video Editor
+
+| Requested capability | Status | Implementation area |
+| --- | --- | --- |
+| Multiple video imports | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Multiple image imports | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Audio imports | Open | Acceptance outstanding |
+| GIF imports | Partial | MotionStudio imports bounded animated GIFs |
+| Video and audio recording where supported | Partial | VideoStudio / VideoMedia |
+| Camera capture | Implemented | CaptureActions delegates to installed Android camera |
+| Screen-recording import | Open | Acceptance outstanding |
+| Media browser with thumbnails | Open | Acceptance outstanding |
+| File details and metadata | Open | Acceptance outstanding |
+| Duration, dimensions, frame rate and codec information | Implemented | Project menu → Media details reads available track metadata |
+| Media relinking | Open | Acceptance outstanding |
+| Duplicate asset detection | Open | Acceptance outstanding |
+| Proxy generation for large media | Open | Acceptance outstanding |
+| Project templates | Open | Acceptance outstanding |
+| Custom project dimensions and frame rates | Open | Acceptance outstanding |
+| Video tracks | Partial | VideoStudio / VideoMedia |
+| Audio tracks | Partial | VideoStudio / VideoMedia |
+| Image tracks | Partial | VideoStudio / VideoMedia |
+| Text tracks | Partial | VideoStudio / VideoMedia |
+| Sticker and GIF tracks | Open | Acceptance outstanding |
+| Overlay tracks | Partial | VideoStudio / VideoMedia |
+| Adjustment/effect tracks | Open | Acceptance outstanding |
+| Mask tracks | Open | Acceptance outstanding |
+| Keyframe tracks | Open | Acceptance outstanding |
+| Track visibility | Partial | VideoStudio / VideoMedia |
+| Track locking | Partial | VideoStudio / VideoMedia |
+| Track muting | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
+| Track solo | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
+| Track renaming | Partial | VideoStudio / VideoMedia |
+| Track reordering | Partial | VideoStudio / VideoMedia |
+| Track grouping | Open | Acceptance outstanding |
+| Clip duplication | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Clip deletion | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Clip splitting | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Clip trimming | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Ripple delete | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Ripple insert | Open | Acceptance outstanding |
+| Clip snapping | Partial | VideoStudio / VideoMedia |
+| Timeline zoom | Implemented | VideoDock pinch zoom |
+| Horizontal scrolling | Implemented | VideoDock thumbnail timeline |
+| Magnetic snapping | Partial | VideoStudio / VideoMedia |
+| Playhead movement | Open | Acceptance outstanding |
+| Frame stepping | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Timeline markers | Implemented | VideoStudio clip marker positions |
+| In/out points | Open | Acceptance outstanding |
+| Range selection | Open | Acceptance outstanding |
+| Multi-select | Partial | Clip group selection for batch duplication/deletion |
+| Undo and redo | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Copy and paste | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Drag and drop | Partial | VideoStudio / VideoMedia |
+| Clip replacement | Implemented | VideoStudio source replacement |
+| Clip grouping | Open | Acceptance outstanding |
+| Nested sequences where feasible | Open | Acceptance outstanding |
+| Waveform display | Implemented | AudioWaveform decoded PCM |
+| Thumbnail strips | Open | Acceptance outstanding |
+| Audio peak meters | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Trim start | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Trim end | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Split | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Cut | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Copy | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Paste | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Duplicate | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Delete | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Merge or combine where supported | Partial | VideoStudio / VideoMedia |
+| Reverse | Open | Acceptance outstanding |
+| Freeze frame | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Speed | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Speed ramp | Open | Acceptance outstanding |
+| Duration | Implemented | StudioExportWorker / ExportQueue / MotionGif |
+| Volume | Open | Acceptance outstanding |
+| Fade in | Open | Acceptance outstanding |
+| Fade out | Open | Acceptance outstanding |
+| Mute | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Crop | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Rotate | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Flip horizontal | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Flip vertical | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Position | Open | Acceptance outstanding |
+| Scale | Open | Acceptance outstanding |
+| Anchor point | Open | Acceptance outstanding |
+| Opacity | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
+| Blend mode | Open | Acceptance outstanding |
+| Stabilisation | Open | Acceptance outstanding |
+| Perspective adjustment | Open | Acceptance outstanding |
+| Background removal | Open | Acceptance outstanding |
+| Mask | Open | Acceptance outstanding |
+| Chroma key | Open | Acceptance outstanding |
+| Replace media | Open | Acceptance outstanding |
+| Detach audio | Open | Acceptance outstanding |
+| Extract frame | Partial | VideoStudio / VideoMedia |
+| Replace background | Open | Acceptance outstanding |
+| 0.1x to 10x speed where technically supported | Open | Acceptance outstanding |
+| Smooth speed curves | Open | Acceptance outstanding |
+| Custom speed-ramp graph | Open | Constant clip speed is implemented |
+| Preset speed curves | Open | Acceptance outstanding |
+| Reverse playback/export | Open | Acceptance outstanding |
+| Freeze-frame duration | Implemented | VideoStudio still duration |
+| Time remapping | Open | Acceptance outstanding |
+| Optical-flow interpolation where available | Open | Acceptance outstanding |
+| Frame blending | Open | Acceptance outstanding |
+| Slow motion | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Fast motion | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Beat-synchronised clip timing | Open | Acceptance outstanding |
+| Basic | Open | Acceptance outstanding |
+| Fade | Open | Acceptance outstanding |
+| Dissolve | Open | Acceptance outstanding |
+| Wipe | Open | Acceptance outstanding |
+| Slide | Open | Acceptance outstanding |
+| Zoom | Open | Acceptance outstanding |
+| Spin | Open | Acceptance outstanding |
+| Blur | Open | Acceptance outstanding |
+| Glitch | Open | Acceptance outstanding |
+| Distortion | Open | Acceptance outstanding |
+| Light leak | Open | Acceptance outstanding |
+| Flash | Open | Acceptance outstanding |
+| Film | Open | Acceptance outstanding |
+| Camera movement | Open | Acceptance outstanding |
+| 3D-style transitions | Open | Acceptance outstanding |
+| Shape transitions | Open | Acceptance outstanding |
+| Mask transitions | Open | Acceptance outstanding |
+| Custom transitions | Open | Acceptance outstanding |
+| Drag transitions between clips | Open | Acceptance outstanding |
+| Adjust transition duration | Open | Acceptance outstanding |
+| Preview transitions | Open | Acceptance outstanding |
+| Reverse supported transitions | Open | Acceptance outstanding |
+| Set transition direction | Open | Acceptance outstanding |
+| Configure easing | Open | Acceptance outstanding |
+| Save favourites | Open | Acceptance outstanding |
+| Create reusable transition presets | Open | Acceptance outstanding |
+
+## 6. Professional Video Effects And Compositing
+
+| Requested capability | Status | Implementation area |
+| --- | --- | --- |
+| Gaussian blur | Open | Acceptance outstanding |
+| Motion blur | Open | Acceptance outstanding |
+| Radial blur | Open | Acceptance outstanding |
+| Directional blur | Open | Acceptance outstanding |
+| Zoom blur | Open | Acceptance outstanding |
+| Glow | Open | Acceptance outstanding |
+| Bloom | Open | Acceptance outstanding |
+| Lens flare | Open | Acceptance outstanding |
+| Light rays | Open | Acceptance outstanding |
+| Light leaks | Open | Acceptance outstanding |
+| Lens distortion | Open | Acceptance outstanding |
+| Chromatic aberration | Open | Acceptance outstanding |
+| RGB split | Open | Acceptance outstanding |
+| Glitch | Open | Acceptance outstanding |
+| VHS | Open | Acceptance outstanding |
+| Film grain | Open | Acceptance outstanding |
+| Noise | Open | Acceptance outstanding |
+| Sharpen | Open | Acceptance outstanding |
+| Vignette | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Pixelation | Open | Acceptance outstanding |
+| Mosaic | Open | Acceptance outstanding |
+| Halftone | Open | Acceptance outstanding |
+| Edge detection | Open | Acceptance outstanding |
+| Cartoon | Open | Acceptance outstanding |
+| Sketch | Open | Acceptance outstanding |
+| Emboss | Open | Acceptance outstanding |
+| Posterisation | Open | Acceptance outstanding |
+| Ripple | Open | Acceptance outstanding |
+| Wave distortion | Open | Acceptance outstanding |
+| Displacement | Open | Acceptance outstanding |
+| Warp | Open | Acceptance outstanding |
+| Mirror | Open | Acceptance outstanding |
+| Kaleidoscope | Open | Acceptance outstanding |
+| Old film | Open | Acceptance outstanding |
+| Dust and scratches | Open | Acceptance outstanding |
+| Rain | Open | Acceptance outstanding |
+| Snow | Open | Acceptance outstanding |
+| Fog | Open | Acceptance outstanding |
+| Smoke | Open | Acceptance outstanding |
+| Fire-style overlays | Open | Acceptance outstanding |
+| Sparkles | Open | Acceptance outstanding |
+| Particle effects | Open | Acceptance outstanding |
+| Confetti | Open | Acceptance outstanding |
+| Bokeh | Open | Acceptance outstanding |
+| Star effects | Open | Acceptance outstanding |
+| Heart effects | Open | Acceptance outstanding |
+| Soft glow | Open | Acceptance outstanding |
+| Cinematic glow | Open | Acceptance outstanding |
+| Neon glow | Open | Acceptance outstanding |
+| Spotlight | Open | Acceptance outstanding |
+| Studio lighting | Open | Acceptance outstanding |
+| Golden-hour lighting | Open | Acceptance outstanding |
+| Sunset light | Open | Acceptance outstanding |
+| Blue-hour lighting | Open | Acceptance outstanding |
+| Light beams | Open | Acceptance outstanding |
+| God rays | Open | Acceptance outstanding |
+| Lens flare | Open | Acceptance outstanding |
+| Light streaks | Open | Acceptance outstanding |
+| Light sweep | Open | Acceptance outstanding |
+| Light leak | Open | Acceptance outstanding |
+| Flash | Open | Acceptance outstanding |
+| Backlight | Open | Acceptance outstanding |
+| Rim lighting | Open | Acceptance outstanding |
+| Volumetric lighting where supported | Open | Acceptance outstanding |
+| Animated light overlays | Open | Acceptance outstanding |
+| Normal | Open | Acceptance outstanding |
+| Multiply | Partial | Android photo layer compositor |
+| Screen | Partial | Android photo layer compositor |
+| Overlay | Partial | Android photo layer compositor |
+| Soft light | Partial | Android photo layer compositor |
+| Hard light | Partial | Android photo layer compositor |
+| Add | Partial | Android photo layer compositor |
+| Difference | Partial | Android photo layer compositor |
+| Darken | Partial | Android photo layer compositor |
+| Lighten | Partial | Android photo layer compositor |
+| Colour | Partial | Android photo layer compositor |
+| Saturation | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Hue | Partial | Android photo layer compositor |
+| Luminosity | Partial | Android photo layer compositor |
+
+## 7. Professional Colour Grading
+
+| Requested capability | Status | Implementation area |
+| --- | --- | --- |
+| Exposure | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Brightness | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Contrast | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Highlights | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Shadows | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Whites | Open | Acceptance outstanding |
+| Blacks | Open | Acceptance outstanding |
+| Saturation | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Vibrance | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Temperature | Open | Acceptance outstanding |
+| Tint | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Gamma | Open | Acceptance outstanding |
+| Gain | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
+| Offset | Open | Acceptance outstanding |
+| Sharpness | Open | Acceptance outstanding |
+| Clarity | Open | Acceptance outstanding |
+| Texture | Open | Acceptance outstanding |
+| Dehaze | Open | Acceptance outstanding |
+| Fade | Open | Acceptance outstanding |
+| Vignette | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Grain | Open | Acceptance outstanding |
+| RGB curves | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Master curve | Open | Acceptance outstanding |
+| Red, green and blue curves | Open | Acceptance outstanding |
+| Hue versus hue | Open | Acceptance outstanding |
+| Hue versus saturation | Open | Acceptance outstanding |
+| Hue versus luminance | Open | Acceptance outstanding |
+| Luminance versus saturation | Open | Acceptance outstanding |
+| Colour wheels | Open | Acceptance outstanding |
+| Lift | Open | Acceptance outstanding |
+| Gamma | Open | Acceptance outstanding |
+| Gain | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
+| Offset | Open | Acceptance outstanding |
+| Shadows, midtones and highlights grading | Open | Acceptance outstanding |
+| Split toning | Open | Acceptance outstanding |
+| Selective colour | Open | Acceptance outstanding |
+| HSL controls | Open | Acceptance outstanding |
+| LUT import and application | Implemented | PhotoLut imports .cube files; video LUT support is outstanding |
+| 3D LUT support where supported | Open | Acceptance outstanding |
+| Before/after comparison | Implemented | PhotoMonitor original comparison |
+| Reference stills | Open | Acceptance outstanding |
+| Colour presets | Partial | PhotoLayers / PhotoMedia |
+| Reset individual controls | Open | Acceptance outstanding |
+
+## 8. Animation And Motion Graphics
+
+| Requested capability | Status | Implementation area |
+| --- | --- | --- |
+| Position X/Y | Partial | VideoMotionPanel / MotionStudio |
+| Scale X/Y | Partial | VideoMotionPanel / MotionStudio |
+| Rotation | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
+| Opacity | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
+| Anchor point | Open | Acceptance outstanding |
+| Crop | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Volume | Open | Acceptance outstanding |
+| Blur | Open | Acceptance outstanding |
+| Colour | Partial | Android photo layer compositor |
+| Effect intensity | Open | Acceptance outstanding |
+| Mask position | Open | Acceptance outstanding |
+| Text properties | Open | Acceptance outstanding |
+| Transform properties | Partial | VideoMotionPanel / MotionStudio |
+| Add keyframe | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
+| Delete keyframe | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
+| Duplicate keyframe | Open | Acceptance outstanding |
+| Move keyframe | Partial | VideoMotionPanel / MotionStudio |
+| Keyframe interpolation | Partial | VideoMotionPanel / MotionStudio |
+| Linear | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
+| Ease in | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
+| Ease out | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
+| Ease in/out | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
+| Cubic Bézier | Implemented | VideoMotionPanel custom easing |
+| Custom easing curve | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
+| Graph editor | Partial | VideoMotionPanel / MotionStudio |
+| Motion paths | Partial | VideoMotionPanel / MotionStudio |
+| Follow path | Open | Acceptance outstanding |
+| Loop | Partial | VideoMotionPanel / MotionStudio |
+| Ping-pong | Open | Acceptance outstanding |
+| Stagger | Open | Acceptance outstanding |
+| Parent/child transforms | Open | Acceptance outstanding |
+| Animated masks | Open | Acceptance outstanding |
+
+## 9. Text, Typography And Word Art Studio
+
+| Requested capability | Status | Implementation area |
+| --- | --- | --- |
+| Add text | Implemented | PhotoLayers / PhotoMedia / MotionStudio |
+| Multiple text layers | Implemented | PhotoLayers / PhotoMedia / MotionStudio |
+| Font selection | Partial | PhotoLayers / PhotoMedia |
+| Font import | Implemented | PhotoLayers / PhotoMedia / MotionStudio |
+| Font favourites | Open | Acceptance outstanding |
+| Font categories | Open | Acceptance outstanding |
+| Font preview | Open | Acceptance outstanding |
+| Font size | Partial | PhotoLayers / PhotoMedia |
+| Font weight | Partial | PhotoLayers / PhotoMedia |
+| Italic | Implemented | PhotoLayers / PhotoMedia / MotionStudio |
+| Underline | Open | Acceptance outstanding |
+| Strikethrough | Open | Acceptance outstanding |
+| Letter spacing | Partial | PhotoLayers / PhotoMedia |
+| Line spacing | Partial | PhotoLayers / PhotoMedia |
+| Alignment | Open | Acceptance outstanding |
+| Paragraph spacing | Open | Acceptance outstanding |
+| Text direction | Open | Acceptance outstanding |
+| Text colour | Partial | PhotoLayers / PhotoMedia |
+| Gradient text | Implemented | PhotoLayers / PhotoMedia / MotionStudio |
+| Text stroke | Implemented | PhotoLayers / PhotoMedia / MotionStudio |
+| Text shadow | Implemented | PhotoLayers / PhotoMedia / MotionStudio |
+| Background | Open | Acceptance outstanding |
+| Highlight | Open | Acceptance outstanding |
+| Outline | Partial | PhotoLayers / PhotoMedia |
+| Glow | Open | Acceptance outstanding |
+| Blur | Open | Acceptance outstanding |
+| 3D-style text | Open | Acceptance outstanding |
+| Curved text | Open | Acceptance outstanding |
+| Circular text | Open | Acceptance outstanding |
+| Vertical text | Open | Acceptance outstanding |
+| Text on path | Open | Acceptance outstanding |
+| Text wrapping | Open | Acceptance outstanding |
+| Text boxes | Open | Acceptance outstanding |
+| Word art | Open | Acceptance outstanding |
+| Decorative typography | Open | Acceptance outstanding |
+| Text presets | Open | Acceptance outstanding |
+| Text templates | Open | Acceptance outstanding |
+| Multi-line editing | Implemented | PhotoLayers / PhotoMedia / MotionStudio |
+| Fade | Open | Acceptance outstanding |
+| Slide | Open | Acceptance outstanding |
+| Zoom | Open | Acceptance outstanding |
+| Bounce | Open | Acceptance outstanding |
+| Typewriter | Open | Acceptance outstanding |
+| Pop | Open | Acceptance outstanding |
+| Blur reveal | Open | Acceptance outstanding |
+| Word-by-word | Open | Acceptance outstanding |
+| Character-by-character | Open | Acceptance outstanding |
+| Karaoke | Open | Acceptance outstanding |
+| Wipe | Open | Acceptance outstanding |
+| Tracking animation | Open | Acceptance outstanding |
+| Scale animation | Open | Acceptance outstanding |
+| Rotation | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
+| Neon flicker | Open | Acceptance outstanding |
+| Glitch | Open | Acceptance outstanding |
+| Wave | Open | Acceptance outstanding |
+| Elastic | Open | Acceptance outstanding |
+| Custom keyframe animation | Open | Acceptance outstanding |
+
+## 10. Stickers, Emojis, Gifs And Asset Library
+
+| Requested capability | Status | Implementation area |
+| --- | --- | --- |
+| Emojis | Implemented | AssetCatalog / CaptureActions / LibraryScreen |
+| Animated stickers | Open | Acceptance outstanding |
+| GIFs | Open | Acceptance outstanding |
+| Shapes | Implemented | PhotoLayers / PhotoMedia / MotionStudio |
+| Arrows | Open | Acceptance outstanding |
+| Frames | Open | Acceptance outstanding |
+| Borders | Open | Acceptance outstanding |
+| Speech bubbles | Open | Acceptance outstanding |
+| Decorative objects | Open | Acceptance outstanding |
+| Social-media elements | Open | Acceptance outstanding |
+| Light overlays | Open | Acceptance outstanding |
+| Particles | Open | Acceptance outstanding |
+| Backgrounds | Open | Acceptance outstanding |
+| Animated backgrounds | Partial | VideoMotionPanel / MotionStudio |
+| Icons | Open | Acceptance outstanding |
+| Doodles | Open | Acceptance outstanding |
+| Handwriting elements | Open | Acceptance outstanding |
+| Seasonal assets | Open | Acceptance outstanding |
+| Celebration effects | Open | Acceptance outstanding |
+| Search | Implemented | AssetCatalog / CaptureActions / LibraryScreen |
+| Categories | Implemented | AssetCatalog / CaptureActions / LibraryScreen |
+| Recent | Open | Acceptance outstanding |
+| Favourites | Implemented | AssetCatalog / CaptureActions / LibraryScreen |
+| Download | Open | Acceptance outstanding |
+| Import local assets | Implemented | AssetCatalog / CaptureActions / LibraryScreen |
+| Resize | Partial | PhotoLayers / PhotoMedia |
+| Rotate | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Flip | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Crop | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Opacity | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
+| Animation | Open | Acceptance outstanding |
+| Position | Open | Acceptance outstanding |
+| Layer ordering | Implemented | PhotoLayers, MotionStudio and VideoStudio overlays |
+| Blend mode | Open | Acceptance outstanding |
+
+## 11. Picture-In-Picture And Multilayer Design
+
+| Requested capability | Status | Implementation area |
+| --- | --- | --- |
+| Video over video | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Image over video | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Image over image | Open | Acceptance outstanding |
+| Multiple simultaneous overlays | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Picture-in-picture presets | Open | Acceptance outstanding |
+| Split-screen layouts | Open | Acceptance outstanding |
+| Custom masks | Open | Acceptance outstanding |
+| Rounded corners | Open | Acceptance outstanding |
+| Borders | Open | Acceptance outstanding |
+| Drop shadows | Open | Acceptance outstanding |
+| Background blur | Open | Acceptance outstanding |
+| Chroma key | Open | Acceptance outstanding |
+| Green screen | Open | Acceptance outstanding |
+| Blue screen | Open | Acceptance outstanding |
+| Alpha transparency | Open | Acceptance outstanding |
+| Custom crop | Open | Acceptance outstanding |
+| Layer alignment | Open | Acceptance outstanding |
+| Snap guides | Open | Acceptance outstanding |
+| Position presets | Open | Acceptance outstanding |
+| Overlay animations | Open | Acceptance outstanding |
+
+## 12. Professional Photo Editor
+
+| Requested capability | Status | Implementation area |
+| --- | --- | --- |
+| Crop | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Rotate | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Flip | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Perspective correction | Open | Acceptance outstanding |
+| Straighten | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Resize | Partial | PhotoLayers / PhotoMedia |
+| Canvas resize | Open | Acceptance outstanding |
+| Aspect ratio | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Background colour | Open | Acceptance outstanding |
+| Border | Open | Acceptance outstanding |
+| Frames | Open | Acceptance outstanding |
+| Image composition | Open | Acceptance outstanding |
+| Layer management | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Undo/redo | Open | Acceptance outstanding |
+| Non-destructive adjustments | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Exposure | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Brightness | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Contrast | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Highlights | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Shadows | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Whites | Open | Acceptance outstanding |
+| Blacks | Open | Acceptance outstanding |
+| Temperature | Open | Acceptance outstanding |
+| Tint | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Saturation | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Vibrance | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Clarity | Open | Acceptance outstanding |
+| Texture | Open | Acceptance outstanding |
+| Dehaze | Open | Acceptance outstanding |
+| Sharpness | Open | Acceptance outstanding |
+| Noise reduction | Open | Acceptance outstanding |
+| Grain | Open | Acceptance outstanding |
+| Vignette | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| RGB curves | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| HSL | Open | Acceptance outstanding |
+| Colour wheels | Open | Acceptance outstanding |
+| LUTs | Open | Acceptance outstanding |
+| Selective colour | Open | Acceptance outstanding |
+| Healing brush | Open | Acceptance outstanding |
+| Clone stamp | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Spot removal | Open | Acceptance outstanding |
+| Blemish correction | Open | Acceptance outstanding |
+| Red-eye removal | Open | Acceptance outstanding |
+| Skin smoothing | Open | Acceptance outstanding |
+| Teeth whitening | Open | Acceptance outstanding |
+| Eye enhancement | Open | Acceptance outstanding |
+| Portrait enhancement | Open | Acceptance outstanding |
+| Selective blur | Open | Acceptance outstanding |
+| Background blur | Open | Acceptance outstanding |
+| Object removal | Open | Acceptance outstanding |
+| Object selection | Open | Acceptance outstanding |
+| Background removal | Open | Acceptance outstanding |
+| Background replacement | Open | Acceptance outstanding |
+| Layers | Open | Acceptance outstanding |
+| Masks | Open | Acceptance outstanding |
+| Brush tools | Partial | PhotoLayers / PhotoMedia |
+| Eraser | Open | Acceptance outstanding |
+| Gradient | Open | Acceptance outstanding |
+| Shapes | Implemented | PhotoLayers / PhotoMedia / MotionStudio |
+| Text | Implemented | PhotoLayers / PhotoMedia / MotionStudio |
+| Stickers | Open | Acceptance outstanding |
+| Collage | Open | Acceptance outstanding |
+| Blend modes | Partial | PhotoLayers / PhotoMedia |
+| Clipping masks | Open | Acceptance outstanding |
+| Selective adjustments | Partial | PhotoLayers / PhotoMedia |
+| RAW development where supported | Open | Acceptance outstanding |
+| High-bit-depth editing where supported | Open | Acceptance outstanding |
+| PSD import/export only when technically and legally supported | Open | Acceptance outstanding |
+
+## 13. Ai Creative Studio
+
+| Requested capability | Status | Implementation area |
+| --- | --- | --- |
+| Describe an image | Partial | Cloud / AI gateway |
+| Select style | Partial | Cloud / AI gateway |
+| Select aspect ratio | Partial | Cloud / AI gateway |
+| Select resolution | Open | Acceptance outstanding |
+| Select number of variations | Open | Acceptance outstanding |
+| Configure negative prompts where supported | Open | Acceptance outstanding |
+| Generate images | Partial | Cloud / AI gateway |
+| Review results | Open | Acceptance outstanding |
+| Regenerate | Partial | Cloud / AI gateway |
+| Edit generated images | Partial | Cloud / AI gateway |
+| Send images directly into the photo/video editor | Open | Acceptance outstanding |
+| Photorealistic | Open | Acceptance outstanding |
+| Cinematic | Open | Acceptance outstanding |
+| Fantasy | Open | Acceptance outstanding |
+| Anime | Open | Acceptance outstanding |
+| Illustration | Open | Acceptance outstanding |
+| 3D render | Open | Acceptance outstanding |
+| Product photography | Open | Acceptance outstanding |
+| Portrait | Open | Acceptance outstanding |
+| Architecture | Open | Acceptance outstanding |
+| Landscape | Open | Acceptance outstanding |
+| Social-media design | Open | Acceptance outstanding |
+| Poster | Open | Acceptance outstanding |
+| Logo concepts | Open | Acceptance outstanding |
+| Backgrounds | Open | Acceptance outstanding |
+| Abstract artwork | Open | Acceptance outstanding |
+| Text-guided editing | Partial | Cloud / AI gateway |
+| Background replacement | Open | Acceptance outstanding |
+| Object removal | Open | Acceptance outstanding |
+| Object replacement | Open | Acceptance outstanding |
+| Generative expansion | Open | Acceptance outstanding |
+| Image restoration | Open | Acceptance outstanding |
+| Old-photo restoration | Open | Acceptance outstanding |
+| Colourisation | Open | Acceptance outstanding |
+| Upscaling | Open | Acceptance outstanding |
+| Denoising | Open | Acceptance outstanding |
+| Portrait enhancement | Open | Acceptance outstanding |
+| Product-background generation | Open | Acceptance outstanding |
+| Style transformation | Open | Acceptance outstanding |
+| Smart cropping | Open | Acceptance outstanding |
+| Text-to-video | Partial | Cloud / AI gateway |
+| Image-to-video | Partial | Cloud / AI gateway |
+| Video extension | Open | Acceptance outstanding |
+| Video restyling | Open | Acceptance outstanding |
+| Cinematic camera movement | Open | Acceptance outstanding |
+| Scene generation | Open | Acceptance outstanding |
+| Animated backgrounds | Partial | VideoMotionPanel / MotionStudio |
+| Short creative clips | Open | Acceptance outstanding |
+| AI transitions where supported | Open | Acceptance outstanding |
+| Make this video cinematic | Open | Acceptance outstanding |
+| Create a professional birthday video | Open | Acceptance outstanding |
+| Remove the background | Open | Acceptance outstanding |
+| Add warm golden-hour lighting | Open | Acceptance outstanding |
+| Create a slow-motion sequence | Open | Acceptance outstanding |
+| Make the video brighter | Open | Acceptance outstanding |
+| Add animated title text | Open | Acceptance outstanding |
+| Generate subtitles | Partial | Manual timeline captions and SRT interchange |
+| Sync cuts to music | Open | Acceptance outstanding |
+| Create a 30-second social-media version | Open | Acceptance outstanding |
+| Improve the photo | Open | Acceptance outstanding |
+| Make this product photo look professional | Open | Acceptance outstanding |
+| Speech-to-text | Open | Acceptance outstanding |
+| Automatic subtitles | Open | Acceptance outstanding |
+| Translation | Open | Acceptance outstanding |
+| Voiceover generation | Partial | Cloud / AI gateway |
+| Text-to-speech | Implemented | Narration uses an installed offline Android voice |
+| Audio cleanup | Open | Acceptance outstanding |
+| Noise reduction | Open | Acceptance outstanding |
+| Voice enhancement | Open | Acceptance outstanding |
+| Silence detection | Open | Acceptance outstanding |
+| Speaker detection where supported | Open | Acceptance outstanding |
+| Audio transcription | Open | Automatic audio-to-caption alignment remains open |
+| Subtitle translation | Open | Acceptance outstanding |
+| Beat detection | Open | Acceptance outstanding |
+| Music matching | Open | Acceptance outstanding |
+| Sound-effect suggestions | Open | Acceptance outstanding |
+
+## 14. Audio Studio
+
+| Requested capability | Status | Implementation area |
+| --- | --- | --- |
+| Import music | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
+| Import sound effects | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
+| Record voiceover | Implemented | Voiceover with runtime microphone permission |
+| Multiple audio tracks | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
+| Trim | Open | Acceptance outstanding |
+| Split | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Merge | Open | Acceptance outstanding |
+| Volume automation | Open | Acceptance outstanding |
+| Fade in/out | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
+| Audio waveform | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
+| Mute | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Solo | Open | Acceptance outstanding |
+| Pan | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
+| Gain | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
+| Equaliser | Partial | AudioChannelStrip bass and treble |
+| Compressor | Implemented | AudioChannelStrip linked peak compressor |
+| Limiter | Implemented | AudioChannelStrip peak ceiling |
+| Reverb | Open | Acceptance outstanding |
+| Echo | Implemented | AudioChannelStrip feedback delay |
+| Delay | Implemented | AudioChannelStrip sample delay |
+| Noise reduction | Open | Acceptance outstanding |
+| Voice enhancement | Open | Acceptance outstanding |
+| Pitch adjustment | Open | Acceptance outstanding |
+| Speed adjustment | Open | Acceptance outstanding |
+| Ducking | Open | Acceptance outstanding |
+| Beat markers | Open | Acceptance outstanding |
+| Beat synchronisation | Open | Acceptance outstanding |
+| Audio extraction | Open | Acceptance outstanding |
+| Audio replacement | Open | Acceptance outstanding |
+| Audio mixing | Implemented | Voiceover / AudioWaveform / TrackEnvelope / VideoMedia |
+
+## 15. Professional Ui, Buttons, Sliders And Controls
+
+| Requested capability | Status | Implementation area |
+| --- | --- | --- |
+| Primary action buttons | Open | Acceptance outstanding |
+| Secondary buttons | Open | Acceptance outstanding |
+| Icon buttons | Open | Acceptance outstanding |
+| Tool buttons | Open | Acceptance outstanding |
+| Segmented controls | Open | Acceptance outstanding |
+| Toggle buttons | Open | Acceptance outstanding |
+| Expandable tool groups | Open | Acceptance outstanding |
+| Contextual clip actions | Open | Acceptance outstanding |
+| Floating action buttons | Open | Acceptance outstanding |
+| Long-press actions | Open | Acceptance outstanding |
+| Destructive action buttons | Open | Acceptance outstanding |
+| Disabled and loading states | Open | Acceptance outstanding |
+| Clear icon | Open | Acceptance outstanding |
+| Understandable label | Open | Acceptance outstanding |
+| Consistent size | Open | Acceptance outstanding |
+| Press feedback | Open | Acceptance outstanding |
+| Correct selected state | Open | Acceptance outstanding |
+| Accessible touch target | Open | Acceptance outstanding |
+| Useful tooltip or contextual help | Open | Acceptance outstanding |
+| Keyboard/accessibility support where appropriate | Open | Acceptance outstanding |
+| Exposure | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Contrast | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Saturation | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Temperature | Open | Acceptance outstanding |
+| Tint | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| Opacity | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
+| Volume | Open | Acceptance outstanding |
+| Speed | Implemented | VideoStudio / VideoMedia / VideoDock |
+| Blur | Open | Acceptance outstanding |
+| Glow | Open | Acceptance outstanding |
+| Sharpness | Open | Acceptance outstanding |
+| Effect intensity | Open | Acceptance outstanding |
+| Transform values | Open | Acceptance outstanding |
+| Accurate numeric readout | Open | Acceptance outstanding |
+| Minimum and maximum | Open | Acceptance outstanding |
+| Fine adjustment | Open | Acceptance outstanding |
+| Reset action | Open | Acceptance outstanding |
+| Double-tap reset where appropriate | Open | Acceptance outstanding |
+| Haptic feedback where appropriate | Open | Acceptance outstanding |
+| Touch precision | Open | Acceptance outstanding |
+| Drag responsiveness | Open | Acceptance outstanding |
+| Snap points for relevant values | Open | Acceptance outstanding |
+| Keyboard entry for precise values | Open | Acceptance outstanding |
+| Consistent visual states | Open | Acceptance outstanding |
+| Colour wheel | Open | Acceptance outstanding |
+| Colour picker | Implemented | Motion and photo color picker |
+| Eyedropper where supported | Open | Acceptance outstanding |
+| HEX input | Implemented | Motion and photo color picker |
+| RGB input | Implemented | Motion and photo color picker |
+| HSL input | Open | Acceptance outstanding |
+| Alpha control | Implemented | Motion and photo color picker |
+| Gradient editor | Open | Acceptance outstanding |
+| Colour presets | Partial | PhotoLayers / PhotoMedia |
+| Before/after preview | Open | Acceptance outstanding |
+| Drag-to-move | Open | Acceptance outstanding |
+| Edge-to-trim | Implemented | VideoDock trim handles |
+| Pinch-to-zoom | Open | Acceptance outstanding |
+| Two-finger timeline navigation | Open | Acceptance outstanding |
+| Accurate snapping | Open | Acceptance outstanding |
+| Frame-level precision | Open | Acceptance outstanding |
+| Clear selection indicators | Open | Acceptance outstanding |
+| Contextual action menus | Open | Acceptance outstanding |
+| Long-press menus | Open | Acceptance outstanding |
+| Multi-select operations | Open | Acceptance outstanding |
+| Undo/redo feedback | Partial | Undo/redo actions in each workspace |
+
+## 16. Professional Export Engine
+
+| Requested capability | Status | Implementation area |
+| --- | --- | --- |
+| MP4 | Implemented | StudioExportWorker / ExportQueue / MotionGif |
+| MOV where supported | Open | Acceptance outstanding |
+| GIF | Implemented | StudioExportWorker / ExportQueue / MotionGif |
+| Other formats only when the device pipeline and codec support them | Open | Acceptance outstanding |
+| H.264 | Open | Acceptance outstanding |
+| H.265/HEVC where supported | Partial | VideoOutputPanel / StudioExportWorker |
+| AV1 where supported | Partial | VideoOutputPanel / StudioExportWorker |
+| AAC audio | Open | Acceptance outstanding |
+| Other supported audio codecs | Open | Acceptance outstanding |
+| 480p | Partial | VideoOutputPanel / StudioExportWorker |
+| 720p | Partial | VideoOutputPanel / StudioExportWorker |
+| 1080p | Partial | VideoOutputPanel / StudioExportWorker |
+| 1440p | Partial | VideoOutputPanel / StudioExportWorker |
+| 4K | Partial | VideoOutputPanel / StudioExportWorker |
+| Original resolution | Partial | Video source dimension profile; photo long-edge limit applies |
+| 24 fps | Open | Acceptance outstanding |
+| 25 fps | Open | Acceptance outstanding |
+| 30 fps | Open | Acceptance outstanding |
+| 50 fps | Open | Acceptance outstanding |
+| 60 fps | Open | Acceptance outstanding |
+| Source frame rate | Partial | VideoOutputPanel / StudioExportWorker |
+| Low | Open | Acceptance outstanding |
+| Medium | Open | Acceptance outstanding |
+| High | Open | Acceptance outstanding |
+| Custom bitrate | Partial | VideoOutputPanel / StudioExportWorker |
+| Quality presets | Open | Acceptance outstanding |
+| Audio bitrate | Open | Acceptance outstanding |
+| Audio sample rate | Open | Acceptance outstanding |
+| Aspect ratio | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
+| File size estimate | Open | Acceptance outstanding |
+| Export destination | Open | Acceptance outstanding |
+| Filename | Open | Acceptance outstanding |
+| Watermark setting | Open | Acceptance outstanding |
+| Metadata handling | Open | Acceptance outstanding |
+| Hardware/software encoder selection | Partial | VideoOutputPanel / StudioExportWorker |
+| Export progress | Partial | VideoOutputPanel / StudioExportWorker |
+| Cancel | Open | Acceptance outstanding |
+| Pause/resume where supported | Open | Acceptance outstanding |
+| Background export | Implemented | StudioExportWorker foreground WorkManager job |
+| Export queue | Implemented | ExportQueue and StudioExportWorker |
+| Retry after failure | Implemented | StudioExportWorker / ExportQueue / MotionGif |
+| Share after export | Open | Acceptance outstanding |
+| JPEG | Implemented | StudioExportWorker / ExportQueue / MotionGif |
+| PNG | Implemented | StudioExportWorker / ExportQueue / MotionGif |
+| WebP | Implemented | StudioExportWorker / ExportQueue / MotionGif |
+| AVIF where supported | Open | Acceptance outstanding |
+| Other formats only when supported | Open | Acceptance outstanding |
+| Original quality | Open | Acceptance outstanding |
+| Custom dimensions | Open | Acceptance outstanding |
+| Compression control | Open | Acceptance outstanding |
+| Metadata handling | Open | Acceptance outstanding |
+| Transparency where supported | Open | Acceptance outstanding |
+| Batch export | Partial | VideoOutputPanel / StudioExportWorker |
+| Frame rate | Partial | VideoOutputPanel / StudioExportWorker |
+| Duration | Implemented | StudioExportWorker / ExportQueue / MotionGif |
+| Dimensions | Open | Acceptance outstanding |
+| Looping | Implemented | StudioExportWorker / ExportQueue / MotionGif |
+| Compression | Open | Acceptance outstanding |
+| Colour optimisation | Open | Acceptance outstanding |
+
+## 17. Project Recovery And Cloud Sync
+
+| Requested capability | Status | Implementation area |
+| --- | --- | --- |
+| Automatic project saving | Implemented | StudioModel / Projects / CloudProjects |
+| Periodic autosave | Open | Acceptance outstanding |
+| Crash recovery | Implemented | StudioModel / Projects / CloudProjects |
+| Project version history | Implemented | StudioModel / Projects / CloudProjects |
+| Undo history persistence where practical | Open | Acceptance outstanding |
+| Recovery after app restart | Implemented | StudioModel / Projects / CloudProjects |
+| Recovery after unexpected shutdown | Open | Acceptance outstanding |
+| Media relinking | Open | Acceptance outstanding |
+| Local backup | Partial | Twelve recoverable revisions on this device |
+| Cloud backup | Partial | Cloud / AI gateway |
+| Sync status | Implemented | StudioModel / Projects / CloudProjects |
+| Conflict detection | Implemented | StudioModel / Projects / CloudProjects |
+| Version comparison | Open | Acceptance outstanding |
+| Duplicate project | Implemented | StudioModel / Projects / CloudProjects |
+| Restore earlier version | Implemented | StudioModel / Projects / CloudProjects |
+
+## 18. Supabase Backend And Security
+
+| Requested capability | Status | Implementation area |
+| --- | --- | --- |
+| Authentication | Open | Acceptance outstanding |
+| Profiles | Open | Acceptance outstanding |
+| Project metadata | Open | Acceptance outstanding |
+| Project versions | Open | Acceptance outstanding |
+| Asset metadata | Open | Acceptance outstanding |
+| Cloud storage | Open | Acceptance outstanding |
+| AI job tracking | Open | Acceptance outstanding |
+| Usage accounting | Open | Acceptance outstanding |
+| Feature flags | Open | Acceptance outstanding |
+| Entitlements | Open | Acceptance outstanding |
+| Notifications | Open | Acceptance outstanding |
+| Support | Open | Acceptance outstanding |
+| Audit records | Open | Acceptance outstanding |
+| profiles | Open | Acceptance outstanding |
+| projects | Open | Acceptance outstanding |
+| project_versions | Open | Acceptance outstanding |
+| assets | Open | Acceptance outstanding |
+| media_files | Open | Acceptance outstanding |
+| exports | Open | Acceptance outstanding |
+| ai_jobs | Open | Acceptance outstanding |
+| ai_usage | Open | Acceptance outstanding |
+| ai_provider_config | Open | Acceptance outstanding |
+| entitlements | Open | Acceptance outstanding |
+| plans | Open | Acceptance outstanding |
+| subscriptions | Open | Acceptance outstanding |
+| feature_flags | Open | Acceptance outstanding |
+| templates | Open | Acceptance outstanding |
+| user_favorites | Open | Acceptance outstanding |
+| notifications | Open | Acceptance outstanding |
+| audit_events | Open | Acceptance outstanding |
+
+## 19. All Features Unlocked For Testing
+
+| Requested capability | Status | Implementation area |
+| --- | --- | --- |
+| Every user gets full professional access | Open | Acceptance outstanding |
+| All editor tools are enabled | Open | Acceptance outstanding |
+| No subscription paywalls | Open | Acceptance outstanding |
+| No payment gateway | Open | Acceptance outstanding |
+| No locked Pro buttons | Open | Acceptance outstanding |
+| No watermark restrictions | Open | Acceptance outstanding |
+| No artificial feature limitations | Open | Acceptance outstanding |
+| No subscription-required exports | Open | Acceptance outstanding |
+| ₹99/month | Open | Acceptance outstanding |
+| ₹199/6 months | Open | Acceptance outstanding |
+| ₹299/year | Open | Acceptance outstanding |
+
+## 20. Performance And Device Compatibility
+
+| Requested capability | Status | Implementation area |
+| --- | --- | --- |
+| Lazy media loading | Open | Acceptance outstanding |
+| Thumbnail caching | Open | Acceptance outstanding |
+| Proxy workflows | Partial | VideoStudio / VideoMedia |
+| Memory-aware rendering | Open | Acceptance outstanding |
+| GPU resource management | Open | Acceptance outstanding |
+| Background processing | Open | Acceptance outstanding |
+| Export queue | Implemented | ExportQueue and StudioExportWorker |
+| Cancellation | Open | Acceptance outstanding |
+| Thermal awareness | Open | Acceptance outstanding |
+| Low-memory handling | Open | Acceptance outstanding |
+| Resolution adaptation | Partial | VideoStudio / VideoMedia |
+| Crash-safe temporary files | Open | Acceptance outstanding |
+| Efficient bitmap management | Open | Acceptance outstanding |
+| Lifecycle-aware preview playback | Open | Acceptance outstanding |
+| Frame-drop monitoring | Open | Acceptance outstanding |

@@ -9,6 +9,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -24,6 +25,49 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class VideoControlsTest {
     @get:Rule val ui = createComposeRule()
+
+    @Test fun freezingASelectedFrameSupportsTypedDurationAndUndo() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val file = File.createTempFile("freeze-ui", ".mp4", context.cacheDir)
+        var cached: File? = null
+        try {
+            instrumentation.context.assets.open("timeline.mp4").use { input -> file.outputStream().use { input.copyTo(it) } }
+            val history = History(Project(title = "Freeze UI", clips = listOf(readClip(context, Uri.fromFile(file)))))
+            val state = mutableStateOf(history.current)
+            ui.setContent {
+                MaterialTheme { Surface(Modifier.fillMaxSize().systemBarsPadding()) {
+                    VideoStudio(state.value, history.canUndo, history.canRedo, Modifier.fillMaxWidth(),
+                        { state.value = history.commit(it) }, { state.value = history.undo() },
+                        { state.value = history.redo() }, {}, {}, {})
+                } }
+            }
+            fun action(label: String) = ui.onNode(hasText(label) and hasClickAction())
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            val tile = ui.onNodeWithTag("video-clip-0")
+            val before = tile.fetchSemanticsNode().boundsInRoot.width
+            tile.performTouchInput {
+                swipe(Offset(width * .1f, center.y), Offset(width * .55f, center.y), 350)
+            }
+            ui.runOnIdle { assertTrue("Left trim handle did not edit the source", state.value.clips.first().startMs > 0) }
+            action("Undo")
+            ui.onNodeWithTag("video-timeline").performTouchInput {
+                pinch(Offset(width * .4f, center.y), Offset(width * .2f, center.y),
+                    Offset(width * .6f, center.y), Offset(width * .8f, center.y))
+            }
+            assertTrue("Pinch did not zoom the timeline", tile.fetchSemanticsNode().boundsInRoot.width > before * 1.4f)
+            action("Freeze source frame")
+            ui.waitUntil(15000) { state.value.clips.any { it.imageMime == "image/png" } }
+            ui.runOnIdle { cached = File(requireNotNull(Uri.parse(state.value.clips.first { it.imageMime != null }.source).path)) }
+            ui.onNode(hasText("Still duration · seconds") and hasSetTextAction()).performScrollTo().performTextReplacement("1.25")
+            action("Set still duration")
+            ui.runOnIdle { assertEquals(1250L, state.value.clips.first { it.imageMime != null }.lengthMs) }
+            action("Undo")
+            ui.runOnIdle { assertEquals(2000L, state.value.clips.first { it.imageMime != null }.lengthMs) }
+            action("Undo")
+            ui.runOnIdle { assertEquals(1, state.value.clips.size); assertNull(state.value.clips.first().imageMime) }
+        } finally { cached?.delete(); file.delete() }
+    }
 
     @Test fun overlayOrderingVisibilityAndLockAreEditable() {
         val upper = VideoOverlay("upper", 500, name = "Upper")
@@ -123,6 +167,9 @@ class VideoControlsTest {
                 assertEquals("Fade", state.value.clips[0].titleAnimation)
                 assertEquals("Intro", state.value.clips[0].title)
                 assertEquals(90, state.value.clips[0].rotation)
+            }
+            ui.waitUntil(5000) {
+                runCatching { ui.onNodeWithTag("video-preview").assertIsDisplayed() }.isSuccess
             }
             ui.onNodeWithTag("video-preview").assertIsDisplayed()
             ui.onNodeWithTag("video-timeline").assertIsDisplayed()

@@ -66,7 +66,7 @@ class StudioExportWorker(context:Context,params:WorkerParameters):CoroutineWorke
 
     private fun exportNotification(title:String):ForegroundInfo {
         val channel="studio-render"
-        val notifications=applicationContext.getSystemService(NotificationManager::class.java)
+        val notifications=applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notifications.createNotificationChannel(NotificationChannel(channel,"Media exports",NotificationManager.IMPORTANCE_LOW))
         val cancel=WorkManager.getInstance(applicationContext).createCancelPendingIntent(id)
         val notification=NotificationCompat.Builder(applicationContext,channel)
@@ -106,10 +106,7 @@ class StudioExportWorker(context:Context,params:WorkerParameters):CoroutineWorke
                 uri=destination
                 requireNotNull(resolver.openOutputStream(destination,"wt")).buffered().use {out->
                     when {
-                        doc.motion!=null -> {
-                            val assets=doc.motion.layers.filter {it.source.isNotEmpty()}.associate {it.source to loadMotionMedia(applicationContext,it.source,it.kind)}
-                            writeMotionGif(doc.motion,15,true,out,assets)
-                        }
+                        doc.motion!=null -> writeProjectGif(applicationContext,doc.motion,15,true,out)
                         doc.photo!=null -> {
                             val source=decodePhoto(applicationContext,doc.photo,4096,export=true)
                             val bitmap=try {renderPhoto(source,doc.adjustments,applicationContext)} finally {source.recycle()}

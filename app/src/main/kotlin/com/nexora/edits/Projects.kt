@@ -19,6 +19,7 @@ internal data class AudioTrack(
     val startMs: Long = 0,
     val muted: Boolean = false, val solo: Boolean = false, val pan: Float = 0f,
     val endMs: Long = durationMs, val offsetMs: Long = 0L, val fadeInMs: Long=0L, val fadeOutMs: Long=0L,
+    val rack: com.nexora.editing.AudioRack=com.nexora.editing.AudioRack(),
 ) {
     init { require(durationMs > 0 && startMs in 0 until durationMs && volume in 0f..1f && pan in -1f..1f && endMs in (startMs+1)..durationMs && offsetMs>=0 && fadeInMs>=0 && fadeOutMs>=0) }
 }
@@ -103,7 +104,7 @@ internal class Projects(context: Context) {
             .put("audioTracks", JSONArray(project.audioTracks.map { track ->
                 JSONObject().put("source", track.source).put("title", track.title)
                     .put("duration", track.durationMs).put("volume", track.volume.toDouble()).put("start", track.startMs)
-                    .put("end",track.endMs).put("offset",track.offsetMs).put("fadeIn",track.fadeInMs).put("fadeOut",track.fadeOutMs)
+                    .put("rack",track.rack.encode()).put("end",track.endMs).put("offset",track.offsetMs).put("fadeIn",track.fadeInMs).put("fadeOut",track.fadeOutMs)
                     .put("muted",track.muted).put("solo",track.solo).put("pan",track.pan.toDouble())
             }))
             .put("clips", JSONArray(project.clips.map { clip ->
@@ -213,7 +214,7 @@ internal class Projects(context: Context) {
                 List(tracks.length()) { index ->
                     val track = tracks.getJSONObject(index)
                     AudioTrack(track.getString("source"), track.getString("title"), track.getLong("duration"),
-                        track.getDouble("volume").toFloat(), track.getLong("start"),track.optBoolean("muted"),track.optBoolean("solo"),track.optDouble("pan",0.0).toFloat(),track.optLong("end",track.getLong("duration")), track.optLong("offset"),track.optLong("fadeIn"),track.optLong("fadeOut"))
+                        track.getDouble("volume").toFloat(), track.getLong("start"),track.optBoolean("muted"),track.optBoolean("solo"),track.optDouble("pan",0.0).toFloat(),track.optLong("end",track.getLong("duration")), track.optLong("offset"),track.optLong("fadeIn"),track.optLong("fadeOut"),readRack(track.optJSONObject("rack")))
                 }
             }.orEmpty(),
             clips = List(clips.length()) { index ->

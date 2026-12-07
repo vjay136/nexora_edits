@@ -137,6 +137,7 @@ internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> =
         val audio = EditedMediaItem.Builder(media).setDurationUs(track.durationMs * 1000).setRemoveVideo(true)
             .setEffects(Effects(buildList {
                 add(gain)
+                if(track.rack!=com.nexora.editing.AudioRack())add(RackProcessor(track.rack))
                 if(track.fadeInMs>0 || track.fadeOutMs>0) add(TrackEnvelope(end-track.startMs,track.fadeInMs,track.fadeOutMs))
             }, emptyList())).build()
         val sequence=EditedMediaItemSequence.Builder()

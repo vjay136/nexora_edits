@@ -62,9 +62,15 @@ private fun NexoraStudio(model: StudioModel) {
     var draftFilter by rememberSaveable {mutableStateOf("All")}
     var search by rememberSaveable {mutableStateOf("")}
     var newDesign by rememberSaveable { mutableStateOf(false) }
+    var details by remember {mutableStateOf<Project?>(null)}
+    var relinkId by rememberSaveable {mutableStateOf("")}
     var revisionProject by remember { mutableStateOf<Project?>(null) }
     val active = model.active
 
+    val relink=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null)model.projects.firstOrNull {it.id==relinkId}?.let {p->model.relinkPhoto(p,uri){message=it}}
+        relinkId=""
+    }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) model.importPhoto(uri) { message = it }
     }
@@ -188,6 +194,8 @@ private fun NexoraStudio(model: StudioModel) {
                                 Box {
                                     TextButton({menu=true}){Text("More")}
                                     DropdownMenu(menu,{menu=false}){
+                                        DropdownMenuItem({Text("Media details")},{menu=false;details=project})
+                                        if(project.photo!=null)DropdownMenuItem({Text("Relink photo")},{menu=false;relinkId=project.id;relink.launch(arrayOf("image/*"))})
                                         DropdownMenuItem({Text("Version history")},{menu=false;revisionProject=project})
                                         DropdownMenuItem({Text("Duplicate project")},{menu=false;model.duplicate(project)})
                                         DropdownMenuItem({Text("Delete project")},{menu=false;delete=project})
@@ -201,6 +209,7 @@ private fun NexoraStudio(model: StudioModel) {
             }
         }
     }
+    details?.let {MediaDetails(it){details=null}}
     if(newDesign) DesignDialog({newDesign=false}) { w,h,c -> newDesign=false;model.newDesign(w,h,c){message=it} }
     revisionProject?.let { project ->
         val versions=remember(project) { model.revisions(project) }

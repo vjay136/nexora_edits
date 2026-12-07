@@ -267,7 +267,7 @@ private fun ClipTile(clip: Clip, index: Int, selected: Boolean, zoom: Float, tri
     val currentMove by rememberUpdatedState(move)
     val currentTrim by rememberUpdatedState(trim)
     val tileWidth = ((76 + clip.lengthMs / 200).coerceIn(84L, 165L) * zoom).dp
-    Box(Modifier.height(55.dp).width(tileWidth)
+    Box(Modifier.height(55.dp).width(tileWidth).testTag("video-clip-$index")
         .pointerInput(index, zoom) {
             var dx = 0f
             detectDragGesturesAfterLongPress(onDragStart = { dx = 0f }, onDragEnd = {

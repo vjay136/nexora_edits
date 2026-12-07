@@ -41,6 +41,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
     commit: (Project) -> Unit, undo: () -> Unit, redo: () -> Unit, add: () -> Unit,
     exported: (Uri) -> Unit, report: (String) -> Unit) {
     val context = LocalContext.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val scope = rememberCoroutineScope()
     var selection by remember { mutableIntStateOf(0) }
     val latestProject by rememberUpdatedState(project)
@@ -282,7 +283,6 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         TextButton({ player.seekTo(clipOffset + (clip.lengthMs - edge.durationMs - 250).coerceAtLeast(0)); player.play() }) { Text("Preview transition") }
                     }
                 }
-                if(tool=="Titles" && clip!=null)key(index,clip.source){SubtitlesPanel(clip,{(player.currentPosition-clipOffset).coerceIn(0,clip.lengthMs)},{replace(clip.copy(style=clip.style.copy(subtitles=it)))},report)}
                 if(tool=="AI" && clip!=null) key(index,clip){ClipAssistant(clip,::replace)}
                 if (tool == "Motion" && clip != null) {
                     MotionPanel(clip, { (player.currentPosition - clipOffset).coerceIn(0, clip.lengthMs) },
@@ -325,6 +325,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                             val ms = seconds.toDoubleOrNull()?.takeIf { it in .033..600.0 }?.times(1000)?.toLong()
                             OutlinedTextField(seconds, { seconds = it.take(8) }, label = { Text("Still duration · seconds") }, singleLine = true)
                             TextButton({
+                                focus.clearFocus()
                                 ms?.let { length ->
                                     val end = clip.startMs + length
                                     replace(clip.copy(durationMs = maxOf(clip.durationMs, end), endMs = end))
@@ -375,7 +376,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                     var title by remember(index, clip.title) { mutableStateOf(clip.title) }
                     OutlinedTextField(title, { title = it.take(80) }, label = { Text("Clip title overlay") }, singleLine = true)
                     EditorActions {
-                        TextButton({ replace(clip.copy(title = title)) }, enabled = title != clip.title) { Text("Save title") }
+                        TextButton({ focus.clearFocus(); replace(clip.copy(title = title)) }, enabled = title != clip.title) { Text("Save title") }
                     }
                     if (clip.title.isNotBlank()) {
                         Text("Title animation")
@@ -392,6 +393,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         }
                     }
                 }
+                if(tool=="Titles" && clip!=null)key(index,clip.source){SubtitlesPanel(clip,{(player.currentPosition-clipOffset).coerceIn(0,clip.lengthMs)},{replace(clip.copy(style=clip.style.copy(subtitles=it)))},report)}
                 if (tool == "Color" && clip != null) {
                         FilterChip(clip.saturation == 0f, { replace(clip.copy(saturation = if (clip.saturation == 0f) 1f else 0f)) }, { Text("Monochrome") })
                     EditorActions { listOf("Original", "Negative", "Soft focus", "Warm", "Cool").forEach { look ->
@@ -443,6 +445,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         Text("Start from  ${"%.2f".format(start / 1000f)} s")
                         Slider(start, { start = it }, valueRange = 0f..maxOf(1f, (track.endMs - 1).toFloat()),
                             onValueChangeFinished = { updateTrack(track.copy(startMs = start.toLong().coerceIn(0, track.endMs - 1))) })
+                        AudioRackPanel(track.rack){updateTrack(track.copy(rack=it))}
                         AudioTimingControls(track, clips.sumOf {it.lengthMs}, ::updateTrack)
                         TextButton({
                             val split=player.currentPosition-track.offsetMs
@@ -467,7 +470,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
             }
         }
     }
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize().imePadding()) {
         val availableHeight = maxHeight
         if (maxWidth > availableHeight * 1.35f) {
             Row(Modifier.fillMaxSize()) {

@@ -1,6 +1,9 @@
 package com.nexora.edits
 
 import android.graphics.Movie
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -45,6 +48,28 @@ class ExportWorkerTest {
             assertTrue(it.getLong(3)>0)
         }
         return uri
+    }
+
+    @Test fun queuedPhotoPublishesDecodablePixels()=runBlocking {
+        val file=File.createTempFile("photo-queue-qa",".png",context.cacheDir)
+        val bitmap=Bitmap.createBitmap(80,40,Bitmap.Config.ARGB_8888)
+        var output:Uri?=null
+        try {
+            bitmap.eraseColor(Color.RED)
+            file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG,100,it)) }
+            val project=Project(title="Photo queue QA",photo=Uri.fromFile(file))
+            val job=finish(enqueueDraft(context,project))
+            val uri=published(job,"image/png")
+            output=uri
+            val rendered=requireNotNull(resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) })
+            try {
+                assertEquals(80,rendered.width)
+                assertEquals(40,rendered.height)
+                assertEquals(Color.RED,rendered.getPixel(40,20))
+            } finally { rendered.recycle() }
+            pruneExportSnapshots(context,listOf(job))
+        } finally {bitmap.recycle();output?.let {resolver.delete(it,null,null)};file.delete()}
+        Unit
     }
 
     @Test fun realQueuePublishesAnAnimatedGalleryGifAndCleansSuccessSnapshot()=runBlocking {
@@ -117,7 +142,7 @@ class ExportWorkerTest {
         fun row():Uri? = resolver.query(media,arrayOf("_id"),"_display_name LIKE ?",arrayOf("%$outputId%"),null)!!.use {
             if(it.moveToFirst()) android.content.ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,it.getLong(0)) else null
         }
-        val project=Project(title="Cancel render QA",motion=MotionScene(duration=12_000,layers=listOf(MotionLayer("shape","Star")),width=384,height=384))
+        val project=Project(title="Cancel render QA",motion=MotionScene(duration=18_000,layers=listOf(MotionLayer("shape","Star")),width=384,height=384))
         val id=enqueueDraft(context,project,outputId)
         val manager=WorkManager.getInstance(context)
         try {

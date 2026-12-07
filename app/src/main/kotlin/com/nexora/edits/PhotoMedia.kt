@@ -25,6 +25,12 @@ import java.io.File
 import java.io.OutputStream
 import kotlin.math.roundToInt
 
+internal val photoBlendModes=linkedMapOf("Normal" to BlendMode.SRC_OVER,"Multiply" to BlendMode.MULTIPLY,
+    "Screen" to BlendMode.SCREEN,"Overlay" to BlendMode.OVERLAY,"Soft light" to BlendMode.SOFT_LIGHT,
+    "Hard light" to BlendMode.HARD_LIGHT,"Add" to BlendMode.PLUS,"Difference" to BlendMode.DIFFERENCE,
+    "Darken" to BlendMode.DARKEN,"Lighten" to BlendMode.LIGHTEN,"Color" to BlendMode.COLOR,
+    "Saturation" to BlendMode.SATURATION,"Hue" to BlendMode.HUE,"Luminosity" to BlendMode.LUMINOSITY)
+
 internal fun decodePhoto(context: Context, uri: Uri, limit: Int, export: Boolean = false): Bitmap {
     val source = ImageDecoder.createSource(context.contentResolver, uri)
     return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
@@ -187,13 +193,8 @@ private fun drawPhotoLayer(canvas: Canvas, layer: PhotoLayer, context: Context?)
     val layerWidth = width * layer.scale
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         color = layer.color
-        alpha = (layer.opacity * 255).toInt().coerceIn(0, 255)
-        blendMode = when (layer.blend) {
-            "Multiply" -> BlendMode.MULTIPLY
-            "Screen" -> BlendMode.SCREEN
-            "Overlay" -> BlendMode.OVERLAY
-            else -> BlendMode.SRC_OVER
-        }
+        alpha = (layer.opacity * (if(layer.type=="Image")255 else Color.alpha(layer.color))).toInt().coerceIn(0, 255)
+        blendMode = photoBlendModes[layer.blend] ?: BlendMode.SRC_OVER
     }
     val saved = canvas.save()
     canvas.rotate(layer.rotationDegrees,centerX,centerY)

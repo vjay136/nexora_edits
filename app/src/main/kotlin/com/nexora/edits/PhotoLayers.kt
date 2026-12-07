@@ -97,6 +97,7 @@ internal fun PhotoLayers(layers: List<PhotoLayer>, preview: (List<PhotoLayer>) -
     LayerSlider("Opacity", current.opacity, 0f..1f, preview = { replace(current.copy(opacity = it), preview) }) { replace(current.copy(opacity = it)) }
     PreciseSlider("Layer rotation (degrees)",current.rotationDegrees,-180f..180f,1f,0f,
         {replace(current.copy(rotationDegrees=it),preview)},{replace(current.copy(rotationDegrees=it))})
+    if(current.type!="Image") ColorPickerButton(current.color){replace(current.copy(color=it))}
     if (current.type != "Image") EditorActions {
         mapOf("White" to -1, "Black" to 0xff000000.toInt(), "Violet" to 0xffb397ff.toInt(),
             "Amber" to 0xffffbc59.toInt(), "Mint" to 0xff83f1cd.toInt()).forEach { (name, color) ->
@@ -104,7 +105,7 @@ internal fun PhotoLayers(layers: List<PhotoLayer>, preview: (List<PhotoLayer>) -
         }
     }
     EditorActions {
-        listOf("Normal", "Multiply", "Screen", "Overlay").forEach { mode ->
+        photoBlendModes.keys.forEach { mode ->
             FilterChip(current.blend == mode, { replace(current.copy(blend = mode)) }, { Text(mode) })
         }
     }

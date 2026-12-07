@@ -103,6 +103,7 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                                 OutlinedTextField(text,{text=it.take(500)},label={Text("Layer text")})
                                 Button({update(layer.copy(text=text))},enabled=text!=layer.text){Text("Apply text")}
                             }
+                            if(layer.kind!="Image" && layer.kind!="GIF") ColorPickerButton(layer.color){update(layer.copy(color=it))}
                             EditorActions { listOf("Lilac" to 0xffc6b7ff,"Mint" to 0xff77dbb5,"Gold" to 0xffffc86b,"White" to 0xffffffff).forEach { (name,color) ->
                                 FilterChip(layer.color==color.toInt(),{update(layer.copy(color=color.toInt()))},{Text(name)})
                             } }
