@@ -7,24 +7,24 @@ This inventory preserves the individual product requests for acceptance tracking
 
 | Requested capability | Status | Implementation area |
 | --- | --- | --- |
-| Home | Open | Acceptance outstanding |
-| Video Studio | Open | Acceptance outstanding |
+| Home | Implemented | MainActivity project creation, navigation and recent projects |
+| Video Studio | Implemented | MainActivity project creation, navigation and recent projects |
 | Photo Studio | Implemented | PhotoStudio is reachable from a photo project; PhotoControlsTest exercises its tool rail |
-| Motion Studio | Open | Acceptance outstanding |
-| AI Studio | Open | Acceptance outstanding |
+| Motion Studio | Implemented | MainActivity project creation, navigation and recent projects |
+| AI Studio | Implemented | MainActivity project creation, navigation and recent projects |
 | Templates | Open | Acceptance outstanding |
-| Projects | Open | Acceptance outstanding |
-| Assets | Open | Acceptance outstanding |
-| Cloud | Open | Acceptance outstanding |
-| Settings | Open | Acceptance outstanding |
-| New Video | Open | Acceptance outstanding |
+| Projects | Implemented | MainActivity project creation, navigation and recent projects |
+| Assets | Implemented | MainActivity project creation, navigation and recent projects |
+| Cloud | Implemented | MainActivity project creation, navigation and recent projects |
+| Settings | Implemented | MainActivity project creation, navigation and recent projects |
+| New Video | Implemented | MainActivity project creation, navigation and recent projects |
 | New Photo | Implemented | StudioModel imports an image into a new editable project |
-| New Design | Open | Acceptance outstanding |
-| New Animation | Open | Acceptance outstanding |
+| New Design | Implemented | MainActivity project creation, navigation and recent projects |
+| New Animation | Implemented | MainActivity project creation, navigation and recent projects |
 | AI Create | Open | Acceptance outstanding |
 | AI Edit | Open | Acceptance outstanding |
-| Continue Editing | Open | Acceptance outstanding |
-| Recent Projects | Open | Acceptance outstanding |
+| Continue Editing | Implemented | MainActivity project creation, navigation and recent projects |
+| Recent Projects | Implemented | MainActivity project creation, navigation and recent projects |
 | Draft Recovery | Implemented | Projects restores last readable revision |
 | Templates | Open | Acceptance outstanding |
 | Effects Library | Open | Acceptance outstanding |
@@ -861,14 +861,14 @@ This inventory preserves the individual product requests for acceptance tracking
 
 | Requested capability | Status | Implementation area |
 | --- | --- | --- |
-| Lazy media loading | Open | Acceptance outstanding |
+| Lazy media loading | Partial | Home and project rows use LazyColumn and asynchronous previews |
 | Thumbnail caching | Open | Acceptance outstanding |
 | Proxy workflows | Partial | VideoStudio / VideoMedia |
 | Memory-aware rendering | Open | Acceptance outstanding |
-| GPU resource management | Open | Acceptance outstanding |
-| Background processing | Open | Acceptance outstanding |
+| GPU resource management | Partial | StudioShader and WipeTextureShift release programs on lifecycle teardown |
+| Background processing | Implemented | WorkManager snapshot export |
 | Export queue | Implemented | ExportQueue and StudioExportWorker |
-| Cancellation | Open | Acceptance outstanding |
+| Cancellation | Implemented | StudioExportWorker and ExportQueue |
 | Thermal awareness | Open | Acceptance outstanding |
 | Low-memory handling | Open | Acceptance outstanding |
 | Resolution adaptation | Partial | VideoStudio / VideoMedia |

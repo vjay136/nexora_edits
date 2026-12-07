@@ -1,5 +1,13 @@
 # Pro milestone release notes
 
+## 0.5.0 Android pilot
+
+GitHub release v0.5.0 packages commit 2ab1add, version code 6. All 45 Android 15 instrumentation tests, 27 JVM tests, 32 backend tests and one web dashboard test passed. The debug APK is 33,754,803 bytes and its SHA-256 is `ade4b7a0bdab69190cfd18a75d69a422ee8476e8d4db8db85b6f42c421dcfa82`. Android requires a separate device or removal of the existing package, because the 0.4.0 and 0.5.0 debug certificates differ. Use a separate device or emulator to retain 0.4.0 drafts.
+
+The emulator decoded rendered frames and AAC audio, measured source audio and mute levels, rendered the 49-effect GPU catalog, and exercised project restoration, typography, opacity masks, nested sequences and animation. Live production tests covered Auth, cloud revisions, role isolation and missing-provider outcomes. Live model output, sustained 10,000-user traffic and physical-device endurance remain unverified.
+
+[Download APK](https://github.com/vjay136/nexora_edits/releases/download/v0.5.0/Nexora-Edits-Pro-0.5.0-debug.apk) · [Android CI](https://github.com/vjay136/nexora_edits/actions/runs/47766746391) · [Backend and web CI](https://github.com/vjay136/nexora_edits/actions/runs/47766746385)
+
 Baseline refers to the tagged 0.3.0 studio. The Pro development work evolves the existing native app with new grading, motion, export, and project recovery paths. Refer to the candidate's CI reports before treating any change as release-tested. The Pro work does not activate payments.
 
 ### Production database deployment

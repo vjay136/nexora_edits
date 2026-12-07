@@ -1,5 +1,13 @@
 # Test coverage
 
+## 0.5.0 Android pilot
+
+GitHub release v0.5.0 packages commit 2ab1add, version code 6. All 45 Android 15 instrumentation tests, 27 JVM tests, 32 backend tests and one web dashboard test passed. The debug APK is 33,754,803 bytes and its SHA-256 is `ade4b7a0bdab69190cfd18a75d69a422ee8476e8d4db8db85b6f42c421dcfa82`. Android requires a separate device or removal of the existing package, because the 0.4.0 and 0.5.0 debug certificates differ. Use a separate device or emulator to retain 0.4.0 drafts.
+
+The emulator decoded rendered frames and AAC audio, measured source audio and mute levels, rendered the 49-effect GPU catalog, and exercised project restoration, typography, opacity masks, nested sequences and animation. Live production tests covered Auth, cloud revisions, role isolation and missing-provider outcomes. Live model output, sustained 10,000-user traffic and physical-device endurance remain unverified.
+
+[Download APK](https://github.com/vjay136/nexora_edits/releases/download/v0.5.0/Nexora-Edits-Pro-0.5.0-debug.apk) · [Android CI](https://github.com/vjay136/nexora_edits/actions/runs/47766746391) · [Backend and web CI](https://github.com/vjay136/nexora_edits/actions/runs/47766746385)
+
 | Suite | Command from repository root | Evidence |
 | --- | --- | --- |
 | JVM editing logic | `./gradlew :core:editing:test` | Clip arithmetic, command validation, interpolation and undo/redo. |
@@ -12,7 +20,7 @@ The Pro backend run passed 32 tests, including three transcription contract test
 
 The Android 15 emulator at commit `8531342` passed all 33 tests, including five real WorkManager exports, three cloud client tests and two motion/recovery tests. All 19 JVM tests passed. [CI run and individual test report](https://github.com/vjay136/nexora_edits/actions/runs/47746968259)
 
-The production project `fjxoaibaoenbigncqtxr` matched all ten migrations on 7 December 2026. Two temporary verified accounts exercised motion project creation, edits, conflict detection (409), owner-only history, cross-account restore denial (404), and restoration of the original document as revision 3. Android-compatible status reported revision 3. Hosted ai-plan version 4 rejected unsigned requests (401), invalid clip and reference-image inputs (400), and a non-admin operator request (403). Image status returned 200. Both accounts were signed out, deleted and confirmed absent. A subsequent aggregate check found zero configured providers. Valid clip plans returned 409. Hosted ai-plan version 5 rejected unsigned transcription requests (401) and malformed audio (400). A valid synthetic WAV from another temporary verified account returned the expected missing-provider response (409). The account was removed. No inference or paid generation was invoked. The named operator had a confirmed email, had signed in and held the server-managed admin role. Fresh signup and recovery message delivery to an inbox remain unverified.
+The production project `fjxoaibaoenbigncqtxr` matched all ten migrations on 7 December 2026. Two temporary verified accounts exercised motion project creation, edits, conflict detection (409), owner-only history, cross-account restore denial (404), and restoration of the original document as revision 3. Android-compatible status reported revision 3. Hosted ai-plan version 4 rejected unsigned requests (401), invalid clip and reference-image inputs (400), and a non-admin operator request (403). Image status returned 200. Both accounts were signed out, deleted and confirmed absent. A subsequent aggregate check found zero configured providers. Valid clip plans returned 409. Hosted ai-plan version 5 rejected unsigned transcription requests (401) and malformed audio (400). A valid synthetic WAV from another temporary verified account returned the expected missing-provider response (409). The account was removed. No inference or paid generation was invoked. The named operator had a confirmed email, had signed in and held the server-managed admin role. The operator mailbox contained two “Verify your Nexora Edits email” messages on 7 December at 02:15 and 02:16 UTC and a password recovery message at 03:21 UTC. The verification email included Brevo delivery identifiers. This confirms historical delivery to that mailbox. The deployment smoke test sent no additional emails.
 
 | Device coverage | Status |
 | --- | --- |
