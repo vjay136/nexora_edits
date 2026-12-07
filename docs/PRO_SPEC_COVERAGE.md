@@ -9,7 +9,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | --- | --- | --- |
 | Home | Open | Acceptance outstanding |
 | Video Studio | Open | Acceptance outstanding |
-| Photo Studio | Open | Acceptance outstanding |
+| Photo Studio | Implemented | PhotoStudio is reachable from a photo project; PhotoControlsTest exercises its tool rail |
 | Motion Studio | Open | Acceptance outstanding |
 | AI Studio | Open | Acceptance outstanding |
 | Templates | Open | Acceptance outstanding |
@@ -18,7 +18,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Cloud | Open | Acceptance outstanding |
 | Settings | Open | Acceptance outstanding |
 | New Video | Open | Acceptance outstanding |
-| New Photo | Open | Acceptance outstanding |
+| New Photo | Implemented | StudioModel imports an image into a new editable project |
 | New Design | Open | Acceptance outstanding |
 | New Animation | Open | Acceptance outstanding |
 | AI Create | Open | Acceptance outstanding |
@@ -172,69 +172,69 @@ This inventory preserves the individual product requests for acceptance tracking
 
 | Requested capability | Status | Implementation area |
 | --- | --- | --- |
-| Gaussian blur | Open | Acceptance outstanding |
-| Motion blur | Open | Acceptance outstanding |
-| Radial blur | Open | Acceptance outstanding |
-| Directional blur | Open | Acceptance outstanding |
-| Zoom blur | Open | Acceptance outstanding |
-| Glow | Open | Acceptance outstanding |
-| Bloom | Open | Acceptance outstanding |
-| Lens flare | Open | Acceptance outstanding |
-| Light rays | Open | Acceptance outstanding |
-| Light leaks | Open | Acceptance outstanding |
-| Lens distortion | Open | Acceptance outstanding |
-| Chromatic aberration | Open | Acceptance outstanding |
-| RGB split | Open | Acceptance outstanding |
-| Glitch | Open | Acceptance outstanding |
-| VHS | Open | Acceptance outstanding |
-| Film grain | Open | Acceptance outstanding |
-| Noise | Open | Acceptance outstanding |
-| Sharpen | Open | Acceptance outstanding |
-| Vignette | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
-| Pixelation | Open | Acceptance outstanding |
-| Mosaic | Open | Acceptance outstanding |
-| Halftone | Open | Acceptance outstanding |
-| Edge detection | Open | Acceptance outstanding |
-| Cartoon | Open | Acceptance outstanding |
-| Sketch | Open | Acceptance outstanding |
-| Emboss | Open | Acceptance outstanding |
-| Posterisation | Open | Acceptance outstanding |
-| Ripple | Open | Acceptance outstanding |
-| Wave distortion | Open | Acceptance outstanding |
-| Displacement | Open | Acceptance outstanding |
-| Warp | Open | Acceptance outstanding |
-| Mirror | Open | Acceptance outstanding |
-| Kaleidoscope | Open | Acceptance outstanding |
-| Old film | Open | Acceptance outstanding |
-| Dust and scratches | Open | Acceptance outstanding |
-| Rain | Open | Acceptance outstanding |
-| Snow | Open | Acceptance outstanding |
-| Fog | Open | Acceptance outstanding |
+| Gaussian blur | Implemented | StudioShader / VideoEffects |
+| Motion blur | Implemented | StudioShader / VideoEffects |
+| Radial blur | Implemented | StudioShader / VideoEffects |
+| Directional blur | Implemented | StudioShader / VideoEffects |
+| Zoom blur | Implemented | StudioShader / VideoEffects |
+| Glow | Implemented | StudioShader / VideoEffects |
+| Bloom | Implemented | StudioShader / VideoEffects |
+| Lens flare | Implemented | StudioShader / VideoEffects |
+| Light rays | Implemented | StudioShader / VideoEffects |
+| Light leaks | Implemented | StudioShader / VideoEffects |
+| Lens distortion | Implemented | StudioShader / VideoEffects |
+| Chromatic aberration | Implemented | StudioShader / VideoEffects |
+| RGB split | Implemented | StudioShader / VideoEffects |
+| Glitch | Implemented | StudioShader / VideoEffects |
+| VHS | Implemented | StudioShader / VideoEffects |
+| Film grain | Implemented | StudioShader / VideoEffects |
+| Noise | Implemented | StudioShader / VideoEffects |
+| Sharpen | Implemented | StudioShader / VideoEffects |
+| Vignette | Implemented | StudioShader / VideoEffects |
+| Pixelation | Implemented | StudioShader / VideoEffects |
+| Mosaic | Implemented | StudioShader / VideoEffects |
+| Halftone | Implemented | StudioShader / VideoEffects |
+| Edge detection | Implemented | StudioShader / VideoEffects |
+| Cartoon | Implemented | StudioShader / VideoEffects |
+| Sketch | Implemented | StudioShader / VideoEffects |
+| Emboss | Implemented | StudioShader / VideoEffects |
+| Posterisation | Implemented | StudioShader / VideoEffects |
+| Ripple | Implemented | StudioShader / VideoEffects |
+| Wave distortion | Implemented | StudioShader / VideoEffects |
+| Displacement | Implemented | StudioShader / VideoEffects |
+| Warp | Implemented | StudioShader / VideoEffects |
+| Mirror | Implemented | StudioShader / VideoEffects |
+| Kaleidoscope | Implemented | StudioShader / VideoEffects |
+| Old film | Implemented | StudioShader / VideoEffects |
+| Dust and scratches | Implemented | StudioShader / VideoEffects |
+| Rain | Implemented | StudioShader / VideoEffects |
+| Snow | Implemented | StudioShader / VideoEffects |
+| Fog | Implemented | StudioShader / VideoEffects |
 | Smoke | Open | Acceptance outstanding |
 | Fire-style overlays | Open | Acceptance outstanding |
-| Sparkles | Open | Acceptance outstanding |
+| Sparkles | Implemented | StudioShader / VideoEffects |
 | Particle effects | Open | Acceptance outstanding |
 | Confetti | Open | Acceptance outstanding |
-| Bokeh | Open | Acceptance outstanding |
+| Bokeh | Implemented | StudioShader / VideoEffects |
 | Star effects | Open | Acceptance outstanding |
 | Heart effects | Open | Acceptance outstanding |
-| Soft glow | Open | Acceptance outstanding |
+| Soft glow | Implemented | StudioShader / VideoEffects |
 | Cinematic glow | Open | Acceptance outstanding |
-| Neon glow | Open | Acceptance outstanding |
-| Spotlight | Open | Acceptance outstanding |
+| Neon glow | Implemented | StudioShader / VideoEffects |
+| Spotlight | Implemented | StudioShader / VideoEffects |
 | Studio lighting | Open | Acceptance outstanding |
-| Golden-hour lighting | Open | Acceptance outstanding |
-| Sunset light | Open | Acceptance outstanding |
-| Blue-hour lighting | Open | Acceptance outstanding |
+| Golden-hour lighting | Implemented | StudioShader / VideoEffects |
+| Sunset light | Implemented | StudioShader / VideoEffects |
+| Blue-hour lighting | Implemented | StudioShader / VideoEffects |
 | Light beams | Open | Acceptance outstanding |
 | God rays | Open | Acceptance outstanding |
-| Lens flare | Open | Acceptance outstanding |
+| Lens flare | Implemented | StudioShader / VideoEffects |
 | Light streaks | Open | Acceptance outstanding |
-| Light sweep | Open | Acceptance outstanding |
-| Light leak | Open | Acceptance outstanding |
-| Flash | Open | Acceptance outstanding |
+| Light sweep | Implemented | StudioShader / VideoEffects |
+| Light leak | Implemented | StudioShader / VideoEffects |
+| Flash | Implemented | StudioShader / VideoEffects |
 | Backlight | Open | Acceptance outstanding |
-| Rim lighting | Open | Acceptance outstanding |
+| Rim lighting | Implemented | StudioShader / VideoEffects |
 | Volumetric lighting where supported | Open | Acceptance outstanding |
 | Animated light overlays | Open | Acceptance outstanding |
 | Normal | Partial | Photo layer compositor supports this mode; video implementation is separate |

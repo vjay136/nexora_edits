@@ -16,6 +16,26 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class MotionProjectTest {
+    @Test fun animatedParentMovesChildAndVisibilityCascadesThroughSavedDocument() {
+        val red=android.graphics.Color.RED
+        val root=MotionLayer("root","Circle",color=android.graphics.Color.BLUE,
+            keys=listOf(MotionKey(0,Pose(x=.25f)),MotionKey(1000,Pose(x=.75f))))
+        val child=MotionLayer("child","Circle",color=red,parentId=root.id)
+        val scene=MotionScene(1000,layers=listOf(root,child),width=100,height=100)
+        val decoded=scene.encodeMotion().decodeMotion()
+        val bitmap=Bitmap.createBitmap(100,100,Bitmap.Config.ARGB_8888)
+        try {
+            val canvas=Canvas(bitmap)
+            drawMotion(canvas,decoded,0,100f,100f)
+            assertEquals(red,bitmap.getPixel(25,50))
+            drawMotion(canvas,decoded,1000,100f,100f)
+            assertEquals(red,bitmap.getPixel(75,50))
+            assertEquals(scene.background,bitmap.getPixel(25,50))
+            drawMotion(canvas,scene.copy(layers=listOf(root.copy(visible=false),child)),1000,100f,100f)
+            assertEquals(scene.background,bitmap.getPixel(75,50))
+        } finally { bitmap.recycle() }
+    }
+
     @Test fun animationRoundTripsAndGifDecodesWithChangingPixels() = runBlocking {
         val left=Pose(x=.2f)
         val layer=MotionLayer("shape","Circle",color=android.graphics.Color.RED,

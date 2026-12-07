@@ -85,6 +85,22 @@ private fun fragment(name:String):String=when(name){
     "Dust and scratches"->"float scratch=step(.99,hash(vec2(floor(uv.x*400.),floor(t*9.))));v=c+vec3(scratch*(.08+.4*r));"
     "Rain"->"vec2 g=uv*vec2(100.,22.)+vec2(uv.y*12.,t*12.);float drop=step(.89,hash(floor(g)))*(1.-smoothstep(.01,.09,abs(fract(g.x)-.5)))*fract(g.y);v=c+vec3(.55,.72,.95)*drop*(.2+.7*r);"
     "Snow","Bokeh"->"vec2 g=uv*"+(if(name=="Snow")"22." else "7.")+"+vec2(t*.22,t*.7);vec2 p=fract(g)-vec2(hash(floor(g)),.5);float b=1.-smoothstep(.02,.05+r*.22,length(p));v=c+vec3(b*.6);"
+    "Gaussian blur"->"vec2 d=stepPx*(1.+r*9.);v=c*.25+(src(uv+vec2(d.x,0.))+src(uv-vec2(d.x,0.))+src(uv+vec2(0.,d.y))+src(uv-vec2(0.,d.y)))*.125+(src(uv+d)+src(uv-d)+src(uv+vec2(d.x,-d.y))+src(uv+vec2(-d.x,d.y)))*.0625;"
+    "Directional blur"->"v=vec3(0.);vec2 d=vec2(cos(r*3.14159),sin(r*3.14159))*stepPx*4.;for(int i=0;i<9;i++){v+=src(uv+(float(i)-4.)*d);}v/=9.;"
+    "Lens flare"->"vec2 p=uv-vec2(.2+.2*sin(t*.5),.75);float halo=exp(-abs(length(p)-.18)*(24.+30.*r));float core=.004/(.002+dot(p,p));v=c+vec3(1.,.75,.43)*(halo*.3+core)*(.3+r);"
+    "Light rays"->"vec2 p=uv-vec2(.2,.9);float beams=pow(.5+.5*cos(atan(p.y,p.x)*18.+sin(t*.45)),8.);v=c+vec3(1.,.89,.68)*beams*exp(-length(p)*2.)*(.2+r);"
+    "Chromatic aberration"->"vec2 d=q*dot(q,q)*(.01+.12*r);v=vec3(src(uv+d).r,c.g,src(uv-d).b);"
+    "Noise"->"vec2 p=floor(uv/stepPx)+floor(t*24.);v=c+(vec3(hash(p),hash(p+19.),hash(p+37.))-.5)*r*.5;"
+    "Mosaic"->"vec2 d=stepPx*(4.+50.*r);vec2 cell=floor(uv/d);vec2 f=fract(uv/d);v=src((cell+(f.x+f.y<1.?vec2(.33):vec2(.67)))*d);"
+    "Cartoon"->"vec2 d=stepPx*(1.+r*3.);float edge=abs(luma(src(uv+d))-luma(src(uv-d)));v=floor(c*6.+.5)/6.*(1.-smoothstep(.04,.2,edge));"
+    "Displacement"->"vec2 noise=vec2(luma(src(uv*.5+t*.01)),luma(src(1.-uv*.5)))-.5;v=src(uv+noise*(.01+.18*r));"
+    "Warp"->"float a=(1.-smoothstep(0.,.7,length(q)))*r*3.;v=src(.5+mat2(cos(a),-sin(a),sin(a),cos(a))*q);"
+    "Sparkles"->"vec2 g=uv*16.;vec2 p=abs(fract(g)-.5);float blink=pow(max(0.,sin(t*2.+hash(floor(g))*20.)),8.);float ray=exp(-min(p.x,p.y)*90.)*exp(-length(p)*8.);v=c+vec3(1.,.94,.74)*blink*ray*(.5+3.*r);"
+    "Fog"->"vec2 p=uv*6.+vec2(t*.16,t*.06);vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float n=mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);v=mix(c,vec3(.82,.86,.89),n*(.15+.65*r));"
+    "Soft glow"->"vec2 d=stepPx*(2.+r*9.);vec3 b=(src(uv+d)+src(uv-d)+src(uv+vec2(-d.x,d.y))+src(uv+vec2(d.x,-d.y)))*.25;v=1.-(1.-c)*(1.-b*.5);"
+    "Neon glow"->"vec2 d=stepPx*(1.+r*4.);float e=clamp(length(src(uv+d)-src(uv-d))*2.,0.,1.);v=c*.45+e*vec3(.15,1.,.92);"
+    "Sunset light"->"v=c*mix(vec3(.9,.67,.83),vec3(1.25,.84,.61),uv.y)+vec3(.21,.075,.015)*exp(-length(uv-vec2(.5,.4))*(2.+r*8.));"
+    "Rim lighting"->"vec2 d=stepPx*(1.+5.*r);float e=max(0.,luma(src(uv-d))-luma(c));v=c+vec3(.65,.88,1.)*e*3.;"
     else->error("Unknown video effect")
 }
 
