@@ -1,6 +1,8 @@
 package com.nexora.edits
 
 import android.net.Uri
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Surface
@@ -22,6 +24,28 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class VideoControlsTest {
     @get:Rule val ui = createComposeRule()
+
+    @Test fun overlayOrderingVisibilityAndLockAreEditable() {
+        val upper = VideoOverlay("upper", 500, name = "Upper")
+        val lower = VideoOverlay("lower", 900, name = "Lower")
+        val state = mutableStateOf(listOf(upper, lower))
+        ui.setContent { MaterialTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            VideoLayersPanel(state.value, 1000, { _, _ -> }, { state.value = it })
+        } } }
+        fun click(label: String) { ui.onNode(hasText(label) and hasClickAction())
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
+        click("Visible")
+        ui.runOnIdle { assertFalse(state.value[0].visible) }
+        click("Locked")
+        ui.onNodeWithText("Send backward").assertDoesNotExist()
+        click("Locked")
+        click("Send backward")
+        ui.runOnIdle { assertEquals(listOf("Lower", "Upper"), state.value.map { it.name }) }
+        click("Move down")
+        ui.runOnIdle { assertTrue(state.value[1].bottom) }
+        click("Remove overlay")
+        ui.runOnIdle { assertEquals(listOf(lower), state.value) }
+    }
 
     @Test fun timelineControlsAndTitleAnimationPersistToProject() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

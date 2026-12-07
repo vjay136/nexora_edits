@@ -150,6 +150,11 @@ internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> =
     if (active.isEmpty()) return Composition.Builder(sequences).experimentalSetForceAudioTrack(needsLeadingSilence)
         .setEffects(finalEffects).build()
     val overlaySequences = active.map { overlay ->
+        if (overlay.imageMime != null) {
+            val image = MediaItem.Builder().setUri(overlay.source).setMimeType(overlay.imageMime)
+                .setImageDurationMs(timelineMs).build()
+            return@map EditedMediaItemSequence(listOf(EditedMediaItem.Builder(image).setFrameRate(30).build()))
+        }
         val items = mutableListOf<EditedMediaItem>()
         var remaining = timelineMs
         require(1 + (timelineMs - 1) / overlay.durationMs <= 512) { "Use a longer overlay video for this timeline" }

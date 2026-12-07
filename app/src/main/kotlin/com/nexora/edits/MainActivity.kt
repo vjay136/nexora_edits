@@ -59,6 +59,8 @@ private fun NexoraStudio(model: StudioModel) {
     var delete by remember { mutableStateOf<Project?>(null) }
     var rename by rememberSaveable { mutableStateOf(false) }
     var title by rememberSaveable { mutableStateOf("") }
+    var draftFilter by rememberSaveable {mutableStateOf("All")}
+    var search by rememberSaveable {mutableStateOf("")}
     var newDesign by rememberSaveable { mutableStateOf(false) }
     var revisionProject by remember { mutableStateOf<Project?>(null) }
     val active = model.active
@@ -127,6 +129,8 @@ private fun NexoraStudio(model: StudioModel) {
                     VideoStudio(active, model.canUndo, model.canRedo, width, model::commit, model::undo, model::redo,
                         { videoPicker.launch(arrayOf("video/*")) }, { exported = it to "video/mp4" }, { message = it })
                 }
+                page == "Assets" || page == "Exports" -> key(page) {LibraryScreen(model,width,page){message=it}}
+                page == "Settings" -> StudioSettings(width)
                 page == "Queue" -> ExportQueue(model,width){message=it}
                 page == "Library" -> LibraryScreen(model, width) { message = it }
                 page == "Sync" -> SyncScreen(model, width) { page = "Account" }
@@ -153,13 +157,22 @@ private fun NexoraStudio(model: StudioModel) {
                             OutlinedButton(onClick = { page = "Library" }) { Text("Media library") }
                             OutlinedButton(onClick = { page = "Sync" }) { Text("Cloud sync") }
                             OutlinedButton({page="Queue"}) {Text("Export queue")}
+                            OutlinedButton({page="Assets"}) {Text("Assets")}
+                            OutlinedButton({page="Exports"}) {Text("Export history")}
+                            OutlinedButton({page="Settings"}) {Text("Settings")}
                         }
                     }
                     item {
                         Heading(if (page == "Studio") "Recent projects" else "Projects",
                             if (model.projects.isEmpty()) "Import a photo or video to start your first project." else null)
                     }
-                    items(if (page == "Studio") model.projects.take(5) else model.projects, key = { it.id }) { project ->
+                    if(page=="Projects")item {
+                        OutlinedTextField(search,{search=it},label={Text("Find a project")},singleLine=true)
+                        EditorActions {listOf("All","Photo","Video","Motion").forEach {f->FilterChip(f==draftFilter,{draftFilter=f},{Text(f)})}}
+                    }
+                    items(if (page == "Studio") model.projects.take(5) else model.projects.filter {
+                        it.title.contains(search,true) && when(draftFilter){"Photo"->it.photo!=null;"Motion"->it.motion!=null;"Video"->it.motion==null && it.photo==null;else->true}
+                    }, key = { it.id }) { project ->
                         Surface(color = Panel, shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, Line)) {
                             Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically) {

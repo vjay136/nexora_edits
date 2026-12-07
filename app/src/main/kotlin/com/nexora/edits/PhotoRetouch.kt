@@ -41,7 +41,7 @@ internal fun decodeRetouch(json: JSONArray?) = buildList {
 
 internal fun renderRetouch(source: Bitmap, strokes: List<RetouchStroke>): Bitmap {
     if (strokes.isEmpty()) return source
-    val result = source.copy(Bitmap.Config.ARGB_8888, true)
+    val result = checkNotNull(source.copy(Bitmap.Config.ARGB_8888, true))
     val canvas = Canvas(result)
     for (s in strokes) {
         if (s.points.isEmpty() || s.strength <= 0f) continue
@@ -75,7 +75,7 @@ internal fun renderRetouch(source: Bitmap, strokes: List<RetouchStroke>): Bitmap
             val bottom = ceil(s.points.maxOf { it.y }*h + dy+margin).toInt().coerceIn(top+1,result.height)
             // Freeze the sampled pixels before painting so overlapping clone paths cannot feed back.
             val captured = Bitmap.createBitmap(result, left, top, right-left, bottom-top)
-            sample = if (captured === result) captured.copy(Bitmap.Config.ARGB_8888,false) else captured
+            sample = if (captured === result) checkNotNull(captured.copy(Bitmap.Config.ARGB_8888,false)) else captured
             paint.shader = BitmapShader(sample, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
                 setLocalMatrix(Matrix().apply { setTranslate(left-dx,top-dy) })
             }

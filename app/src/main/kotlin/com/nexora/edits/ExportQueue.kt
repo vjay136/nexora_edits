@@ -22,6 +22,8 @@ internal fun ExportQueue(model:StudioModel,modifier:Modifier,report:(String)->Un
     val scope=rememberCoroutineScope()
     val manager=remember{WorkManager.getInstance(ctx)}
     val jobs by remember {manager.getWorkInfosByTagFlow(EXPORT_QUEUE)}.collectAsState(emptyList())
+    var retryable by remember { mutableStateOf(emptySet<java.util.UUID>()) }
+    LaunchedEffect(jobs) { retryable = pruneExportSnapshots(ctx,jobs) }
     var adding by remember{mutableStateOf(false)}
     var selected by remember{mutableStateOf(setOf<String>())}
     var submitting by remember{mutableStateOf(false)}
@@ -41,7 +43,7 @@ internal fun ExportQueue(model:StudioModel,modifier:Modifier,report:(String)->Un
                 else if(job.state==WorkInfo.State.SUCCEEDED)TextButton({
                     runCatching {ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(job.outputData.getString("uri"))).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))}
                         .onFailure{report("No viewer available")}
-                }){Text("Open")} else TextButton({
+                }){Text("Open")} else if(job.id in retryable) TextButton({
                     scope.launch {runCatching {retryQueued(ctx,job)}.onFailure {report(it.message ?: "Retry failed")}}
                 }){Text("Retry")}
             })

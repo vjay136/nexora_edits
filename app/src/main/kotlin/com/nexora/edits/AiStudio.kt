@@ -16,6 +16,8 @@ import kotlinx.coroutines.launch
 internal fun AiStudio(model: StudioModel, modifier: Modifier, pick: () -> Unit, accountPage: () -> Unit, report: (String) -> Unit) {
     var tab by rememberSaveable { mutableStateOf("Generate") }
     var prompt by rememberSaveable { mutableStateOf("") }
+    var style by rememberSaveable {mutableStateOf("As described")}
+    var crop by rememberSaveable {mutableFloatStateOf(0f)}
     var steps by rememberSaveable { mutableIntStateOf(4) }
     var available by remember { mutableStateOf(false) }
     var paid by remember { mutableStateOf(false) }
@@ -85,6 +87,14 @@ internal fun AiStudio(model: StudioModel, modifier: Modifier, pick: () -> Unit, 
             OutlinedTextField(prompt, { prompt = it.take(2000) }, label = { Text("Describe your image") },
                 modifier = Modifier.fillMaxWidth(), minLines = 3, enabled = !busy)
             PromptAssistant(cloud, prompt, !busy, { prompt = it }, report)
+            Text("Visual style")
+            EditorActions {listOf("As described","Photorealistic","Cinematic","Fantasy","Anime","Illustration","3D render","Product photography","Portrait","Architecture","Landscape","Poster","Abstract").forEach {name->
+                FilterChip(style==name,{style=name},{Text(name)},enabled=!busy)
+            }}
+            Text("Project crop")
+            EditorActions {listOf("Original" to 0f,"Square" to 1f,"Portrait" to .8f,"Story" to 9f/16f,"Wide" to 16f/9f).forEach {(name,value)->
+                FilterChip(crop==value,{crop=value},{Text(name)},enabled=!busy)
+            }}
             Text("Diffusion steps · $steps")
             Slider(value = steps.toFloat(), onValueChange = { steps = kotlin.math.round(it).toInt() },
                 valueRange = 1f..8f, steps = 6, enabled = !busy)
@@ -95,7 +105,7 @@ internal fun AiStudio(model: StudioModel, modifier: Modifier, pick: () -> Unit, 
             Button(enabled = !busy && available && prompt.isNotBlank() && (!paid || confirmPaid), onClick = {
                 val authorized = paid && confirmPaid
                 confirmPaid = false
-                run("Generating image…") { model.generatePhoto(prompt.trim(), steps, authorized) }
+                run("Generating image…") { model.generatePhoto(if(style=="As described")prompt.trim() else (style+" style. "+prompt.trim()).take(2000), steps, authorized,crop) }
             }) { Text("Generate and open project") }
             TextButton(enabled = !busy, onClick = { run("Checking availability…") { refresh() } }) { Text("Refresh status") }
         }

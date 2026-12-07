@@ -104,10 +104,11 @@ internal class CloudProjects(
     }
 
     suspend fun selectRevision(head: CloudHead, revision: Long?, index: CloudIndex): CloudStamp {
+        val token = active(index.owner).access
         if (revision == null || revision == head.stamp.revision) return head.stamp
         return stamp(request("$base/rpc/restore_studio_project_revision",JSONObject().put("project_id",head.id)
             .put("restore_revision",revision).put("expected_revision",requireNotNull(head.stamp.revision)),
-            active(index.owner).access,"POST",false))
+            token,"POST",false))
     }
 }
 

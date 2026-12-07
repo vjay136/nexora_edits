@@ -35,8 +35,9 @@ internal data class VideoOverlay(
     val locked: Boolean = false,
     val inMs: Long = 0,
     val outMs: Long = Long.MAX_VALUE,
+    val imageMime: String? = null,
 ) {
-    init { require(durationMs > 0 && scale in .15f..0.8f && opacity in 0f..1f && inMs >= 0 && outMs > inMs) }
+    init { require(durationMs > 0 && scale in .15f..0.8f && opacity in 0f..1f && inMs >= 0 && outMs > inMs && (imageMime == null || imageMime in listOf("image/png","image/jpeg","image/webp"))) }
 }
 
 internal data class Project(

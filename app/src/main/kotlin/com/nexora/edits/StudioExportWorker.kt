@@ -1,6 +1,11 @@
 package com.nexora.edits
 
 import android.content.ContentValues
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.pm.ServiceInfo
+import android.os.Build
+import androidx.core.app.NotificationCompat
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
@@ -21,6 +26,27 @@ internal const val EXPORT_QUEUE="studio-export-queue"
 private fun queueFile(context: Context, id: UUID): File =
     File(File(context.filesDir,"export-queue").apply {mkdirs()}, "$id.json")
 
+// Failed/cancelled drafts stay available for retry while their WorkInfo and snapshot are retained.
+internal suspend fun pruneExportSnapshots(context: Context, jobs: List<WorkInfo>): Set<UUID> = withContext(Dispatchers.IO) {
+    val records = jobs.associateBy { it.id }
+    val retained = mutableSetOf<UUID>()
+    val directory = File(context.filesDir,"export-queue")
+    val deadline = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+    val files = directory.listFiles().orEmpty().filter { it.extension == "json" }.sortedByDescending { it.lastModified() }
+    for (file in files) {
+        val id = runCatching { UUID.fromString(file.nameWithoutExtension) }.getOrNull() ?: continue
+        val state = records[id]?.state
+        when {
+            state == null && file.lastModified() >= deadline -> continue // enqueue can be in flight
+            state != null && !state.isFinished -> continue
+            (state == WorkInfo.State.FAILED || state == WorkInfo.State.CANCELLED) &&
+                retained.size < 32 && file.lastModified() >= deadline -> retained.add(id)
+            else -> AtomicFile(file).delete()
+        }
+    }
+    retained
+}
+
 internal suspend fun enqueueDraft(context: Context,project:Project): UUID=withContext(Dispatchers.IO) {
     val request=OneTimeWorkRequestBuilder<StudioExportWorker>().addTag(EXPORT_QUEUE)
         .addTag("title="+project.title.take(80)).setConstraints(Constraints.Builder().setRequiresStorageNotLow(true).build()).build()
@@ -36,6 +62,19 @@ internal suspend fun enqueueDraft(context: Context,project:Project): UUID=withCo
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class StudioExportWorker(context:Context,params:WorkerParameters):CoroutineWorker(context,params) {
     companion object { private val render=Mutex() }
+
+    private fun exportNotification(title:String):ForegroundInfo {
+        val channel="studio-render"
+        val notifications=applicationContext.getSystemService(NotificationManager::class.java)
+        notifications.createNotificationChannel(NotificationChannel(channel,"Media exports",NotificationManager.IMPORTANCE_LOW))
+        val cancel=WorkManager.getInstance(applicationContext).createCancelPendingIntent(id)
+        val notification=NotificationCompat.Builder(applicationContext,channel)
+            .setSmallIcon(R.drawable.studio_export).setContentTitle("Exporting project").setContentText(title)
+            .setOngoing(true).setOnlyAlertOnce(true).addAction(0,"Cancel",cancel).build()
+        val type=if(Build.VERSION.SDK_INT>=35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
+            else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        return ForegroundInfo(id.hashCode() or 1,notification,type)
+    }
     override suspend fun doWork():Result=withContext(Dispatchers.IO) {
         val snapshot=queueFile(applicationContext,id)
         val temp=File(applicationContext.cacheDir,"queue-$id.mp4")
@@ -43,6 +82,9 @@ class StudioExportWorker(context:Context,params:WorkerParameters):CoroutineWorke
         try {
             render.withLock {
                 val doc=Projects(applicationContext).decodeLocal(JSONObject(AtomicFile(snapshot).readFully().decodeToString()))
+                if(doc.clips.sumOf { it.lengthMs } >= 60_000L || doc.motion?.let { it.width.toLong()*it.height*it.duration >= 2_000_000_000L } == true) {
+                    setForeground(exportNotification(doc.title))
+                }
                 val video=doc.motion==null && doc.photo==null
                 val mime=if(video)"video/mp4" else if(doc.motion!=null)"image/gif" else "image/png"
                 val extension=mime.substringAfter('/')

@@ -40,9 +40,9 @@ private fun exports(context: Context): List<ExportRecord> {
 }
 
 @Composable
-internal fun LibraryScreen(model: StudioModel, modifier: Modifier, report: (String) -> Unit) {
+internal fun LibraryScreen(model: StudioModel, modifier: Modifier, initialTab:String="Templates", report: (String) -> Unit) {
     val context = LocalContext.current
-    var tab by rememberSaveable { mutableStateOf("Templates") }
+    var tab by rememberSaveable { mutableStateOf(initialTab) }
     var preset by rememberSaveable { mutableStateOf("") }
     var records by remember { mutableStateOf(emptyList<ExportRecord>()) }
     var loading by remember { mutableStateOf(false) }
@@ -59,12 +59,13 @@ internal fun LibraryScreen(model: StudioModel, modifier: Modifier, report: (Stri
     }
     LazyColumn(modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Heading("Media library") }
-        item { Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("Templates","Imports","Exports").forEach { name ->
+        item { EditorActions {
+            listOf("Templates","Assets","Imports","Exports").forEach { name ->
                 FilterChip(selected = tab == name, onClick = { tab = name }, label = { Text(name) })
             }
         } }
         when(tab) {
+            "Assets" -> {item {CaptureActions(model,report)};item {AssetCatalog(model,report)}}
             "Templates" -> items(presets.keys.toList()) { name ->
                 ListItem(headlineContent = { Text(name) }, supportingContent = { Text("Photo color preset") },
                     trailingContent = { TextButton(onClick = { preset = name; picker.launch(arrayOf("image/*")) }) { Text("Use template") } })

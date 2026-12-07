@@ -7,12 +7,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun VideoLayersPanel(layers: List<VideoOverlay>, duration: Long, pick: (Int) -> Unit, save: (List<VideoOverlay>) -> Unit) {
+internal fun VideoLayersPanel(layers: List<VideoOverlay>, duration: Long, pick: (Int, Boolean) -> Unit, save: (List<VideoOverlay>) -> Unit) {
     var selection by remember { mutableIntStateOf(0) }
     val index = selection.coerceIn(0, layers.lastIndex.coerceAtLeast(0))
     val layer = layers.getOrNull(index)
-    Heading("Video overlays")
-    OutlinedButton({ selection = 0; pick(-1) }, enabled = duration > 0 && layers.size < 4) { Text("Add overlay video") }
+    Heading("Overlay layers")
+    EditorActions {
+        OutlinedButton({ selection = 0; pick(-1, false) }, enabled = duration > 0 && layers.size < 4) { Text("Add overlay video") }
+        OutlinedButton({ selection = 0; pick(-1, true) }, enabled = duration > 0 && layers.size < 4) { Text("Add overlay image") }
+    }
     if (layer == null) return
     EditorActions {
         layers.forEachIndexed { i, item ->
@@ -53,7 +56,7 @@ internal fun VideoLayersPanel(layers: List<VideoOverlay>, duration: Long, pick: 
     EditorActions {
         TextButton({ edit(layer.copy(left = !layer.left)) }) { Text(if (layer.left) "Move right" else "Move left") }
         TextButton({ edit(layer.copy(bottom = !layer.bottom)) }) { Text(if (layer.bottom) "Move up" else "Move down") }
-        TextButton({ pick(index) }) { Text("Replace overlay") }
+        TextButton({ pick(index, layer.imageMime != null) }) { Text("Replace overlay") }
         TextButton({ save(layers.filterIndexed { i, _ -> i != index }) }) { Text("Remove overlay") }
     }
 }

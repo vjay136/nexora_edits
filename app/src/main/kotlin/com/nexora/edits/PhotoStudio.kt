@@ -39,8 +39,8 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
     var prompt by remember { mutableStateOf("") }
     var plan by remember(saved) { mutableStateOf(emptyList<PhotoCommand>()) }
     var tab by rememberSaveable { mutableStateOf("Adjust") }
-    var format by rememberSaveable { mutableStateOf(PhotoFormat.JPEG.name) }
-    var edge by rememberSaveable { mutableIntStateOf(4096) }
+    var format by rememberSaveable { mutableStateOf(studioPrefs(context).getString("photoFormat",PhotoFormat.JPEG.name) ?: PhotoFormat.JPEG.name) }
+    var edge by rememberSaveable { mutableIntStateOf(studioPrefs(context).getInt("photoEdge",4096)) }
     var quality by rememberSaveable { mutableIntStateOf(94) }
     val proposed = plan.fold(edit) { current, operation -> operation.apply(current) }
     LaunchedEffect(project.photo) {
@@ -48,7 +48,8 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
             .onSuccess { source = it }.onFailure { report(it.message ?: "Could not open photo") }
     }
     val currentProposal by rememberUpdatedState(proposed)
-    LaunchedEffect(source) {
+    LaunchedEffect(source, tab == "Retouch") {
+        if (tab == "Retouch") return@LaunchedEffect
         source?.let { bitmap ->
             snapshotFlow { currentProposal }.conflate().collect { change ->
                 try { preview = withContext(Dispatchers.Default) { renderPhoto(bitmap, change, context) } }

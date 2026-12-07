@@ -59,6 +59,16 @@ internal class StudioModel(application: Application) : AndroidViewModel(applicat
         private set
     private var importJob: Job? = null
 
+    fun openCapture(file:java.io.File, video:Boolean, report:(String)->Unit)=prepareImport(report) {
+        val uri=Uri.fromFile(file)
+        val project=withContext(Dispatchers.IO) {
+            if(video)Project(title="Camera recording",clips=listOf(readClip(context,uri)))
+            else { decodePhoto(context,uri,128).recycle();Project(title="Camera photo",photo=uri) }
+        }
+        persist(project)
+        open(project)
+    }
+
     fun cancelImport() { importJob?.cancel() }
 
     private fun prepareImport(report: (String) -> Unit, action: suspend () -> Unit) {
@@ -82,12 +92,12 @@ internal class StudioModel(application: Application) : AndroidViewModel(applicat
         open(project)
     }
 
-    suspend fun generatePhoto(prompt: String, steps: Int, confirmPaid: Boolean) {
+    suspend fun generatePhoto(prompt: String, steps: Int, confirmPaid: Boolean, aspect:Float=0f) {
         val file = cloud.generateImage(prompt, steps, java.io.File(context.filesDir, "generated"), confirmPaid)
         try {
             val uri = Uri.fromFile(file)
             withContext(Dispatchers.IO) { decodePhoto(context, uri, 128).recycle() }
-            val project = Project(title = prompt.trim().take(60), photo = uri)
+            val project = Project(title = prompt.trim().take(60), photo = uri, adjustments=PhotoEdit(aspectRatio=aspect))
             persist(project)
             open(project)
         } catch (e: Exception) {
@@ -134,6 +144,12 @@ internal class StudioModel(application: Application) : AndroidViewModel(applicat
         val stamp = cloud.projects.selectRevision(head, revision, status)
         persist(restored)
         cloud.projects.accept(head.id, stamp, status.owner)
+    }
+
+    fun createMotion(name:String,scene:com.nexora.editing.MotionScene) {
+        val project=Project(title=name,motion=scene)
+        persist(project)
+        open(project)
     }
 
     fun newAnimation() {

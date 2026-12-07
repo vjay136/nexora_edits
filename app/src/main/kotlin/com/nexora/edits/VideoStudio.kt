@@ -56,13 +56,22 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
     val overlayPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching {
             context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            val item = readClip(context, uri)
+            val mime = context.contentResolver.getType(uri)
+            val imageMime = mime?.takeIf { it.startsWith("image/") }
+            if (imageMime != null) {
+                require(imageMime in listOf("image/png", "image/jpeg", "image/webp")) { "Choose a PNG, JPEG or WebP image." }
+                val bounds = android.graphics.BitmapFactory.Options().also { it.inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+                require(bounds.outWidth > 0 && bounds.outHeight > 0) { "This image cannot be decoded." }
+            }
+            val source = uri.toString()
+            val duration = if (imageMime == null) readClip(context, uri).durationMs else clips.sumOf { it.lengthMs }
             val next = overlays.toMutableList()
             if (replaceLayer in next.indices) {
-                next[replaceLayer] = next[replaceLayer].copy(source = item.source, durationMs = item.durationMs)
+                next[replaceLayer] = next[replaceLayer].copy(source = source, durationMs = duration, imageMime = imageMime)
             } else {
                 require(next.size < 4) { "Four overlay layers are already in use." }
-                next.add(0, VideoOverlay(item.source, item.durationMs, left = next.size % 2 == 1,
+                next.add(0, VideoOverlay(source, duration, imageMime = imageMime, left = next.size % 2 == 1,
                     bottom = next.size >= 2, name = "Overlay ${next.size + 1}"))
             }
             videoComposition(clips, tracks, next)
@@ -360,9 +369,9 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         onValueChangeFinished = { replace(clip.copy(contrast = contrast)) })
                 }
                 if (tool == "Overlay") {
-                    VideoLayersPanel(overlays, clips.sumOf { it.lengthMs }, { requested ->
+                    VideoLayersPanel(overlays, clips.sumOf { it.lengthMs }, { requested, image ->
                         replaceLayer = requested
-                        overlayPicker.launch(arrayOf("video/*"))
+                        overlayPicker.launch(if (image) arrayOf("image/jpeg", "image/png", "image/webp") else arrayOf("video/*"))
                     }, { commit(project.copy(overlays = it)) })
                 }
                 if (tool == "Audio") {

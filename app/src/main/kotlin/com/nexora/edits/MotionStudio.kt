@@ -70,8 +70,8 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
     }
     var outputJob by remember { mutableStateOf<Job?>(null) }
     var progress by remember { mutableFloatStateOf(0f) }
-    var fps by rememberSaveable { mutableIntStateOf(15) }
-    var loop by rememberSaveable { mutableStateOf(true) }
+    var fps by rememberSaveable { mutableIntStateOf(studioPrefs(context).getInt("motionFps",15)) }
+    var loop by rememberSaveable { mutableStateOf(studioPrefs(context).getBoolean("motionLoop",true)) }
     LaunchedEffect(running) {
         if (running) {
             val start = SystemClock.elapsedRealtime() - (if(cursor==scene.duration) 0 else cursor)
