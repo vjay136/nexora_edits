@@ -100,7 +100,7 @@ internal fun importAudio(context: Context, uri: Uri): AudioTrack {
     } finally { retriever.release() }
 }
 
-internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> = emptyList(), overlay: VideoOverlay? = null): Composition {
+internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> = emptyList(), overlay: VideoOverlay? = null, previewHeight: Int? = null): Composition {
     require(clips.isNotEmpty()) { "Add a video clip first" }
     val edits = clips.map { clip ->
         val effects = Effects(emptyList(), clip.videoEffects())
@@ -156,7 +156,11 @@ internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> =
         }
     }
     return Composition.Builder(sequences).setVideoCompositorSettings(settings)
-        .experimentalSetForceAudioTrack(needsLeadingSilence).build()
+        .experimentalSetForceAudioTrack(needsLeadingSilence).apply {
+            if (previewHeight != null) {
+                setEffects(Effects(emptyList(), listOf(androidx.media3.effect.Presentation.createForHeight(previewHeight))))
+            }
+        }.build()
 }
 
 internal fun timelineEncoder(context: Context, clips: List<Clip>): androidx.media3.transformer.Transformer.Builder {

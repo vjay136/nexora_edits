@@ -8,9 +8,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
-import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
-import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
@@ -100,7 +98,7 @@ private class OverlayPreview(
     private var pendingSeek = 0L
 
     init {
-        val identity = listOf(project.clips, project.audioTracks, project.overlay).toString()
+        val identity = listOf("preview-v1", project.id, project.clips, project.audioTracks, project.overlay).toString()
         val digest = MessageDigest.getInstance("SHA-256").digest(identity.encodeToByteArray())
         val name = digest.joinToString("") { "%02x".format(it) }
         output = File(directory, name + ".mp4")
@@ -117,8 +115,7 @@ private class OverlayPreview(
         if (output.isFile && output.length() > 0) { openPreview(); return }
         meter.status = "Preparing overlay preview…"
         try {
-            val composition = videoComposition(project.clips, project.audioTracks, project.overlay).buildUpon()
-                .setEffects(Effects(emptyList(), listOf(Presentation.createForHeight(480)))).build()
+            val composition = videoComposition(project.clips, project.audioTracks, project.overlay, previewHeight = 480)
             encoder = timelineEncoder(context, project.clips).addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     encoder = null
