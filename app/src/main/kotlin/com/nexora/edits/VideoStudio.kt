@@ -281,11 +281,17 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                     val maxOverlap = (minOf(clip.lengthMs, following.lengthMs) - 1).coerceAtMost(5000)
                     if (maxOverlap >= 50 && clip.canNest() && following.canNest()) {
                         var overlap by remember(clip, following) { mutableFloatStateOf(minOf(400, maxOverlap).toFloat()) }
+                        var mode by remember(clip, following) { mutableStateOf(OverlapMode.DISSOLVE) }
+                        var smooth by remember(clip, following) { mutableStateOf(false) }
+                        EditorActions { OverlapMode.entries.forEach {
+                            FilterChip(mode == it, { mode = it }, { Text(it.label) })
+                        } }
+                        FilterChip(smooth, { smooth = !smooth }, { Text("Ease overlap in and out") })
                         Text("Overlap · ${overlap.toInt()} ms", style = MaterialTheme.typography.labelLarge)
                         if (maxOverlap > 50) Slider(overlap, { overlap = it }, valueRange = 50f..maxOverlap.toFloat())
                         OutlinedButton({
-                            group(index, 2, 1) { makeDissolve(context, clip, following, overlap.toLong()) }
-                        }, enabled = groupJob == null && clips.size < 30) { Text("Overlap cross-dissolve") }
+                            group(index, 2, 1) { makeDissolve(context, clip, following, overlap.toLong(), mode, smooth) }
+                        }, enabled = groupJob == null && clips.size < 30) { Text(if (mode == OverlapMode.DISSOLVE) "Overlap cross-dissolve" else "Apply ${mode.label.lowercase()}") }
                     }
                     fun setEdge(next: TransitionEdge) {
                         update(clips.toMutableList().apply {

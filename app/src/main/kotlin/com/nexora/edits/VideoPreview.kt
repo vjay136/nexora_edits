@@ -44,7 +44,15 @@ internal class PreviewMeter : TeeAudioProcessor.AudioBufferSink {
 
     @Volatile private var expectedStartUs = 0L
 
+    @Volatile var droppedFrames = 0
+        private set
+
     fun observeFrames(player: ExoPlayer, sourceStartMs: Long) {
+        player.addAnalyticsListener(object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+            override fun onDroppedVideoFrames(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
+                this@PreviewMeter.droppedFrames += droppedFrames
+            }
+        })
         player.addListener(object : Player.Listener {
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
                 expectedStartUs = newPosition.positionMs.coerceAtLeast(0) * 1000

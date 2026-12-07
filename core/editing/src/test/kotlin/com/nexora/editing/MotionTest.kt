@@ -12,6 +12,11 @@ class MotionTest {
         assertEquals(.6f,inserted.at(500).x)
         assertFailsWith<IllegalArgumentException>{MotionScene(500,layers=listOf(layer))}
     }
+    @Test fun pingPongSamplesBothHalvesAndStopsAtStart() {
+        val scene=MotionScene(duration=1000,pingPong=true)
+        assertEquals(2000,scene.playbackDuration)
+        assertEquals(listOf(0,500,1000,500,0),listOf(0,500,1000,1500,2000).map(scene::timeAtPlayback))
+    }
     @org.junit.Test fun parentingOrdersAncestorsAndRejectsCycles() {
         val root=MotionLayer("root","Circle")
         val child=MotionLayer("child","Star",parentId=root.id)

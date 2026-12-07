@@ -72,12 +72,13 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
     var progress by remember { mutableFloatStateOf(0f) }
     var fps by rememberSaveable { mutableIntStateOf(studioPrefs(context).getInt("motionFps",15)) }
     var loop by rememberSaveable { mutableStateOf(studioPrefs(context).getBoolean("motionLoop",true)) }
-    LaunchedEffect(running) {
+    LaunchedEffect(running,scene.duration,scene.pingPong) {
         if (running) {
             val start = SystemClock.elapsedRealtime() - (if(cursor==scene.duration) 0 else cursor)
             while (running) {
-                time=(SystemClock.elapsedRealtime()-start).toInt().coerceAtMost(scene.duration)
-                if(time==scene.duration) running=false else delay(16)
+                val elapsed=(SystemClock.elapsedRealtime()-start).toInt()
+                time=scene.timeAtPlayback(elapsed)
+                if(elapsed>=scene.playbackDuration) running=false else delay(16)
             }
         }
     }
@@ -131,6 +132,16 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                             Button({applyPose(pose)},enabled=layer.keys.none {it.timeMs==cursor}){Text("Add keyframe")}
                             TextButton({update(layer.copy(keys=layer.keys.filter {it.timeMs!=cursor}))},enabled=layer.keys.size>1 && layer.keys.any { it.timeMs==cursor }){Text("Remove keyframe")}
                         }
+                        var pickedKey by remember(layer.id) { mutableStateOf<MotionKey?>(null) }
+                        val currentKey=layer.keys.find { it.timeMs==cursor }
+                        EditorActions {
+                            TextButton({ pickedKey=currentKey },enabled=currentKey!=null){Text("Copy keyframe")}
+                            val copied=pickedKey
+                            if(copied!=null && copied in layer.keys){
+                                TextButton({update(layer.key(cursor,copied.pose,copied.easing));pickedKey=null},enabled=currentKey==null){Text("Paste at playhead")}
+                                TextButton({update(layer.key(cursor,copied.pose,copied.easing).let { placed -> placed.copy(keys=placed.keys.filter { it.timeMs!=copied.timeMs }) });pickedKey=null},enabled=currentKey==null){Text("Move to playhead")}
+                            }
+                        }
                         val currentEase=layer.keys.lastOrNull { it.timeMs<=cursor }?.easing ?: Easing.Linear
                         EditorActions { Easing.entries.forEach { e -> FilterChip(currentEase==e,{update(layer.key(cursor,pose,e))},{Text(e.name)}) } }
                         MotionValue("Position X",pose.x,0f..1f,{pending=pose.copy(x=it)},{applyPose(pose)})
@@ -145,6 +156,7 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                             FilterChip(scene.duration==d,{running=false;time=cursor.coerceAtMost(d);save(scene.copy(duration=d))},{Text("${d/1000} s")},
                                 enabled=scene.layers.all {it.keys.last().timeMs<=d})
                         } }
+                        FilterChip(scene.pingPong,{running=false;save(scene.copy(pingPong=!scene.pingPong))},{Text("Ping-pong playback")})
                         Text("Dimensions")
                         EditorActions { listOf(384 to 384,512 to 288,288 to 512,640 to 360).forEach { (w,h) ->
                             FilterChip(scene.width==w && scene.height==h,{save(scene.copy(width=w,height=h))},{Text("$w × $h")})

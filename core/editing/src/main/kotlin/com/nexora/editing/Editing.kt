@@ -17,6 +17,11 @@ data class PhotoLayer(
     val outline: Float = 0f,
     val shadow: Boolean = false,
     val gradient: Boolean = false,
+    val textPath: String = "Straight",
+    val underline: Boolean = false,
+    val strike: Boolean = false,
+    val lineSpacing: Float = 1f,
+    val highlight: Boolean = false,
 )
 
 data class PhotoEdit(
@@ -68,7 +73,7 @@ data class Clip(
     val groupType: String = "Sequence",
 ) {
     init {
-        require(children.size <= 30 && groupType in listOf("Sequence", "Dissolve"))
+        require(children.size <= 30 && groupType in listOf("Sequence", "Dissolve", "Push left", "Push right", "Wipe left", "Wipe right"))
         require(source.isNotBlank() && durationMs > 0 && startMs in 0 until endMs && endMs <= durationMs)
     }
 

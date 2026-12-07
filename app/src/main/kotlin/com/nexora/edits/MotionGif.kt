@@ -26,7 +26,7 @@ internal suspend fun writeMotionGif(scene: MotionScene, fps: Int, loop: Boolean,
         out.write("NETSCAPE2.0".toByteArray(Charsets.US_ASCII))
         bytes(3,1,0,0,0)
     }
-    val frames = (scene.duration*fps+999)/1000
+    val frames = (scene.playbackDuration*fps+999)/1000
     val bitmap = Bitmap.createBitmap(scene.width,scene.height,Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val pixels = IntArray(scene.width*scene.height)
@@ -34,10 +34,10 @@ internal suspend fun writeMotionGif(scene: MotionScene, fps: Int, loop: Boolean,
         for (frame in 0 until frames) {
             currentCoroutineContext().ensureActive()
             // Sample the final pose on the last frame, distribute centiseconds across the requested runtime.
-            val time = if (frames == 1) 0 else (frame.toLong()*scene.duration/(frames-1)).toInt()
-            drawMotion(canvas,scene,time,scene.width.toFloat(),scene.height.toFloat(),media)
+            val time = if (frames == 1) 0 else (frame.toLong()*scene.playbackDuration/(frames-1)).toInt()
+            drawMotion(canvas,scene,scene.timeAtPlayback(time),scene.width.toFloat(),scene.height.toFloat(),media)
             bitmap.getPixels(pixels,0,scene.width,0,0,scene.width,scene.height)
-            val delay = ((frame+1L)*scene.duration/(10*frames) - frame.toLong()*scene.duration/(10*frames)).toInt().coerceAtLeast(1)
+            val delay = ((frame+1L)*scene.playbackDuration/(10*frames) - frame.toLong()*scene.playbackDuration/(10*frames)).toInt().coerceAtLeast(1)
             bytes(0x21,0xf9,4,4); word(delay); bytes(0,0,0x2c)
             word(0); word(0); word(scene.width); word(scene.height); bytes(0,8)
             writeLzw(pixels,out)

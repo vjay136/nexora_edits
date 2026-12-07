@@ -16,7 +16,7 @@ import java.nio.ByteOrder
 import kotlin.math.roundToInt
 
 internal suspend fun captionAudio(context:Context,source:String,start:Long,end:Long):ByteArray=withContext(Dispatchers.IO) {
-    require(end-start in 1L..15_000L)
+    require(start>=0 && end>start && end<=Long.MAX_VALUE/1000 && end-start<=15_000L)
     val rate=16_000
     val count=((end-start)*rate/1000).toInt()
     val sums=FloatArray(count)
@@ -43,7 +43,12 @@ internal suspend fun captionAudio(context:Context,source:String,start:Long,end:L
     bytes.array()
 }
 
-internal fun replaceCaptionRange(existing:List<Subtitle>,start:Long,end:Long,replacement:List<Subtitle>):List<Subtitle> {
+internal fun replaceCaptionRange(existing:List<Subtitle>,start:Long,end:Long,replacement:List<Subtitle>,
+    observed:List<Subtitle> = existing):List<Subtitle> {
+    fun overlaps(cue:Subtitle) = cue.start<end && cue.end>start
+    require(existing.filter(::overlaps)==observed.filter(::overlaps)) {
+        "Captions in this selection changed. Transcribe again to review the latest edit."
+    }
     require(replacement.all { it.start>=start && it.end<=end })
     val result=buildList {
         for(cue in existing) {
@@ -65,6 +70,8 @@ internal fun CaptionAssistant(clip:Clip,cursor:()->Long,change:(List<Subtitle>)-
     val cloud=remember(context){Cloud(context)}
     val scope=rememberCoroutineScope()
     val cues by rememberUpdatedState(clip.style.subtitles)
+    val applyChange by rememberUpdatedState(change)
+    var observed by remember {mutableStateOf(emptyList<Subtitle>())}
     var start by remember {mutableLongStateOf(0)}
     var end by remember {mutableLongStateOf(0)}
     var confirm by remember {mutableStateOf(false)}
@@ -81,7 +88,7 @@ internal fun CaptionAssistant(clip:Clip,cursor:()->Long,change:(List<Subtitle>)-
     if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text("Transcribe selected audio?")},
         text={Text("Send ${(end-start)/1000f} seconds of source audio to the configured Gemini provider. You can review the captions before applying them.")},
         confirmButton={TextButton(onClick={
-            confirm=false;busy=true
+            confirm=false;busy=true;observed=cues.toList()
             scope.launch {
                 try {
                     val audio=captionAudio(context,clip.source,start,end)
@@ -102,8 +109,9 @@ internal fun CaptionAssistant(clip:Clip,cursor:()->Long,change:(List<Subtitle>)-
             text={Column(Modifier.verticalScroll(rememberScrollState())) {
                 selected.forEach {Text("${it.start}–${it.end} ms · ${it.text}")}
             }},confirmButton={TextButton(onClick={
-                try{change(replaceCaptionRange(cues,start,end,selected));proposed=null}
+                try{applyChange(replaceCaptionRange(cues,start,end,selected,observed))}
                 catch(e:IllegalArgumentException){report(e.message ?: "Unable to apply captions")}
+                finally{proposed=null}
             }){Text("Replace captions in selection")}},dismissButton={TextButton(onClick={proposed=null}){Text("Discard")}})
     }
 }

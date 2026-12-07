@@ -238,6 +238,15 @@ private fun drawLayerText(canvas: Canvas, layer: PhotoLayer, centerX: Float, cen
     val measured=lines.maxOf {paint.measureText(it)}
     if(measured<=0f) return
     paint.textSize=(paint.textSize*width/measured).coerceAtMost(maxOf(canvas.width,canvas.height)*2f)
+    val shaped = layer.textPath=="Curved" || layer.textPath=="Circular"
+    if (shaped) {
+        val sweep=if(layer.textPath=="Circular") 330f else 110f
+        val outer=width*.5f
+        val length=Math.toRadians(sweep.toDouble()).toFloat()*outer
+        val fit=paint.textSize*length/width
+        val rings=1f+(lines.size-1)*1.4f*layer.lineSpacing
+        paint.textSize=minOf(fit,outer*.75f/rings)
+    }
     paint.textAlign=when(layer.textAlign) {
         "Left" -> Paint.Align.LEFT
         "Right" -> Paint.Align.RIGHT
@@ -248,7 +257,7 @@ private fun drawLayerText(canvas: Canvas, layer: PhotoLayer, centerX: Float, cen
         Paint.Align.RIGHT -> centerX+width/2
         else -> centerX
     }
-    val spacing=paint.fontSpacing
+    val spacing=paint.fontSpacing*layer.lineSpacing
     val baseline=centerY-(paint.descent()+paint.ascent())/2-(lines.size-1)*spacing/2
     val opacity=paint.alpha
     val outline=if(layer.outline>0) Paint(paint).apply {
@@ -267,9 +276,23 @@ private fun drawLayerText(canvas: Canvas, layer: PhotoLayer, centerX: Float, cen
         paint.shader=android.graphics.LinearGradient(centerX-width/2,centerY,centerX+width/2,centerY,
             layer.color,end,Shader.TileMode.CLAMP)
     }
-    lines.forEachIndexed { i,line ->
-        val y=baseline+i*spacing
-        if(outline!=null) canvas.drawText(line,x,y,outline)
-        canvas.drawText(line,x,y,paint)
+    if(shaped) drawArcText(canvas,layer,lines,centerX,centerY,width,spacing,paint,outline)
+    else {
+        paint.isUnderlineText=layer.underline
+        paint.isStrikeThruText=layer.strike
+        lines.forEachIndexed { i,line ->
+            val y=baseline+i*spacing
+            if(layer.highlight && line.isNotEmpty()) {
+                val length=paint.measureText(line)
+                val left=when(paint.textAlign) {
+                    Paint.Align.RIGHT -> x-length
+                    Paint.Align.CENTER -> x-length/2
+                    else -> x
+                }
+                canvas.drawRect(left,y+paint.ascent(),left+length,y+paint.descent(),highlightPaint(layer,paint))
+            }
+            if(outline!=null) canvas.drawText(line,x,y,outline)
+            canvas.drawText(line,x,y,paint)
+        }
     }
 }

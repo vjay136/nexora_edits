@@ -25,6 +25,8 @@ class CaptionAssistantTest {
             assertEquals(16000,bytes.getInt(24))
             assertTrue((44 until wav.size-1 step 2).any { kotlin.math.abs(bytes.getShort(it).toInt())>100 })
             assertTrue(runCatching {captionAudio(context,Uri.fromFile(file).toString(),0,16_000)}.isFailure)
+            assertTrue(runCatching {captionAudio(context,Uri.fromFile(file).toString(),-1,1)}.isFailure)
+            assertTrue(runCatching {captionAudio(context,Uri.fromFile(file).toString(),Long.MAX_VALUE-1,Long.MAX_VALUE)}.isFailure)
         } finally {file.delete()}
         Unit
     }
@@ -34,5 +36,9 @@ class CaptionAssistantTest {
         assertEquals(listOf(Subtitle(100,300,"Old"),added,Subtitle(700,1000,"Old")),
             replaceCaptionRange(original,300,700,listOf(added)))
         assertTrue(runCatching {replaceCaptionRange(original,300,700,listOf(added.copy(start=0)))}.isFailure)
+        val edited=original.map {it.copy(text="Manual edit")}
+        assertTrue(runCatching {replaceCaptionRange(edited,300,700,listOf(added),original)}.isFailure)
+        val outside=Subtitle(1500,1800,"New subtitle")
+        assertTrue(outside in replaceCaptionRange(original+outside,300,700,listOf(added),original))
     }
 }

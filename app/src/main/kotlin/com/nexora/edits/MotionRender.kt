@@ -8,7 +8,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal fun MotionScene.encodeMotion() = JSONObject().put("duration", duration).put("background", background)
-    .put("width",width).put("height",height).put("layers", JSONArray(layers.map { layer ->
+    .put("pingPong",pingPong).put("width",width).put("height",height).put("layers", JSONArray(layers.map { layer ->
         JSONObject().put("parent",layer.parentId).put("visible",layer.visible).put("source",layer.source).put("id",layer.id).put("kind",layer.kind).put("text",layer.text).put("color",layer.color)
             .put("keys",JSONArray(layer.keys.map { key ->
                 val p = key.pose
@@ -26,7 +26,7 @@ internal fun JSONObject.decodeMotion(): MotionScene {
             fun value(n: Int) = row.getDouble(n).toFloat()
             MotionKey(row.getInt(0),Pose(value(1),value(2),value(3),value(4),value(5)),Easing.valueOf(row.getString(6)))
         },obj.optString("source"),obj.optString("parent"),obj.optBoolean("visible",true))
-    },getInt("width"),getInt("height"))
+    },getInt("width"),getInt("height"),optBoolean("pingPong",false))
 }
 
 internal fun drawMotion(canvas: Canvas, scene: MotionScene, time: Int, width: Float, height: Float, media: Map<String,MotionMedia> = emptyMap()) {

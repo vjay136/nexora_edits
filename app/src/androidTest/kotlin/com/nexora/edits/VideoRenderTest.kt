@@ -41,6 +41,44 @@ class VideoRenderTest {
         } finally { if (done.count > 0) instrumentation.runOnMainSync { engine?.cancel() } }
     }
 
+    @Test fun directionalWipesRevealFixedPixelsWhilePushesMoveIncomingPixels() = kotlinx.coroutines.runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val files = mutableListOf<File>()
+        fun makeImage(incoming: Boolean): Clip {
+            val bitmap = Bitmap.createBitmap(160, 90, Bitmap.Config.ARGB_8888)
+            for (y in 0 until 90) for (x in 0 until 160) bitmap.setPixel(x, y,
+                if (!incoming) Color.RED else if (x < 80) Color.BLUE else Color.GREEN)
+            val file = File.createTempFile("transition-panels", ".png", context.cacheDir).also(files::add)
+            try { file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) } }
+            finally { bitmap.recycle() }
+            return readClip(context, Uri.fromFile(file)).copy(endMs = 1000)
+        }
+        try {
+            val first = makeImage(false)
+            val second = makeImage(true)
+            for (mode in OverlapMode.entries.filter { it != OverlapMode.DISSOLVE }) {
+                val blend = makeDissolve(context, first, second, 600, mode, smooth = true)[1]
+                files += File(requireNotNull(Uri.parse(blend.source).path))
+                val reader = MediaMetadataRetriever()
+                try {
+                    reader.setDataSource(context, Uri.parse(blend.source))
+                    val frame = requireNotNull(reader.getFrameAtTime(300000, MediaMetadataRetriever.OPTION_CLOSEST))
+                    try {
+                        val left = frame.getPixel(frame.width / 5, frame.height / 2)
+                        val right = frame.getPixel(frame.width * 4 / 5, frame.height / 2)
+                        val inPixel = if (mode.direction > 0) right else left
+                        val outPixel = if (mode.direction > 0) left else right
+                        assertTrue("Missing outgoing red at $mode", Color.red(outPixel) > 180 && Color.blue(outPixel) < 60)
+                        val green = (mode.direction > 0) == mode.wipe
+                        assertTrue("Unexpected incoming pixel at $mode: ${Integer.toHexString(inPixel)}",
+                            if (green) Color.green(inPixel) > 160 && Color.blue(inPixel) < 65
+                            else Color.blue(inPixel) > 160 && Color.green(inPixel) < 65)
+                    } finally { frame.recycle() }
+                } finally { reader.release() }
+            }
+        } finally { files.forEach { it.delete() } }
+    }
+
     @Test fun overlappingDissolveFadesAudioInBothDirections() = kotlinx.coroutines.runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

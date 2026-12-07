@@ -319,7 +319,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Transform properties | Partial | VideoMotionPanel / MotionStudio |
 | Add keyframe | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
 | Delete keyframe | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
-| Duplicate keyframe | Open | Acceptance outstanding |
+| Duplicate keyframe | Implemented | Motion Studio copy and paste at playhead |
 | Move keyframe | Partial | VideoMotionPanel / MotionStudio |
 | Keyframe interpolation | Partial | VideoMotionPanel / MotionStudio |
 | Linear | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
@@ -332,7 +332,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Motion paths | Partial | VideoMotionPanel / MotionStudio |
 | Follow path | Open | Acceptance outstanding |
 | Loop | Partial | VideoMotionPanel / MotionStudio |
-| Ping-pong | Open | Acceptance outstanding |
+| Ping-pong | Implemented | Motion preview and GIF export |
 | Stagger | Open | Acceptance outstanding |
 | Parent/child transforms | Implemented | MotionStudio / MotionRender |
 | Animated masks | Open | Acceptance outstanding |
@@ -351,10 +351,10 @@ This inventory preserves the individual product requests for acceptance tracking
 | Font size | Partial | PhotoLayers / PhotoMedia |
 | Font weight | Partial | PhotoLayers / PhotoMedia |
 | Italic | Implemented | PhotoLayers / PhotoMedia / MotionStudio |
-| Underline | Open | Acceptance outstanding |
-| Strikethrough | Open | Acceptance outstanding |
+| Underline | Implemented | Straight and arc text layer renderer; PhotoTypographyTest |
+| Strikethrough | Implemented | Straight and arc text layer renderer; PhotoTypographyTest |
 | Letter spacing | Partial | PhotoLayers / PhotoMedia |
-| Line spacing | Partial | PhotoLayers / PhotoMedia |
+| Line spacing | Implemented | Photo layers support 60–200% multiline spacing on straight, curved and circular text |
 | Alignment | Open | Acceptance outstanding |
 | Paragraph spacing | Open | Acceptance outstanding |
 | Text direction | Open | Acceptance outstanding |
@@ -362,14 +362,14 @@ This inventory preserves the individual product requests for acceptance tracking
 | Gradient text | Implemented | PhotoLayers / PhotoMedia / MotionStudio |
 | Text stroke | Implemented | PhotoLayers / PhotoMedia / MotionStudio |
 | Text shadow | Implemented | PhotoLayers / PhotoMedia / MotionStudio |
-| Background | Open | Acceptance outstanding |
-| Highlight | Open | Acceptance outstanding |
+| Background | Partial | Photo text supports contrasting background highlights that follow its line or arc |
+| Highlight | Implemented | Contrast-aware background behind each photo text line or arc |
 | Outline | Partial | PhotoLayers / PhotoMedia |
 | Glow | Open | Acceptance outstanding |
 | Blur | Open | Acceptance outstanding |
 | 3D-style text | Open | Acceptance outstanding |
-| Curved text | Open | Acceptance outstanding |
-| Circular text | Open | Acceptance outstanding |
+| Curved text | Implemented | PhotoArcText draws glyphs on 110-degree arcs |
+| Circular text | Implemented | PhotoArcText draws glyphs on 330-degree rings |
 | Vertical text | Open | Acceptance outstanding |
 | Text on path | Open | Acceptance outstanding |
 | Text wrapping | Open | Acceptance outstanding |
@@ -602,7 +602,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Improve the photo | Open | Acceptance outstanding |
 | Make this product photo look professional | Open | Acceptance outstanding |
 | Speech-to-text | Open | Acceptance outstanding |
-| Automatic subtitles | Open | Acceptance outstanding |
+| Automatic subtitles | Partial | Reviewable Gemini captions for selected source excerpts up to 15 seconds. Full-project transcription and live model accuracy require separate acceptance. |
 | Translation | Open | Acceptance outstanding |
 | Voiceover generation | Partial | Cloud / AI gateway |
 | Text-to-speech | Implemented | Narration uses an installed offline Android voice |
@@ -611,7 +611,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Voice enhancement | Open | Acceptance outstanding |
 | Silence detection | Open | Acceptance outstanding |
 | Speaker detection where supported | Open | Acceptance outstanding |
-| Audio transcription | Open | Automatic audio-to-caption alignment remains open |
+| Audio transcription | Partial | CaptionAssistant decodes selected audio to WAV. The hosted transcription route validates model timings and the Android client applies approved subtitles. Operator credential needed for inference. |
 | Subtitle translation | Open | Acceptance outstanding |
 | Beat detection | Open | Acceptance outstanding |
 | Music matching | Open | Acceptance outstanding |
@@ -874,5 +874,5 @@ This inventory preserves the individual product requests for acceptance tracking
 | Resolution adaptation | Partial | VideoStudio / VideoMedia |
 | Crash-safe temporary files | Open | Acceptance outstanding |
 | Efficient bitmap management | Open | Acceptance outstanding |
-| Lifecycle-aware preview playback | Open | Acceptance outstanding |
-| Frame-drop monitoring | Open | Acceptance outstanding |
+| Lifecycle-aware preview playback | Implemented | VideoStudio pauses on stop and releases player on disposal |
+| Frame-drop monitoring | Partial | ExoPlayer decoder reports drops in single-clip and rendered proxy previews |

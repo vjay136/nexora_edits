@@ -142,12 +142,18 @@ class PhotoControlsTest {
             click("Italic")
             click("Text shadow")
             click("Gradient fill")
+            click("Curved text")
+            click("Underline")
+            click("Strikethrough")
+            click("Text highlight")
             ui.runOnIdle {
                 val text=project.value.adjustments.layers.last()
                 assertEquals("Nexora\nEdits", text.text)
                 assertEquals("Right",text.textAlign)
                 assertEquals("Italic",text.textStyle)
                 assertTrue(text.shadow && text.gradient)
+                assertEquals("Curved",text.textPath)
+                assertTrue(text.highlight && text.strike && text.underline)
             }
             click("Export")
             click("PNG")

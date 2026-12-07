@@ -87,7 +87,17 @@ internal fun PhotoLayers(layers: List<PhotoLayer>, preview: (List<PhotoLayer>) -
         EditorActions {
             FilterChip(current.shadow, {replace(current.copy(shadow=!current.shadow))}, {Text("Text shadow")})
             FilterChip(current.gradient, {replace(current.copy(gradient=!current.gradient))}, {Text("Gradient fill")})
+            FilterChip(current.underline,{replace(current.copy(underline=!current.underline))},{Text("Underline")})
+            FilterChip(current.strike,{replace(current.copy(strike=!current.strike))},{Text("Strikethrough")})
+            FilterChip(current.highlight,{replace(current.copy(highlight=!current.highlight))},{Text("Text highlight")})
         }
+        EditorActions {
+            for (path in listOf("Straight","Curved","Circular")) {
+                FilterChip(current.textPath==path,{replace(current.copy(textPath=path))},{Text("$path text")})
+            }
+        }
+        if (current.text.contains('\n')) PreciseSlider("Line spacing (%)",current.lineSpacing*100,60f..200f,1f,100f,
+            {replace(current.copy(lineSpacing=it/100),preview)},{replace(current.copy(lineSpacing=it/100))})
         PreciseSlider("Outline width (% of type size)",current.outline*100,0f..15f,.5f,0f,
             {replace(current.copy(outline=it/100),preview)},{replace(current.copy(outline=it/100))})
     }
