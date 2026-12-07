@@ -69,6 +69,12 @@ internal class Cloud(context: Context) {
         }
     }
 
+    suspend fun transcribe(audio:ByteArray):org.json.JSONArray {
+        val token=activeSession().access
+        val body=JSONObject().put("audio",Base64.encodeToString(audio,Base64.NO_WRAP))
+        return call("/functions/v1/ai-plan/transcribe",body,token).getJSONArray("cues")
+    }
+
     suspend fun clipPlan(prompt:String,clip:com.nexora.editing.Clip):JSONObject =
         call("/functions/v1/ai-plan/video-plan", JSONObject().put("prompt",prompt).put("durationMs",clip.lengthMs)
             .put("hasAudio",clip.hasAudio),activeSession().access)
@@ -241,4 +247,3 @@ private class SessionVault(context: Context) {
         preferences.edit().remove("encrypted").commit()
     }
 }
-

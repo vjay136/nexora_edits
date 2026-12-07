@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 Pro Android pilot
+
+- Save portable project bundles with source files and restore them offline.
+- Apply and reorder GPU video effects, create variable-speed sections, cross-dissolve two sources and nest clips.
+- Retouch photos with a texture-matching heal brush, selective desaturation, opacity masks, noise reduction and chroma key.
+- Save and restore revisioned cloud documents, including motion projects.
+
 ## 0.4.0 Pro development build
 
 - Create layered motion projects, place keyframes, import animated GIFs, and render animated gallery exports.

@@ -41,6 +41,47 @@ class VideoRenderTest {
         } finally { if (done.count > 0) instrumentation.runOnMainSync { engine?.cancel() } }
     }
 
+    @Test fun overlappingDissolveBlendsBothSourcesAndNestedClipsRestore() = kotlinx.coroutines.runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val files = mutableListOf<File>()
+        fun image(color: Int): Clip {
+            val file = File.createTempFile("solid-still", ".png", context.cacheDir).also(files::add)
+            val bitmap = Bitmap.createBitmap(160, 90, Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(color)
+            try { file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) } }
+            finally { bitmap.recycle() }
+            return readClip(context, Uri.fromFile(file)).copy(endMs = 1400)
+        }
+        try {
+            val red = image(Color.RED)
+            val blue = image(Color.BLUE)
+            val pieces = makeDissolve(context, red, blue, 600)
+            val blend = pieces[1]
+            files += File(requireNotNull(Uri.parse(blend.source).path))
+            assertEquals(2200L, pieces.sumOf { it.lengthMs })
+            assertEquals(listOf(red.source, blue.source), blend.children.map { it.source })
+            val sequence = renderGroup(context, pieces)
+            files += File(requireNotNull(Uri.parse(sequence.source).path))
+            val project = Project(title = "Nested cross-dissolve", clips = listOf(sequence))
+            assertEquals(project, Projects(context).decodeLocal(Projects(context).document(project)))
+            val reader = MediaMetadataRetriever()
+            try {
+                reader.setDataSource(context, Uri.parse(sequence.source))
+                fun at(ms: Long): Int {
+                    val bitmap = requireNotNull(reader.getFrameAtTime(ms * 1000, MediaMetadataRetriever.OPTION_CLOSEST))
+                    return try { bitmap.getPixel(bitmap.width / 2, bitmap.height / 2) } finally { bitmap.recycle() }
+                }
+                val before = at(600)
+                val during = at(1100)
+                val after = at(1550)
+                assertTrue("Outgoing source absent: $before", Color.red(before) > 180 && Color.blue(before) < 60)
+                assertTrue("Expected a two-source blend: $during", Color.red(during) > 60 && Color.blue(during) > 60 && Color.green(during) < 45)
+                assertTrue("Incoming source absent: $after", Color.blue(after) > 180 && Color.red(after) < 60)
+                assertEquals(2200.0, reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toDouble(), 120.0)
+            } finally { reader.release() }
+        } finally { files.forEach { it.delete() } }
+    }
+
     @Test fun remappedAudioAndVideoFollowTheSameEditedClock() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

@@ -21,8 +21,10 @@ private const val MAX_FILES = 512
 
 private fun Project.mapSources(remap: (String) -> String): Project {
     fun optional(value: String) = if (value.isBlank()) value else remap(value)
+    fun remapClip(clip: com.nexora.editing.Clip): com.nexora.editing.Clip =
+        clip.copy(source = remap(clip.source), children = clip.children.map(::remapClip))
     return copy(photo = photo?.let { Uri.parse(remap(it.toString())) },
-        clips = clips.map { it.copy(source = remap(it.source)) },
+        clips = clips.map(::remapClip),
         audioTracks = audioTracks.map { it.copy(source = remap(it.source)) },
         overlays = overlays.map { it.copy(source = remap(it.source)) },
         motion = motion?.copy(layers = motion.layers.map { it.copy(source = optional(it.source)) }),

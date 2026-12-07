@@ -36,7 +36,9 @@ class PhotoGradeExportTest {
         })
         val (id,name)=try { PhotoLut.importFile(context,Uri.fromFile(cube)) } finally { cube.delete() }
         val project=Project(title="Pro grade QA",photo=Uri.fromFile(input),
-            adjustments=PhotoEdit(grade=grade,lutId=id,lutName=name,lutStrength=.75f))
+            adjustments=PhotoEdit(grade=grade,lutId=id,lutName=name,lutStrength=.75f,
+                raster=com.nexora.editing.PhotoRaster(denoise=.4f,sharpen=.25f,sepia=.3f,posterize=.15f,
+                    key="Green",tolerance=.1f,feather=.2f)))
         val store=Projects(context)
         try {
             store.save(project)

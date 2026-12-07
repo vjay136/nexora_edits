@@ -45,6 +45,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
     val scope = rememberCoroutineScope()
     var selection by remember { mutableIntStateOf(0) }
     val latestProject by rememberUpdatedState(project)
+    var groupJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var capturingStill by remember { mutableStateOf(false) }
     val clips = project.clips
     val index = selection.coerceIn(0, (clips.size - 1).coerceAtLeast(0))
@@ -149,6 +150,25 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
     fun move(to: Int) {
         update(clips.toMutableList().apply { add(to, removeAt(index)) })
         selection = to
+    }
+    fun group(from: Int, count: Int, focusIndex: Int, create: suspend () -> List<Clip>) {
+        if (groupJob != null) return
+        player.pause()
+        groupJob = scope.launch {
+            try {
+                val generated = create()
+                if (latestProject.id != project.id || latestProject.clips != clips) {
+                    Uri.parse(generated[focusIndex].source).path?.let { File(it).delete() }
+                    report("The timeline changed. Apply the sequence again.")
+                } else {
+                    commit(latestProject.copy(clips = clips.take(from) + generated + clips.drop(from + count)))
+                    selection = from + focusIndex
+                    multiSelect = false
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { report(e.message ?: "Could not render the sequence") }
+            finally { groupJob = null }
+        }
     }
     fun export(settings: VideoOutput) {
         player.pause()
@@ -258,6 +278,15 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                 if (tool == "Cut" && clip != null && index < clips.lastIndex) {
                     val following = clips[index + 1]
                     val edge = clip.style.exit
+                    val maxOverlap = (minOf(clip.lengthMs, following.lengthMs) - 1).coerceAtMost(5000)
+                    if (maxOverlap >= 50 && clip.canNest() && following.canNest()) {
+                        var overlap by remember(clip, following) { mutableFloatStateOf(minOf(400, maxOverlap).toFloat()) }
+                        Text("Overlap · ${overlap.toInt()} ms", style = MaterialTheme.typography.labelLarge)
+                        if (maxOverlap > 50) Slider(overlap, { overlap = it }, valueRange = 50f..maxOverlap.toFloat())
+                        OutlinedButton({
+                            group(index, 2, 1) { makeDissolve(context, clip, following, overlap.toLong()) }
+                        }, enabled = groupJob == null && clips.size < 30) { Text("Overlap cross-dissolve") }
+                    }
                     fun setEdge(next: TransitionEdge) {
                         update(clips.toMutableList().apply {
                             set(index, clip.copy(style = clip.style.copy(exit = next)))
@@ -289,6 +318,26 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         { player.seekTo(clipOffset + it) }, { replace(clip.copy(style = it)) })
                 }
                 if (tool == "Cut") {
+                    if (groupJob != null) TextButton({ groupJob?.cancel() }) { Text("Cancel sequence render") }
+                    if (clip != null && clip.children.isNotEmpty()) {
+                        Text("${clip.groupType} · ${clip.children.size} source segments")
+                        if (clip.groupType == "Sequence") {
+                            var editingChildren by remember(clip) { mutableStateOf(false) }
+                            TextButton({ editingChildren = true }, enabled = groupJob == null) { Text("Edit nested sequence") }
+                            if (editingChildren) VideoChildrenPanel(clip, { editingChildren = false }) { children ->
+                                editingChildren = false
+                                group(index, 1, 0) {
+                                    val nested = renderGroup(context, children)
+                                    val start = clip.startMs.coerceAtMost(nested.durationMs - 1)
+                                    val end = if (clip.endMs == clip.durationMs) nested.durationMs else clip.endMs.coerceIn(start + 1, nested.durationMs)
+                                    listOf(clip.copy(source = nested.source, durationMs = nested.durationMs, startMs = start, endMs = end,
+                                        children = children, hasAudio = nested.hasAudio))
+                                }
+                            }
+                        }
+                        TextButton({ update(clips.take(index) + clip.children + clips.drop(index + 1)) },
+                            enabled = clips.size - 1 + clip.children.size <= 30) { Text("Restore child clips") }
+                    }
                     if (clips.size > 1) {
                         EditorActions {
                             FilterChip(multiSelect, {
@@ -296,6 +345,12 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                                 batchSelection = if (multiSelect) setOf(index) else emptySet()
                             }, { Text("Select multiple") })
                             if (multiSelect) {
+                                val ordered = batchSelection.sorted()
+                                val contiguous = ordered.size >= 2 && ordered.last() - ordered.first() == ordered.size - 1
+                                TextButton({
+                                    val selected = ordered.map(clips::get)
+                                    group(ordered.first(), ordered.size, 0) { listOf(renderGroup(context, selected)) }
+                                }, enabled = groupJob == null && contiguous && ordered.all { clips[it].canNest() }) { Text("Nest selected clips") }
                                 TextButton({
                                     update(clips.filterIndexed { i, _ -> i !in batchSelection })
                                     multiSelect = false

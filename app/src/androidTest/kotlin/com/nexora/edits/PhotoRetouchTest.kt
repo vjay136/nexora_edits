@@ -17,6 +17,28 @@ class PhotoRetouchTest {
     private val erase = RetouchStroke(BrushMode.Erase,.15f,1f,listOf(BrushPoint(.3f,.5f),BrushPoint(.7f,.5f)))
     private val restore = erase.copy(mode=BrushMode.Restore,radius=.06f,points=listOf(BrushPoint(.5f,.5f)))
 
+    @Test fun healTransfersLocalDonorTextureIntoDestinationColor() {
+        val source=Bitmap.createBitmap(120,80,Bitmap.Config.ARGB_8888)
+        val skin=Color.rgb(155,104,84)
+        source.eraseColor(skin)
+        val canvas=Canvas(source)
+        val paint=Paint()
+        paint.color=Color.rgb(75,85,95)
+        canvas.drawRect(0f,0f,60f,80f,paint)
+        paint.color=Color.rgb(95,105,115)
+        canvas.drawCircle(30f,40f,3f,paint)
+        paint.color=Color.BLACK
+        canvas.drawCircle(90f,40f,3f,paint)
+        val healed=renderRetouch(source,listOf(clone.copy(mode=BrushMode.Heal,radius=.15f)))
+        try {
+            val pixel=healed.getPixel(90,40)
+            assertTrue(Color.red(pixel) in 173..177)
+            assertTrue(Color.green(pixel) in 122..126)
+            assertTrue(Color.blue(pixel) in 102..106)
+            assertEquals(Color.BLACK,source.getPixel(90,40))
+        } finally {source.recycle();healed.recycle()}
+    }
+
     @Test fun maskStrengthAndRestorePreserveOriginalAlphaAndUnderlyingColorEdits() {
         val input=Bitmap.createBitmap(180,120,Bitmap.Config.ARGB_8888)
         val translucent=Color.argb(180,200,30,40)

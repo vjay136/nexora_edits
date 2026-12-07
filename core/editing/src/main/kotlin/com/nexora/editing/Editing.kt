@@ -40,7 +40,10 @@ data class PhotoEdit(
     val raster: PhotoRaster = PhotoRaster(),
 )
 
-enum class BrushMode { Clone, Dodge, Burn, Desaturate, Erase, Restore }
+enum class BrushMode {
+    Clone, Heal, Dodge, Burn, Desaturate, Erase, Restore;
+    val samplesSource get() = this == Clone || this == Heal
+}
 data class BrushPoint(val x: Float, val y: Float)
 data class RetouchStroke(val mode: BrushMode, val radius: Float, val strength: Float,
     val points: List<BrushPoint>, val anchor: BrushPoint? = null)

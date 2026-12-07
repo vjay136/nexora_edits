@@ -63,6 +63,7 @@ internal fun SubtitlesPanel(clip:Clip,cursor:()->Long,change:(List<Subtitle>)->U
     }
     Text("Source captions · ${cues.size}",style=MaterialTheme.typography.titleMedium)
     EditorActions {OutlinedButton({load.launch(arrayOf("*/*"))}){Text("Import SRT")};TextButton({save.launch("captions.srt")},enabled=cues.isNotEmpty()){Text("Save SRT")}}
+    key(clip.source,clip.startMs,clip.endMs){CaptionAssistant(clip,cursor,change,report)}
     OutlinedTextField(text,{text=it.take(500)},label={Text("Caption text")})
     EditorActions {
         Button({

@@ -40,14 +40,14 @@ internal fun RetouchPanel(brush: BrushSettings, undo: ()->Unit, redo: ()->Unit, 
     EditorActions {
         BrushMode.entries.forEach { mode -> FilterChip(brush.mode==mode, {
             brush.mode=mode
-            brush.picking=mode==BrushMode.Clone && brush.anchor==null
+            brush.picking=mode.samplesSource && brush.anchor==null
         }, {Text(mode.name)}) }
     }
     if (brush.mode == BrushMode.Erase || brush.mode == BrushMode.Restore) {
         Text("Erase hides the source. Restore reveals it. Export PNG or WebP to keep transparency.")
     }
-    if (brush.mode==BrushMode.Clone) {
-        OutlinedButton({brush.picking=true}) {Text(if(brush.picking) "Tap a sample on the image" else "Choose clone sample")}
+    if (brush.mode.samplesSource) {
+        OutlinedButton({brush.picking=true}) {Text(if(brush.picking) "Tap a sample on the image" else "Choose " + brush.mode.name.lowercase() + " sample")}
     }
     PreciseSlider("Brush radius (%)",brush.radius*100, .5f..25f,.5f,4.5f,
         {brush.radius=it/100},{brush.radius=it/100})
@@ -98,7 +98,7 @@ internal fun RetouchCanvas(source: Bitmap?, strokes: List<RetouchStroke>, brush:
                     val start=position(down.position)
                     if(start.x !in 0f..1f || start.y !in 0f..1f) return@awaitEachGesture
                     down.consume()
-                    if(brush.mode==BrushMode.Clone && (brush.picking || brush.anchor==null)) {
+                    if(brush.mode.samplesSource && (brush.picking || brush.anchor==null)) {
                         brush.anchor=start
                         brush.picking=false
                         return@awaitEachGesture
@@ -125,7 +125,7 @@ internal fun RetouchCanvas(source: Bitmap?, strokes: List<RetouchStroke>, brush:
                         change.consume()
                         if(!change.pressed) {
                             latestCommit(RetouchStroke(brush.mode,brush.radius,brush.strength,points.toList(),
-                                brush.anchor.takeIf {brush.mode==BrushMode.Clone}))
+                                brush.anchor.takeIf {brush.mode.samplesSource}))
                             break
                         }
                     }
@@ -137,7 +137,7 @@ internal fun RetouchCanvas(source: Bitmap?, strokes: List<RetouchStroke>, brush:
             val height=bitmap.height*scale
             fun mapped(p:BrushPoint)=Offset((size.width-width)/2+p.x*width,(size.height-height)/2+p.y*height)
             val radius=min(width,height)*brush.radius
-            if(brush.mode==BrushMode.Clone) brush.anchor?.let {
+            if(brush.mode.samplesSource) brush.anchor?.let {
                 drawCircle(Color.Cyan,6.dp.toPx(),mapped(it),style=Stroke(2.dp.toPx()))
             }
             draft.zipWithNext().forEach { (a,b)->drawLine(Color.White.copy(alpha=.6f),mapped(a),mapped(b),2.dp.toPx()) }

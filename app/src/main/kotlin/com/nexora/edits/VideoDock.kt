@@ -286,6 +286,8 @@ private fun ClipTile(clip: Clip, index: Int, selected: Boolean, zoom: Float, tri
                 drawLine(Color.Yellow, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
             }
         }
+        if (clip.children.isNotEmpty()) Text(clip.groupType, Modifier.align(Alignment.TopCenter), color = Color.White,
+            style = MaterialTheme.typography.labelSmall)
         Text("Clip ${index + 1}", Modifier.align(Alignment.BottomStart).padding(4.dp),
             color = Color.White, style = MaterialTheme.typography.labelMedium)
         if (selected) {

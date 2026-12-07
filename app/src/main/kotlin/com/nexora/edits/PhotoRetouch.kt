@@ -34,7 +34,7 @@ internal fun decodeRetouch(json: JSONArray?) = buildList {
         if (radius !in .002..0.251 || strength !in 0.0..1.0 || path.length() !in 1..MAX_BRUSH_POINTS) continue
         val points = (0 until path.length()).mapNotNull { path.optJSONArray(it)?.point() }
         val anchor = obj.optJSONArray("anchor")?.point()
-        if (points.size == path.length() && (mode != BrushMode.Clone || anchor != null))
+        if (points.size == path.length() && (!mode.samplesSource || anchor != null))
             add(RetouchStroke(mode, radius.toFloat(), strength.toFloat(), points, anchor))
     }
 }
@@ -75,8 +75,8 @@ internal fun renderRetouch(source: Bitmap, strokes: List<RetouchStroke>): Bitmap
             maskCanvas
         } else canvas
         var sample: Bitmap? = null
-        if (s.mode == BrushMode.Clone || s.mode == BrushMode.Desaturate) {
-            val anchor = if(s.mode == BrushMode.Clone) s.anchor ?: continue else head
+        if (s.mode.samplesSource || s.mode == BrushMode.Desaturate) {
+            val anchor = if(s.mode.samplesSource) s.anchor ?: continue else head
             val dx = (anchor.x-head.x)*w
             val dy = (anchor.y-head.y)*h
             val margin = radius*2+2f
@@ -89,6 +89,15 @@ internal fun renderRetouch(source: Bitmap, strokes: List<RetouchStroke>): Bitmap
             sample = if (captured === result) checkNotNull(captured.copy(Bitmap.Config.ARGB_8888,false)) else captured
             paint.shader = BitmapShader(sample, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
                 setLocalMatrix(Matrix().apply { setTranslate(left-dx,top-dy) })
+            }
+            if (s.mode == BrushMode.Heal) {
+                val donor = surroundingColor(result,anchor,radius)
+                val targetColor = surroundingColor(result,head,radius)
+                paint.colorFilter = ColorMatrixColorFilter(floatArrayOf(
+                    1f,0f,0f,0f,targetColor[0]-donor[0],
+                    0f,1f,0f,0f,targetColor[1]-donor[1],
+                    0f,0f,1f,0f,targetColor[2]-donor[2],
+                    0f,0f,0f,1f,0f))
             }
             if (s.mode == BrushMode.Desaturate) {
                 paint.alpha = 255
@@ -109,4 +118,23 @@ internal fun renderRetouch(source: Bitmap, strokes: List<RetouchStroke>): Bitmap
         coverage.recycle()
     }
     return result
+}
+
+/** Sample the surrounding ring so the blemish at the center cannot dominate the correction. */
+private fun surroundingColor(bitmap: Bitmap, point: BrushPoint, radius: Float): FloatArray {
+    val rgb=FloatArray(3)
+    var weight=0f
+    for(i in 0 until 24) {
+        val angle=i*(2*Math.PI/24)
+        val x=(point.x*bitmap.width+radius*cos(angle)).roundToInt().coerceIn(0,bitmap.width-1)
+        val y=(point.y*bitmap.height+radius*sin(angle)).roundToInt().coerceIn(0,bitmap.height-1)
+        val sample=bitmap.getPixel(x,y)
+        val alpha=Color.alpha(sample)/255f
+        rgb[0]+=alpha*Color.red(sample)
+        rgb[1]+=alpha*Color.green(sample)
+        rgb[2]+=alpha*Color.blue(sample)
+        weight+=alpha
+    }
+    if(weight>0f) for(c in rgb.indices) rgb[c]/=weight
+    return rgb
 }

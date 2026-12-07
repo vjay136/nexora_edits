@@ -16,6 +16,7 @@ import com.nexora.editing.StudioEffect
 internal class StudioShader(private val fx:StudioEffect):GlEffect{
     override fun toGlShaderProgram(context:Context,useHdr:Boolean)=object:BaseGlShaderProgram(useHdr,1){
         private val body=fragment(fx.name)
+        private val animated=Regex("\\bt\\b").containsMatchIn(body)
         private val shader=GlProgram(
             "attribute vec4 p; varying vec2 uv; void main(){ gl_Position=p; uv=p.xy*.5+.5; }",
             """precision highp float;
@@ -41,7 +42,7 @@ internal class StudioShader(private val fx:StudioEffect):GlEffect{
                 shader.setFloatUniform("mixLevel",fx.amount)
                 shader.setFloatUniform("r",fx.radius)
                 if("stepPx" in body)shader.setFloatsUniform("stepPx",floatArrayOf(1f/w,1f/h))
-                if(Regex("\\bt\\b").containsMatchIn(body))shader.setFloatUniform("t",((presentationTimeUs-first)%100000000L)/1000000f)
+                if(animated)shader.setFloatUniform("t",((presentationTimeUs-first)%100000000L)/1000000f)
                 shader.bindAttributesAndUniforms()
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4)
                 GlUtil.checkGlError()
@@ -57,7 +58,7 @@ private fun fragment(name:String):String=when(name){
     "Emboss"->"vec2 d=stepPx*(1.+4.*r);v=vec3(.5+2.*(luma(src(uv+d))-luma(src(uv-d))));"
     "Pixelation"->"vec2 d=stepPx*(2.+r*60.);v=src((floor(uv/d)+.5)*d);"
     "Posterisation"->"float levels=3.+floor(12.*(1.-r));v=floor(c*levels+.5)/levels;"
-    "Halftone"->"vec2 d=stepPx*(3.+r*20.);vec2 g=fract(uv/d)-.5;float a=luma(src((floor(uv/d)+.5)*d));v=vec3(smoothstep(.01,-.01,length(g)-sqrt(max(0.,a))*.65));"
+    "Halftone"->"vec2 d=stepPx*(3.+r*20.);vec2 g=fract(uv/d)-.5;float a=luma(src((floor(uv/d)+.5)*d));v=vec3(1.-smoothstep(-.01,.01,length(g)-sqrt(max(0.,a))*.65));"
     "Film grain"->"v=c+vec3((hash(floor(uv/stepPx)+floor(t*24.))-.5)*(.05+.45*r));"
     "Old film"->"float y=luma(c);v=vec3(1.16,.98,.70)*y+(hash(uv*1000.+floor(t*18.))-.5)*r*.25;"
     "RGB split"->"vec2 d=vec2((1.+r*15.)*stepPx.x,0.);v=vec3(src(uv+d).r,c.g,src(uv-d).b);"
@@ -82,7 +83,7 @@ private fun fragment(name:String):String=when(name){
     "Light sweep"->"v=c+vec3(.85,.88,1.)*(1.-smoothstep(0.,.02+.12*r,abs(uv.x+.2*uv.y-mod(t*.3,1.6)+.2)))*.65;"
     "Flash"->"v=c+vec3(pow(max(0.,cos(t*5.)),18.)*(.2+.8*r));"
     "Dust and scratches"->"float scratch=step(.99,hash(vec2(floor(uv.x*400.),floor(t*9.))));v=c+vec3(scratch*(.08+.4*r));"
-    "Rain"->"vec2 g=uv*vec2(100.,22.)+vec2(uv.y*12.,t*12.);float drop=step(.89,hash(floor(g)))*smoothstep(.09,.01,abs(fract(g.x)-.5))*fract(g.y);v=c+vec3(.55,.72,.95)*drop*(.2+.7*r);"
+    "Rain"->"vec2 g=uv*vec2(100.,22.)+vec2(uv.y*12.,t*12.);float drop=step(.89,hash(floor(g)))*(1.-smoothstep(.01,.09,abs(fract(g.x)-.5)))*fract(g.y);v=c+vec3(.55,.72,.95)*drop*(.2+.7*r);"
     "Snow","Bokeh"->"vec2 g=uv*"+(if(name=="Snow")"22." else "7.")+"+vec2(t*.22,t*.7);vec2 p=fract(g)-vec2(hash(floor(g)),.5);float b=1.-smoothstep(.02,.05+r*.22,length(p));v=c+vec3(b*.6);"
     else->error("Unknown video effect")
 }

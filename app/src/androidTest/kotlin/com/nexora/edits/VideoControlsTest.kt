@@ -69,6 +69,27 @@ class VideoControlsTest {
         } finally { cached?.delete(); file.delete() }
     }
 
+    @Test fun speedPointsCanBeAddedUpdatedSoughtAndRemoved() {
+        val state = mutableStateOf(com.nexora.editing.Clip("test", 2000))
+        var seek = -1L
+        val position = 500L
+        ui.setContent { MaterialTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            VideoSpeedPanel(state.value, { position }, { seek = it }, { state.value = it })
+        } } }
+        fun click(label: String) = ui.onNode(hasText(label) and hasClickAction())
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        click("Set speed at playhead")
+        ui.runOnIdle { assertEquals(1250L, state.value.lengthMs) }
+        click("500 ms · 2.0×")
+        ui.runOnIdle { assertEquals(500L, seek) }
+        click("Ramp from previous")
+        ui.onNode(hasText("Target speed · 0.1–10×") and hasSetTextAction()).performTextReplacement("1.5")
+        click("Update speed point")
+        ui.runOnIdle { assertEquals(1.5f, state.value.style.speedPoints.single().rate); assertTrue(state.value.style.speedPoints.single().rampIn) }
+        click("Remove speed point")
+        ui.runOnIdle { assertEquals(2000L, state.value.lengthMs); assertTrue(state.value.style.speedPoints.isEmpty()) }
+    }
+
     @Test fun overlayOrderingVisibilityAndLockAreEditable() {
         val upper = VideoOverlay("upper", 500, name = "Upper")
         val lower = VideoOverlay("lower", 900, name = "Lower")

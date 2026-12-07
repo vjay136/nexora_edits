@@ -111,6 +111,17 @@ class PhotoControlsTest {
             ui.runOnIdle { assertEquals(0, project.value.adjustments.rotation) }
             click("Redo")
             click("Layers")
+            click("Effects")
+            click("Chroma key")
+            click("Green")
+            click("White")
+            ui.runOnIdle {
+                assertEquals("Green",project.value.adjustments.raster.key)
+                assertEquals("White",project.value.adjustments.raster.background)
+            }
+            click("Reset photo effects")
+            ui.runOnIdle {assertEquals(com.nexora.editing.PhotoRaster(),project.value.adjustments.raster)}
+            click("Layers")
             click("Add Circle")
             click("Violet")
             click("Add Rectangle")

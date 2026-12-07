@@ -21,6 +21,18 @@ import kotlin.math.abs
 
 internal suspend fun readWaveform(context: Context,source: String,startMs: Long,endMs: Long): FloatArray = withContext(Dispatchers.IO) {
     val bins=FloatArray(96)
+    val span=minOf(30_000L,endMs-startMs).coerceAtLeast(1)*1000
+    decodeAudioSamples(context,source,startMs,startMs+span/1000,4) { offset,_,peak ->
+        val bin=(offset*bins.size/span).toInt()
+        bins[bin]=maxOf(bins[bin],peak)
+    }
+    bins
+}
+
+internal fun interface PcmConsumer { fun sample(offsetUs:Long,mono:Float,peak:Float) }
+
+internal suspend fun decodeAudioSamples(context: Context,source: String,startMs: Long,endMs: Long,frameStep:Int,
+    consumer:PcmConsumer) = withContext(Dispatchers.IO) {
     val extractor=MediaExtractor()
     var codec: MediaCodec?=null
     try {
@@ -29,7 +41,7 @@ internal suspend fun readWaveform(context: Context,source: String,startMs: Long,
         val format=extractor.getTrackFormat(index)
         extractor.selectTrack(index)
         val lower=startMs*1000
-        val upper=lower+minOf(30_000L,endMs-startMs).coerceAtLeast(1)*1000
+        val upper=endMs*1000
         extractor.seekTo(lower,MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
         val decoder=MediaCodec.createDecoderByType(requireNotNull(format.getString(MediaFormat.KEY_MIME)))
         codec=decoder
@@ -65,22 +77,22 @@ internal suspend fun readWaveform(context: Context,source: String,startMs: Long,
                 val pcm=decoder.getOutputBuffer(output)?.order(ByteOrder.nativeOrder())
                 val stride=channels*(if(floating) 4 else 2)
                 if(pcm!=null && stride>0) {
-                    for(frame in 0 until info.size/stride step 4){
+                    for(frame in 0 until info.size/stride step frameStep){
                         val t=info.presentationTimeUs+frame*1_000_000L/rate
                         if(t !in lower until upper)continue
-                        val bin=((t-lower)*bins.size/(upper-lower)).toInt()
+                        var sum=0f;var peak=0f
                         for(ch in 0 until channels){
                             val pos=info.offset+frame*stride+ch*(stride/channels)
-                            val amp=if(floating) abs(pcm.getFloat(pos)) else abs(pcm.getShort(pos).toInt())/32768f
-                            bins[bin]=maxOf(bins[bin],amp.coerceIn(0f,1f))
+                            val value=if(floating) pcm.getFloat(pos) else pcm.getShort(pos).toFloat()/32768f
+                            sum+=value;peak=maxOf(peak,abs(value))
                         }
+                        consumer.sample(t-lower,(sum/channels).coerceIn(-1f,1f),peak.coerceIn(0f,1f))
                     }
                 }
                 decoder.releaseOutputBuffer(output,false)
                 if(info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0)break
             }
         }
-        bins
     } finally {codec?.release();extractor.release()}
 }
 
