@@ -57,7 +57,7 @@ class PhotoControlsTest {
                 }
             }
             fun click(text: String) {
-                ui.onNode((hasText(text) or hasContentDescription(text)) and hasClickAction()).performScrollTo().assertIsEnabled()
+                ui.onNode((hasText(text) or hasContentDescription(text)) and hasClickAction()).assertIsEnabled()
                     .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             }
             val monitor = ui.onNodeWithTag("photo-monitor")

@@ -69,16 +69,23 @@ internal class Cloud(context: Context) {
         }
     }
 
+    suspend fun assistPrompt(prompt: String, jpeg: String? = null): String {
+        val body = JSONObject().put("action", if (jpeg == null) "enhance" else "describe").put("prompt", prompt)
+        if (jpeg != null) body.put("image", jpeg)
+        return call("/functions/v1/ai-plan/assist", body, activeSession().access).getString("text")
+    }
+
     suspend fun imageStatus(): JSONObject = providerRequest(JSONObject().put("action", "image-status"))
 
-    suspend fun generateImage(prompt: String, steps: Int, directory: java.io.File): java.io.File {
+    suspend fun generateImage(prompt: String, steps: Int, directory: java.io.File, confirmPaid: Boolean): java.io.File {
         val token = activeSession().access
         val request = JSONObject().put("action", "image-generate").put("prompt", prompt).put("steps", steps)
+            .put("confirmPaid", confirmPaid)
         val path = call("/functions/v1/ai-plan", request, token).getString("path")
-        require(Regex("[0-9a-f-]{36}/[0-9a-f-]{36}\\.jpg").matches(path)) { "Invalid generated image path" }
+        require(Regex("[0-9a-f-]{36}/[0-9a-f-]{36}\\.(jpg|png)").matches(path)) { "Invalid generated image path" }
         return withContext(Dispatchers.IO) {
             directory.mkdirs()
-            val file = java.io.File.createTempFile("flux-", ".jpg", directory)
+            val file = java.io.File.createTempFile("generated-", "." + path.substringAfterLast('.'), directory)
             val url = URL(BuildConfig.SUPABASE_URL + "/storage/v1/object/authenticated/generated-media/" + path)
             val connection = url.openConnection() as HttpURLConnection
             try {

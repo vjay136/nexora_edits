@@ -4,6 +4,18 @@
 
 - Point Android and web clients at the new pilot Supabase project and update the backend deployment instructions.
 
+## 0.3.0
+
+- The photo and video viewers stay on screen while tools scroll. Landscape uses a side-by-side workspace.
+- Drafts display media thumbnails. Photo editing adds a luminance histogram, pinch zoom, fit, and hold-to-compare.
+- Video editing adds a thumbnail timeline, preview audio meter, explicit media playback handling and contextual tools.
+- The image gateway supports Cloudflare FLUX, self-hosted ComfyUI and an independently configured paid Gemini image route. Operator controls govern availability, usage, daily limits and permitted fallback.
+- Gemini text assistance can enhance an editable prompt or describe a user-selected image preview. Local editing and export remain available offline.
+
+## 0.2.1
+
+- Retargeted the Android and web clients to the Nexora_Edits project. Corrected mixed-audio export.
+
 ## 0.2.0
 
 - Moved all AI provider credentials to the administrator portal. The Android app uses authenticated backend requests.

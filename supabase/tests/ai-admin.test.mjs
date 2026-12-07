@@ -20,7 +20,7 @@ function fixture(){
 test("operator provisions, rotates and removes a shared image or video credential",async()=>{
   const f=fixture()
   const model="@cf/black-forest-labs/flux-1-schnell"
-  globalThis.fetch=async url=>Response.json(url.includes("cloudflare.com")?{success:true,result:[{name:model}]}:{username:"studio"})
+  globalThis.fetch=async url=>Response.json(url.endsWith("/subscriptions")?{success:true,result:[]}:url.includes("cloudflare.com")?{success:true,result:[{name:model}]}:{username:"studio"})
   for(const provider of ["cloudflare","replicate"]){
     const input={action:"admin-save",provider,key:"test-credential-123456789",account:"a".repeat(32),enablePaidVideo:false}
     await f.call(input)

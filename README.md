@@ -21,6 +21,6 @@ Run `./gradlew :core:editing:test assembleDebug bundleRelease`. On Windows use `
 
 ## Pilot configuration
 
-Follow [the database and SMTP instructions](supabase/README.md) and [the AI provider guide](docs/AI.md). Run backend tests with `npm ci --prefix supabase/tests` and `npm test --prefix supabase/tests`. Run the web project with `npm ci --prefix web` and `npm run dev --prefix web`.
+Follow [the database and SMTP instructions](supabase/README.md) and [the AI provider guide](docs/AI.md). Image routing, model licenses and hardware estimates are documented in [the model comparison](docs/AI_MODEL_OPTIONS.md). Run backend tests with `npm ci --prefix supabase/tests` and `npm test --prefix supabase/tests`. Run the web project with `npm ci --prefix web` and `npm run dev --prefix web`.
 
 Projects autosave edits locally. Cloud sync saves editing metadata. MediaStore exports appear in the Pictures or Movies Nexora Edits album. All accounts use the Free plan. Payment collection is disabled.

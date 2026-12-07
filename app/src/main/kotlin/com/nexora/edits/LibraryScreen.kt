@@ -47,11 +47,7 @@ internal fun LibraryScreen(model: StudioModel, modifier: Modifier, report: (Stri
     var records by remember { mutableStateOf(emptyList<ExportRecord>()) }
     var loading by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runCatching {
-            model.createPhoto(uri)
-            val project = requireNotNull(model.active)
-            model.commit(project.copy(adjustments = presets.getValue(preset)))
-        }.onFailure { report(it.message ?: "Could not apply template") }
+        if (uri != null) model.importPhoto(uri, presets.getValue(preset), report)
     }
     LaunchedEffect(tab) {
         if (tab == "Exports") {

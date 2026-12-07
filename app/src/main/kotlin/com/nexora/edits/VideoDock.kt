@@ -5,6 +5,7 @@ package com.nexora.edits
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.SystemClock
 import android.util.LruCache
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -22,6 +23,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -30,7 +33,9 @@ import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import com.nexora.editing.Clip
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -47,7 +52,7 @@ internal fun VideoDock(player: Player, meter: PreviewMeter, clips: List<Clip>, s
     Column(Modifier.fillMaxWidth()) {
         AndroidView(factory = { PlayerView(it).apply { useController = false } }, update = { it.player = player },
             modifier = Modifier.fillMaxWidth().height(playerHeight).background(Color.Black).testTag("video-preview"))
-        VideoTransport(player, meter, clips.sumOf { it.lengthMs })
+        VideoTransport(player, meter, clips)
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(add, enabled = clips.size < 30) { Text("Add clips") }
             TextButton(previous, enabled = canUndo) { Text("Undo") }
@@ -67,11 +72,37 @@ internal fun VideoDock(player: Player, meter: PreviewMeter, clips: List<Clip>, s
 }
 
 @Composable
-private fun VideoTransport(player: Player, meter: PreviewMeter, duration: Long) {
+internal fun VideoTransport(player: Player, meter: PreviewMeter, clips: List<Clip>) {
+    val duration = clips.sumOf { it.lengthMs }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var stepJob by remember(player) { mutableStateOf<Job?>(null) }
+    var pendingSeek by remember(player) { mutableStateOf<Job?>(null) }
+    var lastSeek by remember(player) { mutableLongStateOf(0L) }
+    var resumeAfterScrub by remember(player) { mutableStateOf(false) }
+    var frameMessage by remember(player) { mutableStateOf<String?>(null) }
+    DisposableEffect(player) { onDispose { stepJob?.cancel(); pendingSeek?.cancel() } }
     var position by remember(player) { mutableLongStateOf(0L) }
     var playing by remember(player) { mutableStateOf(false) }
     var amplitude by remember(player) { mutableFloatStateOf(0f) }
     var scrub by remember(player) { mutableStateOf<Float?>(null) }
+    fun step(forward: Boolean) {
+        player.pause()
+        val origin = player.currentPosition
+        stepJob?.cancel()
+        stepJob = scope.launch {
+            try {
+                val target = withContext(Dispatchers.IO) { adjacentFrame(context, clips, origin, forward) }
+                if (target != null) {
+                    player.seekTo(target)
+                    position = target
+                }
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                frameMessage = "Frame stepping is unavailable for this source."
+            }
+        }
+    }
     LaunchedEffect(player) {
         while (true) {
             position = player.currentPosition.coerceAtLeast(0)
@@ -87,13 +118,38 @@ private fun VideoTransport(player: Player, meter: PreviewMeter, duration: Long) 
                 player.play()
             }
         }) { Text(if (playing) "Pause" else "Play") }
+        IconButton({ step(false) }, enabled = duration > 0, modifier = Modifier.width(34.dp)
+            .semantics { contentDescription = "Previous frame" }) { Text("‹") }
         Text(timecode(scrub?.toLong() ?: position), fontFamily = FontFamily.Monospace,
             style = MaterialTheme.typography.labelSmall)
-        Slider(scrub ?: position.toFloat().coerceIn(0f, duration.coerceAtLeast(1).toFloat()), { scrub = it },
-            modifier = Modifier.weight(1f).padding(horizontal = 6.dp), enabled = duration > 0,
+        Slider(scrub ?: position.toFloat().coerceIn(0f, duration.coerceAtLeast(1).toFloat()), { next ->
+            if (scrub == null) {
+                resumeAfterScrub = player.playWhenReady && player.playbackState != Player.STATE_ENDED
+                player.pause()
+            }
+            scrub = next
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastSeek >= 75L) {
+                pendingSeek?.cancel()
+                player.seekTo(next.toLong())
+                lastSeek = now
+            } else if (pendingSeek?.isActive != true) {
+                pendingSeek = scope.launch {
+                    delay((75L - (SystemClock.elapsedRealtime() - lastSeek)).coerceAtLeast(0))
+                    scrub?.let { player.seekTo(it.toLong()); lastSeek = SystemClock.elapsedRealtime() }
+                }
+            }
+        },
+            modifier = Modifier.weight(1f).padding(horizontal = 4.dp).testTag("video-scrubber"), enabled = duration > 0,
             valueRange = 0f..duration.coerceAtLeast(1L).toFloat(), onValueChangeFinished = {
-                scrub?.let { player.seekTo(it.toLong()) }; scrub = null
+                pendingSeek?.cancel()
+                scrub?.let { position = it.toLong(); player.seekTo(position) }
+                scrub = null
+                if (resumeAfterScrub) player.play()
+                resumeAfterScrub = false
             })
+        IconButton({ step(true) }, enabled = duration > 0, modifier = Modifier.width(34.dp)
+            .semantics { contentDescription = "Next frame" }) { Text("›") }
         Text(timecode(duration), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
         Spacer(Modifier.width(8.dp))
         Column(Modifier.width(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -103,6 +159,10 @@ private fun VideoTransport(player: Player, meter: PreviewMeter, duration: Long) 
                 Spacer(Modifier.height(2.dp))
             }
         }
+    }
+    frameMessage?.let { message ->
+        AlertDialog(onDismissRequest = { frameMessage = null }, text = { Text(message) },
+            confirmButton = { TextButton({ frameMessage = null }) { Text("Done") } })
     }
 }
 

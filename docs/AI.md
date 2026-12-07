@@ -11,12 +11,22 @@ Open `/admin` on the deployed backend web site. Sign in with the administrator a
 | Service | Configure in the admin portal | Android capability |
 | --- | --- | --- |
 | Gemini | API key and model ID, initially `gemini-3.5-flash-lite` | Propose validated brightness, contrast, saturation, rotation and caption edits. The user previews and confirms before applying. |
-| Cloudflare Workers AI | Account ID and a scoped Workers AI read/edit token | Generate a FLUX.1 Schnell image in 1–8 steps and open it as an editable project. |
+| Cloudflare Workers AI | Dedicated Workers Free account ID and a token with Workers AI Read/Edit and Account Billing Read | Generate a FLUX.1 Schnell image in 1–8 steps and open it as an editable project. |
+| Gemini paid image | Separate image credential, image-output model and estimated USD per request | Generate only after the operator selects the paid route and the user confirms that individual billable request. |
+| Self-hosted ComfyUI | HTTPS reverse proxy bearer token and installed model filenames | Generate with a fixed Stable Diffusion or FLUX.1 Schnell workflow. |
 | Replicate | API token and the explicit billable-video enable control | Generate from text or a first frame using Wan 2.2 Fast. View real job status, cancel an active prediction, download a successful result, and edit it locally. |
 
 Android users sign in and choose the relevant action in AI Studio. The backend supplies the studio credential. No user ever needs to attach a credential in the app.
 
 ## Usage and recovery
+
+Under **Image routing**, choose a configured provider and set the studio-wide daily cap. Cloudflare free-only is the initial route. Gemini reasoning and Gemini image generation have independent credentials. The admin panel reports attempts, completions, failures, estimated cost and reserved neurons for each route. Dollar values are planning estimates. The self-hosted worker’s infrastructure cost is unmeasured.
+
+Cloudflare inference checks the account subscription list before each request. Use a dedicated account with an empty or explicitly free subscription list. Missing Billing Read permissions, incomplete billing data or a paid subscription disable this route. Estimates reserve 4.8 neurons per 512-pixel tile and 9.6 per step assuming four tiles, rounded up. The provider also enforces its shared daily allowance.
+
+For ComfyUI, set the Edge environment variable `COMFYUI_ORIGIN` to your own fixed HTTPS hostname. Protect every route with a reverse proxy requiring the configured bearer token. Keep the unprotected ComfyUI process bound to a private interface. The credential check verifies anonymous access is rejected and inspects the required nodes and model filenames. Stable Diffusion needs a combined checkpoint with CLIP/VAE. FLUX.1 Schnell requires diffusion weights, CLIP-L, T5 and VAE. The gateway uses fixed built-in graphs and bounded output reads. The worker should complete jobs within 65 seconds. [ComfyUI HTTP API](https://docs.comfy.org/development/comfyui-server/comms_routes)
+
+To permit automatic free-route fallback, configure both Cloudflare and ComfyUI, select Cloudflare and enable the self-hosted fallback checkbox. A confirmed refusal or exhausted free allocation can route that request to the configured self-hosted worker. Both attempts are recorded and share one user reservation. A transport timeout, server error after submission, malformed result, or storage failure ends that attempt. The user sees a quota message when the available free allowance runs out. Paid routes require separate selection and confirmation.
 
 The gateway caps photo edit plans at 20 and image generation attempts at three per account per UTC day. It stores generated images in the account folder of the private generated-media bucket. The Android client downloads the image into the local project.
 

@@ -2,6 +2,9 @@
 
 package com.nexora.edits
 
+import android.content.ContentValues
+import android.provider.MediaStore
+import org.json.JSONObject
 import android.net.Uri
 import android.util.Log
 import androidx.media3.common.PlaybackException
@@ -44,6 +47,17 @@ internal fun measurePreview(project: Project): Float {
         } finally { activity.onActivity { player.release() } }
     }
     Log.i("NexoraAudioQA", "Peak buffer RMS for " + project.title + " = " + meter.peakRms)
+    if (InstrumentationRegistry.getArguments().getString("captureStudio") == "true") {
+        val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+        val record = JSONObject().put("fixture", project.title).put("peakBufferRms", meter.peakRms.toDouble())
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, "audio-" + project.title.replace(' ', '-') + ".json")
+            put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/Nexora-QA")
+        }
+        val uri = requireNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values))
+        requireNotNull(resolver.openOutputStream(uri)).use { it.write(record.toString().encodeToByteArray()) }
+    }
     return meter.peakRms
 }
 

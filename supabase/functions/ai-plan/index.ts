@@ -1,4 +1,5 @@
 import { Failure, boundedJSON, validatePlan, validateStoryboard } from "./logic.mjs"
+import { assist } from "./assist.mjs"
 import { imageAction } from "./image.mjs"
 import { adminAction, sharedConfig } from "./admin.mjs"
 import { videoAction } from "./video.mjs"
@@ -14,7 +15,11 @@ async function rpc(name: string, args: object) {
   const res = await fetch(base + "/rest/v1/rpc/nexora_ai_" + name, {method:"POST",
     headers:{apikey:service,...(service.startsWith("sb_secret_") ? {} : {Authorization:"Bearer " + service}),"Content-Type":"application/json"},
     body:JSON.stringify(args),signal:AbortSignal.timeout(10000)})
-  if (!res.ok) throw new Failure(res.status === 429 ? 429 : 503,res.status === 429 ? "Daily video limit reached" : "AI database unavailable")
+  if (!res.ok) {
+    if(name==="image_begin" && res.status===428) throw Object.assign(new Failure(429,"Image generation quota exhausted. Try again after the next UTC reset."),{safeFallback:true})
+    if(res.status===429)throw new Failure(429,name==="image_begin"?"Image generation quota exhausted. Try again after the next UTC reset.":"Daily video limit reached")
+    throw new Failure(503,"AI database unavailable")
+  }
   return res.status === 204 ? null : res.text().then(t => t ? JSON.parse(t) : null)
 }
 async function reserve(uid: string, category: string) {
@@ -41,6 +46,11 @@ Deno.serve(async req => {
     const user = await verified.json()
     if (!user.email_confirmed_at || !user.id) throw new Failure(403,"Verify your email")
     const uid = user.id
+    if (new URL(req.url).pathname.endsWith("/assist")) {
+      const input = await boundedJSON(req, 360000)
+      return reply(await assist(input, () => sharedConfig("gemini",rpc,env),
+        () => reserve(uid,"plan"), provider))
+    }
     const input = await boundedJSON(req,8192)
     const action = input?.action ?? "plan"
     if (typeof action==="string" && action.startsWith("admin-")) return reply(await adminAction({input,user,rpc,env}))
@@ -50,8 +60,7 @@ Deno.serve(async req => {
       return reply(await videoAction({input,uid,auth,env,rpc,service,publishable,config}))
     }
     if (["image-status","image-generate"].includes(action)) {
-      const config=await sharedConfig("cloudflare",rpc,env)
-      return reply(await imageAction({input,uid,auth,env,reserve,publishable,config}))
+      return reply(await imageAction({input,uid,auth,env,rpc,publishable}))
     }
     const storyboard = action === "storyboard"
     if ((!storyboard && action !== "plan") || typeof input.prompt !== "string" || !input.prompt.trim() || input.prompt.length>2000)

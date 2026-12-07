@@ -61,10 +61,10 @@ private fun NexoraStudio(model: StudioModel) {
     val active = model.active
 
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runCatching { model.createPhoto(uri) }.onFailure { message = it.message ?: "Unable to import image" }
+        if (uri != null) model.importPhoto(uri) { message = it }
     }
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty()) runCatching { model.addVideos(uris) }.onFailure { message = it.message ?: "Unable to import videos" }
+        if (uris.isNotEmpty()) model.addVideos(uris) { message = it }
     }
     LaunchedEffect(message) {
         message?.let { text -> snack.showSnackbar(text); if (message == text) message = null }
@@ -162,6 +162,9 @@ private fun NexoraStudio(model: StudioModel) {
             }
         }
     }
+    if (model.importing) AlertDialog(onDismissRequest = model::cancelImport,
+        title = { Text("Opening media") }, text = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
+        confirmButton = { TextButton(onClick = model::cancelImport) { Text("Cancel") } })
     if (rename && active != null) AlertDialog(
         onDismissRequest = { rename = false },
         title = { Text("Rename project") },

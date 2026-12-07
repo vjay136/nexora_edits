@@ -58,6 +58,7 @@ internal fun previewPlayer(context: Context, project: Project, meter: PreviewMet
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink = sink
         }
         return ExoPlayer.Builder(context, renderers).build().apply {
+            setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT)
             setAudioAttributes(AudioAttributes.DEFAULT, true)
             trackSelectionParameters = trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, single.mute).build()

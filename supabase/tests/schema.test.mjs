@@ -48,6 +48,26 @@ test('PostgreSQL migration, RLS, ownership, entitlement and storage checks', asy
     assert.deepEqual(configured,{provider_id:'gemini',config:{model:'test-model'}});
     await db.query("select public.nexora_ai_global_set($1,'gemini',null,'{}')",[bob]);
     assert.equal((await db.query("select * from public.nexora_ai_global_get('gemini')")).rows.length,0);
+    const attachGlobal=(id,settings)=>db.query("select public.nexora_ai_global_set($1,$2,$3,$4)",[bob,id,'synthetic-encrypted-provider-key',settings]);
+    await attachGlobal('cloudflare',{account:'test'});await attachGlobal('comfyui',{family:'sd'});await attachGlobal('gemini-image',{estimateUsd:0.07});
+    const setRoute=(actor,id,paid,standby)=>db.query("select public.nexora_ai_route_set($1,$2,1,$3,$4)",[actor,id,paid,standby]);
+    await assert.rejects(setRoute(alice,'gemini-image',true,false),/Operator access required/);
+    await assert.rejects(setRoute(bob,'gemini-image',false,false),/Paid route requires confirmation/);
+    await setRoute(bob,'cloudflare',false,true);
+    const claim=async(id,parent=null)=>(await db.query("select public.nexora_ai_image_begin($1,$2,'fixture',4,$3) as id",[alice,id,parent])).rows[0].id;
+    const firstImage=await claim('cloudflare');
+    await assert.rejects(claim('gemini-image',firstImage),/Image availability changed/);
+    await assert.rejects(claim('comfyui',firstImage),/Primary attempt cannot be retried/);
+    await db.query("select public.nexora_ai_image_finish($1,$2,'quota',null)",[alice,firstImage]);
+    const secondImage=await claim('comfyui',firstImage);
+    await db.query("select public.nexora_ai_image_finish($1,$2,'succeeded','fixture.png')",[alice,secondImage]);
+    await assert.rejects(claim('comfyui',firstImage),/duplicate key/);
+    await assert.rejects(claim('comfyui'),/Studio daily image limit/);
+    const routeState=(await db.query("select public.nexora_ai_route_status() as s")).rows[0].s;
+    assert.equal(routeState.attempts,1); assert.equal(routeState.quotaExhausted,true);
+    const usage=(await db.query("select public.nexora_ai_route_usage($1) as usage",[bob])).rows[0].usage;
+    assert.equal(usage.find(row=>row.provider==='cloudflare').estimated_usd,0);
+    assert.equal(usage.find(row=>row.provider==='comfyui').successes,1);
     for (let i=0;i<6;i++) {
       const row=(await db.query("select public.nexora_ai_reserve($1,'attach') as allowed",[alice])).rows[0];
       assert.equal(row.allowed,i<5);

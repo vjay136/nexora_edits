@@ -24,7 +24,7 @@ export async function POST(request:Request) {
       }
     } finally {reader.releaseLock()}
     const data=JSON.parse(raw+decoder.decode())
-    if(!["admin-list","admin-remove","admin-save"].includes(data?.action))throw Error()
+    if(!["admin-list","admin-remove","admin-save","admin-image-route","admin-image-status"].includes(data?.action))throw Error()
     const response=await fetch(base+"/functions/v1/ai-plan",{method:"POST",cache:"no-store",redirect:"error",
       headers:{apikey:publishable,Authorization:auth,"Content-Type":"application/json"},
       body:JSON.stringify(data),signal:AbortSignal.timeout(25000)})

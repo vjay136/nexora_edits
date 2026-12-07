@@ -18,6 +18,8 @@ internal fun AiStudio(model: StudioModel, modifier: Modifier, pick: () -> Unit, 
     var prompt by rememberSaveable { mutableStateOf("") }
     var steps by rememberSaveable { mutableIntStateOf(4) }
     var available by remember { mutableStateOf(false) }
+    var paid by remember { mutableStateOf(false) }
+    var confirmPaid by remember { mutableStateOf(false) }
     var state by remember { mutableStateOf("Checking availability…") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -26,7 +28,13 @@ internal fun AiStudio(model: StudioModel, modifier: Modifier, pick: () -> Unit, 
     suspend fun refresh() {
         val reply = cloud.imageStatus()
         available = reply.getBoolean("available")
-        state = if (available) "Ready to generate" else "Image generation is currently unavailable."
+        paid = reply.optString("costClass") == "paid"
+        confirmPaid = false
+        state = when {
+            available -> "Ready to generate"
+            reply.optBoolean("quotaExhausted") -> "Image generation quota exhausted. Try again after the next UTC reset."
+            else -> "Image generation is currently unavailable."
+        }
     }
     fun run(label: String, action: suspend () -> Unit) {
         if (busy) return
@@ -76,11 +84,18 @@ internal fun AiStudio(model: StudioModel, modifier: Modifier, pick: () -> Unit, 
             Text(state)
             OutlinedTextField(prompt, { prompt = it.take(2000) }, label = { Text("Describe your image") },
                 modifier = Modifier.fillMaxWidth(), minLines = 3, enabled = !busy)
+            PromptAssistant(cloud, prompt, !busy, { prompt = it }, report)
             Text("Diffusion steps · $steps")
             Slider(value = steps.toFloat(), onValueChange = { steps = kotlin.math.round(it).toInt() },
                 valueRange = 1f..8f, steps = 6, enabled = !busy)
-            Button(enabled = !busy && available && prompt.isNotBlank(), onClick = {
-                run("Generating image…") { model.generatePhoto(prompt.trim(), steps) }
+            if (paid) Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Checkbox(checked = confirmPaid, onCheckedChange = { confirmPaid = it }, enabled = !busy)
+                Text("Authorize one billable studio image request")
+            }
+            Button(enabled = !busy && available && prompt.isNotBlank() && (!paid || confirmPaid), onClick = {
+                val authorized = paid && confirmPaid
+                confirmPaid = false
+                run("Generating image…") { model.generatePhoto(prompt.trim(), steps, authorized) }
             }) { Text("Generate and open project") }
             TextButton(enabled = !busy, onClick = { run("Checking availability…") { refresh() } }) { Text("Refresh status") }
         }
