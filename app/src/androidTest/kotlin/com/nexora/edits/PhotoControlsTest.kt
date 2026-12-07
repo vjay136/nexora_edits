@@ -181,6 +181,13 @@ class PhotoControlsTest {
             click("Add Text")
             ui.onNode(hasText("Layer text") and hasSetTextAction()).performScrollTo().performTextReplacement("Nexora\nEdits")
             click("Save text")
+            click("Neon")
+            ui.runOnIdle {
+                val preset=project.value.adjustments.layers.last()
+                assertEquals("Nexora\nEdits",preset.text)
+                assertTrue(preset.gradient && preset.shadow && preset.outline>0)
+            }
+            click("Minimal")
             click("Align right")
             click("Italic")
             click("Text shadow")

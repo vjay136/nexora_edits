@@ -253,7 +253,7 @@ private fun drawPhotoLayer(canvas: Canvas, layer: PhotoLayer, context: Context?)
     } } finally {canvas.restoreToCount(saved)}
 }
 
-private fun drawLayerText(canvas: Canvas, layer: PhotoLayer, centerX: Float, centerY: Float, width: Float, paint: Paint) {
+internal fun drawLayerText(canvas: Canvas, layer: PhotoLayer, centerX: Float, centerY: Float, width: Float, paint: Paint) {
     val lines = layer.text.take(320).lines().take(12)
     val style = when(layer.textStyle) {
         "Regular" -> Typeface.NORMAL

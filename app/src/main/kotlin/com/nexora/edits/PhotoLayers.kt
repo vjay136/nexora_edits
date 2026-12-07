@@ -75,6 +75,7 @@ internal fun PhotoLayers(layers: List<PhotoLayer>, preview: (List<PhotoLayer>) -
         var caption by remember(index, current.text) { mutableStateOf(current.text) }
         OutlinedTextField(caption, { caption = it.take(320).lines().take(12).joinToString("\n") },
             modifier=Modifier.fillMaxWidth(),label = { Text("Layer text") }, minLines = 2, maxLines = 5)
+        PhotoTextPresets(current.copy(text=caption),{replace(it)})
         WrapActions {
             TextButton({ replace(current.copy(text = caption)) }, enabled = caption != current.text) { Text("Save text") }
             TextButton({ font.launch(arrayOf("*/*")) }) { Text("Import font") }
