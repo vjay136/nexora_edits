@@ -10,6 +10,8 @@ import org.json.JSONObject
 internal fun MotionScene.encodeMotion() = JSONObject().put("duration", duration).put("background", background)
     .put("pingPong",pingPong).put("width",width).put("height",height).put("layers", JSONArray(layers.map { layer ->
         JSONObject().put("parent",layer.parentId).put("visible",layer.visible).put("mask",layer.mask).put("titleEffect",layer.titleEffect).put("titleDuration",layer.titleDuration).put("titleDelay",layer.titleDelay).put("source",layer.source).put("id",layer.id).put("kind",layer.kind).put("text",layer.text).put("color",layer.color)
+            .put("stroke",JSONArray(layer.stroke.map {JSONArray(listOf(it.x.toDouble(),it.y.toDouble()))}))
+            .put("strokeWidth",layer.strokeWidth.toDouble()).put("trace",layer.trace)
             .put("keys",JSONArray(layer.keys.map { key ->
                 val p = key.pose
                 JSONArray(listOf(key.timeMs,p.x.toDouble(),p.y.toDouble(),p.scale.toDouble(),p.angle.toDouble(),p.alpha.toDouble(),key.easing.name,p.stretchX.toDouble(),p.stretchY.toDouble(),p.anchorX.toDouble(),p.anchorY.toDouble(),p.maskX.toDouble(),p.maskY.toDouble(),p.maskSize.toDouble()))
@@ -27,7 +29,9 @@ internal fun JSONObject.decodeMotion(): MotionScene {
             MotionKey(row.getInt(0),Pose(value(1),value(2),value(3),value(4),value(5),
                 row.optDouble(7,1.0).toFloat(),row.optDouble(8,1.0).toFloat(),row.optDouble(9,0.0).toFloat(),row.optDouble(10,0.0).toFloat(),
                 row.optDouble(11,0.0).toFloat(),row.optDouble(12,0.0).toFloat(),row.optDouble(13,.15).toFloat()),Easing.valueOf(row.getString(6)))
-        },obj.optString("source"),obj.optString("parent"),obj.optBoolean("visible",true),obj.optString("mask","None"),obj.optString("titleEffect","Still"),obj.optInt("titleDuration",800),obj.optInt("titleDelay",0))
+        },obj.optString("source"),obj.optString("parent"),obj.optBoolean("visible",true),obj.optString("mask","None"),obj.optString("titleEffect","Still"),obj.optInt("titleDuration",800),obj.optInt("titleDelay",0),
+            obj.optJSONArray("stroke")?.let {arr->require(arr.length()<=1024);List(arr.length()){n->arr.getJSONArray(n).let {p->BrushPoint(p.getDouble(0).toFloat(),p.getDouble(1).toFloat())}}}.orEmpty(),
+            obj.optDouble("strokeWidth",.025).toFloat(),obj.optBoolean("trace"))
     },getInt("width"),getInt("height"),optBoolean("pingPong",false))
 }
 
@@ -86,6 +90,7 @@ internal fun drawMotion(canvas: Canvas, scene: MotionScene, time: Int, width: Fl
                 }
                 path.close();canvas.drawPath(path,paint)
             }
+            "Drawing" -> drawMotionStroke(canvas,layer.stroke,width,height,paint,layer.strokeWidth,if(layer.trace)((time-layer.titleDelay).toFloat()/layer.titleDuration).coerceIn(0f,1f) else 1f)
             "Text" -> drawMotionTitle(canvas,layer,time,unit,paint)
         }
         canvas.restoreToCount(save)

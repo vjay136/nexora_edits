@@ -16,6 +16,25 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class MotionProjectTest {
+    @Test fun tracedInkAndFollowPathPersistAndChangeRenderedFrames() {
+        val points=listOf(BrushPoint(.1f,.5f),BrushPoint(.5f,.5f),BrushPoint(.9f,.5f))
+        val ink=MotionLayer("ink","Drawing",color=android.graphics.Color.GREEN,stroke=points,trace=true,titleDuration=1000,strokeWidth=.05f)
+        val dot=MotionLayer("dot","Circle",color=android.graphics.Color.RED).follow(points,0,1000)
+        val scene=MotionScene(duration=1000,layers=listOf(ink,dot),width=100,height=100)
+        val restored=scene.encodeMotion().decodeMotion()
+        assertEquals(scene,restored)
+        val bitmap=Bitmap.createBitmap(100,100,Bitmap.Config.ARGB_8888)
+        try {
+            drawMotion(Canvas(bitmap),restored,500,100f,100f)
+            assertEquals(android.graphics.Color.RED,bitmap.getPixel(50,50))
+            assertEquals(android.graphics.Color.GREEN,bitmap.getPixel(15,50))
+            assertEquals(scene.background,bitmap.getPixel(83,50))
+            drawMotion(Canvas(bitmap),restored,1000,100f,100f)
+            assertEquals(android.graphics.Color.RED,bitmap.getPixel(90,50))
+            assertEquals(android.graphics.Color.GREEN,bitmap.getPixel(50,50))
+        } finally {bitmap.recycle()}
+    }
+
     @Test fun undoAndRedoReopenAtTheSameEditAndDropSupersededFuture() {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val store=Projects(context)

@@ -14,8 +14,9 @@ val titleEffects=listOf("Still","Fade","Slide","Zoom","Bounce","Typewriter","Pop
 
 data class MotionLayer(val id:String,val kind:String,val text:String="",val color:Int=0xffc6b7ff.toInt(),
     val keys:List<MotionKey> = listOf(MotionKey(0,Pose())), val source:String="", val parentId:String="", val visible:Boolean=true, val mask:String="None",
-    val titleEffect:String="Still",val titleDuration:Int=800,val titleDelay:Int=0) {
-    init {require(titleEffect in titleEffects && titleDuration in 50..30000 && titleDelay in 0..30000);require(mask in listOf("None","Circle","Box"));require(kind in listOf("Circle","Rectangle","Text","Image","GIF","Star","Arrow","Heart","Frame") && keys.isNotEmpty() && keys.first().timeMs>=0)
+    val titleEffect:String="Still",val titleDuration:Int=800,val titleDelay:Int=0,
+    val stroke:List<BrushPoint> = emptyList(),val strokeWidth:Float=.025f,val trace:Boolean=false) {
+    init {require(stroke.size<=1024 && strokeWidth in .002f..0.2f && stroke.all {it.x in 0f..1f && it.y in 0f..1f});require(titleEffect in titleEffects && titleDuration in 50..30000 && titleDelay in 0..30000);require(mask in listOf("None","Circle","Box"));require(kind in listOf("Circle","Rectangle","Text","Image","GIF","Star","Arrow","Heart","Frame","Drawing") && keys.isNotEmpty() && keys.first().timeMs>=0)
         require(keys.zipWithNext().all { (a,b)->a.timeMs<b.timeMs })}
     fun at(time:Int):Pose {
         val index=keys.indexOfFirst {it.timeMs>time}
@@ -29,6 +30,17 @@ data class MotionLayer(val id:String,val kind:String,val text:String="",val colo
             mix(a.pose.stretchX,b.pose.stretchX),mix(a.pose.stretchY,b.pose.stretchY),mix(a.pose.anchorX,b.pose.anchorX),mix(a.pose.anchorY,b.pose.anchorY),
             mix(a.pose.maskX,b.pose.maskX),mix(a.pose.maskY,b.pose.maskY),mix(a.pose.maskSize,b.pose.maskSize))
     }
+    fun follow(points:List<BrushPoint>,start:Int,end:Int):MotionLayer {
+        require(points.size>=2 && end>start && parentId.isEmpty())
+        val steps=minOf(points.lastIndex,100,end-start)
+        val keysAlongPath=(0..steps).map { i ->
+            val point=points[(i.toLong()*points.lastIndex/steps).toInt()]
+            val time=start+(i.toLong()*(end-start)/steps).toInt()
+            MotionKey(time,at(time).copy(x=point.x,y=point.y))
+        }
+        return copy(keys=keys.filter { it.timeMs<start || it.timeMs>end }.plus(keysAlongPath).sortedBy {it.timeMs})
+    }
+
     fun key(time:Int,pose:Pose,easing:Easing=keys.lastOrNull {it.timeMs<=time}?.easing ?: Easing.Linear)=
         copy(keys=(keys.filter {it.timeMs!=time}+MotionKey(time,pose,easing)).sortedBy {it.timeMs})
 }

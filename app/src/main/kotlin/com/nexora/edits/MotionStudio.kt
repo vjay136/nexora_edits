@@ -37,6 +37,8 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
     val cursor = time.coerceIn(0,scene.duration)
     var running by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf("Layers") }
+    var drawMode by remember {mutableStateOf("")}
+    val traced=remember {mutableStateListOf<BrushPoint>()}
     var pending by remember(layer,cursor) { mutableStateOf<Pose?>(null) }
     val pose = pending ?: layer?.at(cursor) ?: Pose()
     val display = if (pending == null || layer == null) scene else scene.copy(layers=scene.layers.map { if(it.id==layer.id) it.key(cursor,pose) else it })
@@ -88,12 +90,16 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
             Box(Modifier.fillMaxWidth().padding(horizontal=12.dp)) {
                 OutlinedButton({ menu=true },Modifier.fillMaxWidth()) { Text("Tools · $tab ▾") }
                 DropdownMenu(menu,{menu=false}) { listOf("Layers","Animate","Canvas","Export").forEach { name ->
-                    DropdownMenuItem({Text(name)},{tab=name;menu=false})
+                    DropdownMenuItem({Text(name)},{tab=name;menu=false;drawMode="";traced.clear()})
                 } }
             }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
                 when(tab) {
                     "Layers" -> {
+                        OutlinedButton({running=false;drawMode=if(drawMode=="Drawing") "" else "Drawing";traced.clear()}) {
+                            Text(if(drawMode=="Drawing") "Cancel drawing" else "Draw a stroke")
+                        }
+                        if(drawMode=="Drawing") Text("Draw on the preview to add a layer.")
                         WrapActions { listOf("Text","Circle","Rectangle","Star","Heart","Arrow","Frame").forEach { kind ->
                             OutlinedButton({ val next=MotionLayer(UUID.randomUUID().toString(),kind,if(kind=="Text") "Title" else "")
                                 save(scene.copy(layers=scene.layers+next));selection=next.id }) { Text("Add "+kind) }
@@ -113,6 +119,15 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                                     scene.layers.filter { it.id!=layer.id && layer !in scene.ancestors(it) }.forEach { parent ->
                                         FilterChip(layer.parentId==parent.id,{update(layer.copy(parentId=parent.id))},{Text("${scene.layers.indexOf(parent)+1} · ${parent.text.ifBlank { parent.kind }}")})
                                     }
+                                }
+                            }
+                            if(layer.kind=="Drawing"){
+                                FilterChip(layer.trace,{update(layer.copy(trace=!layer.trace))},{Text("Animate handwriting")})
+                                var thickness by remember(layer){mutableFloatStateOf(layer.strokeWidth)}
+                                MotionValue("Stroke width",thickness,.002f..0.2f,{thickness=it},{update(layer.copy(strokeWidth=thickness))})
+                                if(layer.trace){
+                                    var duration by remember(layer){mutableFloatStateOf(layer.titleDuration.toFloat())}
+                                    MotionValue("Draw duration (ms)",duration,50f..30000f,{duration=it},{update(layer.copy(titleDuration=duration.roundToInt()))})
                                 }
                             }
                             if(layer.kind=="Text") {
@@ -145,6 +160,10 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                         }
                     }
                     "Animate" -> if(layer==null) Text("Add a layer to animate it.") else {
+                        if(layer.parentId.isEmpty() && cursor<scene.duration) {
+                            OutlinedButton({running=false;drawMode=if(drawMode=="Path") "" else "Path";traced.clear()}){Text(if(drawMode=="Path")"Cancel path" else "Draw motion path")}
+                            if(drawMode=="Path")Text("Draw on the preview. The path replaces position keys from the playhead to the end.")
+                        }
                         Text("Keyframes · ${layer.kind}")
                         WrapActions { layer.keys.forEach { key -> FilterChip(cursor==key.timeMs,{running=false;time=key.timeMs},{Text("${key.timeMs} ms")}) } }
                         WrapActions {
@@ -218,7 +237,19 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                 val apply by rememberUpdatedState(::applyPose)
                 val current by rememberUpdatedState(pose)
                 Canvas(Modifier.aspectRatio(scene.width.toFloat()/scene.height).semantics {contentDescription="Motion preview"}
-                    .pointerInput(scene,layer?.id,cursor,running) {
+                    .pointerInput(scene,layer?.id,cursor,running,drawMode) {
+                        if(drawMode.isNotEmpty()) {
+                            fun point(x:Float,y:Float)=BrushPoint((x/size.width).coerceIn(0f,1f),(y/size.height).coerceIn(0f,1f))
+                            detectDragGestures(onDragStart={traced.clear();traced.add(point(it.x,it.y))},onDragCancel={traced.clear()},onDragEnd={
+                                val points=traced.toList()
+                                if(points.isNotEmpty() && drawMode=="Drawing"){
+                                    val next=MotionLayer(UUID.randomUUID().toString(),"Drawing",stroke=points)
+                                    save(scene.copy(layers=scene.layers+next));selection=next.id
+                                } else if(drawMode=="Path" && layer!=null && points.size>1 && scene.duration>cursor) update(layer.follow(points,cursor,scene.duration))
+                                traced.clear();drawMode=""
+                            }) { change,_ -> change.consume();if(traced.size<1024)traced.add(point(change.position.x,change.position.y)) }
+                            return@pointerInput
+                        }
                         if(layer==null || running) return@pointerInput
                         var drag=current
                         detectDragGestures(onDragStart={drag=current},onDragEnd={apply(drag)},onDragCancel={pending=null}) { change,delta ->
@@ -234,7 +265,17 @@ internal fun MotionStudio(project: Project, commit: (Project)->Unit, canUndo: Bo
                             }
                             drag=drag.copy(x=(drag.x+dx.toFloat()/size.width).coerceIn(0f,1f),y=(drag.y+dy.toFloat()/size.height).coerceIn(0f,1f));pending=drag
                         }
-                    }) {drawMotion(drawContext.canvas.nativeCanvas,display,cursor,size.width,size.height,assets)}
+                    }) {
+                        val native=drawContext.canvas.nativeCanvas
+                        drawMotion(native,display,cursor,size.width,size.height,assets)
+                        if(traced.isNotEmpty()) {
+                            val mark=native.save()
+                            native.translate(size.width/2,size.height/2)
+                            val pen=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {color=android.graphics.Color.WHITE}
+                            drawMotionStroke(native,traced,size.width,size.height,pen,.015f,1f)
+                            native.restoreToCount(mark)
+                        }
+                    }
             }
             Row(verticalAlignment=Alignment.CenterVertically) {
                 TextButton({running=!running}){Text(if(running) "Pause" else "Play")}

@@ -12,7 +12,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Photo Studio | Implemented | PhotoStudio is reachable from a photo project; PhotoControlsTest exercises its tool rail |
 | Motion Studio | Implemented | MainActivity project creation, navigation and recent projects |
 | AI Studio | Implemented | MainActivity project creation, navigation and recent projects |
-| Templates | Open | Acceptance outstanding |
+| Templates | Implemented | Studio and Workspace open editable original motion templates |
 | Projects | Implemented | MainActivity project creation, navigation and recent projects |
 | Assets | Implemented | MainActivity project creation, navigation and recent projects |
 | Cloud | Implemented | MainActivity project creation, navigation and recent projects |
@@ -26,7 +26,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Continue Editing | Implemented | MainActivity project creation, navigation and recent projects |
 | Recent Projects | Implemented | MainActivity project creation, navigation and recent projects |
 | Draft Recovery | Implemented | Projects restores last readable revision |
-| Templates | Open | Acceptance outstanding |
+| Templates | Implemented | Studio and Workspace open editable original motion templates |
 | Effects Library | Open | Acceptance outstanding |
 | Fonts Library | Open | Acceptance outstanding |
 | Stickers and GIFs | Open | Acceptance outstanding |
@@ -293,8 +293,8 @@ This inventory preserves the individual product requests for acceptance tracking
 | Split toning | Open | Acceptance outstanding |
 | Selective colour | Implemented | Per-band hue, saturation and lightness |
 | HSL controls | Implemented | Six hue bands in HslMix and PhotoHslPanel |
-| LUT import and application | Implemented | PhotoLut imports .cube files; video LUT support is outstanding |
-| 3D LUT support where supported | Implemented | PhotoLut imports 3D .cube files |
+| LUT import and application | Implemented | PhotoLut and video SDR 17³ sampled LUT with adjustable strength; VideoRenderTest |
+| 3D LUT support where supported | Implemented | PhotoLut and video SDR 17³ sampled LUT with adjustable strength; VideoRenderTest |
 | Before/after comparison | Implemented | PhotoMonitor original comparison |
 | Reference stills | Open | Acceptance outstanding |
 | Colour presets | Partial | PhotoLayers / PhotoMedia |
@@ -304,17 +304,17 @@ This inventory preserves the individual product requests for acceptance tracking
 
 | Requested capability | Status | Implementation area |
 | --- | --- | --- |
-| Position X/Y | Partial | VideoMotionPanel / MotionStudio |
-| Scale X/Y | Partial | VideoMotionPanel / MotionStudio |
+| Position X/Y | Implemented | MotionStudio, MotionRender and MotionProjectTest |
+| Scale X/Y | Implemented | MotionStudio, MotionRender and MotionProjectTest |
 | Rotation | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
 | Opacity | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
-| Anchor point | Open | Acceptance outstanding |
+| Anchor point | Implemented | MotionStudio, MotionRender and MotionProjectTest |
 | Crop | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | Volume | Open | Acceptance outstanding |
 | Blur | Open | Acceptance outstanding |
 | Colour | Partial | Android photo layer compositor |
 | Effect intensity | Open | Acceptance outstanding |
-| Mask position | Open | Acceptance outstanding |
+| Mask position | Implemented | MotionStudio, MotionRender and MotionProjectTest |
 | Text properties | Open | Acceptance outstanding |
 | Transform properties | Partial | VideoMotionPanel / MotionStudio |
 | Add keyframe | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
@@ -329,13 +329,13 @@ This inventory preserves the individual product requests for acceptance tracking
 | Cubic Bézier | Implemented | VideoMotionPanel custom easing |
 | Custom easing curve | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
 | Graph editor | Partial | VideoMotionPanel / MotionStudio |
-| Motion paths | Partial | VideoMotionPanel / MotionStudio |
-| Follow path | Open | Acceptance outstanding |
+| Motion paths | Implemented | MotionStudio, MotionRender and MotionProjectTest |
+| Follow path | Implemented | MotionStudio, MotionRender and MotionProjectTest |
 | Loop | Partial | VideoMotionPanel / MotionStudio |
 | Ping-pong | Implemented | Motion preview and GIF export |
-| Stagger | Open | Acceptance outstanding |
+| Stagger | Partial | Text-layer entrances use separate start delays |
 | Parent/child transforms | Implemented | MotionStudio / MotionRender |
-| Animated masks | Open | Acceptance outstanding |
+| Animated masks | Implemented | MotionStudio, MotionRender and MotionProjectTest |
 
 ## 9. Text, Typography And Word Art Studio
 
@@ -379,24 +379,24 @@ This inventory preserves the individual product requests for acceptance tracking
 | Text presets | Open | Acceptance outstanding |
 | Text templates | Open | Acceptance outstanding |
 | Multi-line editing | Implemented | PhotoLayers / PhotoMedia / MotionStudio |
-| Fade | Open | Acceptance outstanding |
-| Slide | Open | Acceptance outstanding |
-| Zoom | Open | Acceptance outstanding |
-| Bounce | Open | Acceptance outstanding |
-| Typewriter | Open | Acceptance outstanding |
-| Pop | Open | Acceptance outstanding |
+| Fade | Implemented | MotionTitles with layer timing, native preview and GIF rendering |
+| Slide | Implemented | MotionTitles with layer timing, native preview and GIF rendering |
+| Zoom | Implemented | MotionTitles with layer timing, native preview and GIF rendering |
+| Bounce | Implemented | MotionTitles with layer timing, native preview and GIF rendering |
+| Typewriter | Implemented | MotionTitles with layer timing, native preview and GIF rendering |
+| Pop | Implemented | MotionTitles with layer timing, native preview and GIF rendering |
 | Blur reveal | Open | Acceptance outstanding |
-| Word-by-word | Open | Acceptance outstanding |
-| Character-by-character | Open | Acceptance outstanding |
-| Karaoke | Open | Acceptance outstanding |
-| Wipe | Open | Acceptance outstanding |
+| Word-by-word | Implemented | MotionTitles with layer timing, native preview and GIF rendering |
+| Character-by-character | Implemented | MotionTitles with layer timing, native preview and GIF rendering |
+| Karaoke | Implemented | MotionTitles with layer timing, native preview and GIF rendering |
+| Wipe | Implemented | MotionTitles with layer timing, native preview and GIF rendering |
 | Tracking animation | Open | Acceptance outstanding |
 | Scale animation | Open | Acceptance outstanding |
 | Rotation | Implemented | VideoMotionPanel / VideoMotion / VideoEffects |
-| Neon flicker | Open | Acceptance outstanding |
-| Glitch | Open | Acceptance outstanding |
-| Wave | Open | Acceptance outstanding |
-| Elastic | Open | Acceptance outstanding |
+| Neon flicker | Implemented | MotionTitles with layer timing, native preview and GIF rendering |
+| Glitch | Implemented | MotionTitles with layer timing, native preview and GIF rendering |
+| Wave | Implemented | MotionTitles with layer timing, native preview and GIF rendering |
+| Elastic | Implemented | MotionTitles with layer timing, native preview and GIF rendering |
 | Custom keyframe animation | Open | Acceptance outstanding |
 
 ## 10. Stickers, Emojis, Gifs And Asset Library
@@ -418,8 +418,8 @@ This inventory preserves the individual product requests for acceptance tracking
 | Backgrounds | Open | Acceptance outstanding |
 | Animated backgrounds | Partial | VideoMotionPanel / MotionStudio |
 | Icons | Open | Acceptance outstanding |
-| Doodles | Open | Acceptance outstanding |
-| Handwriting elements | Open | Acceptance outstanding |
+| Doodles | Implemented | MotionStudio drawn vector strokes and timed handwriting |
+| Handwriting elements | Implemented | MotionStudio drawn vector strokes and timed handwriting |
 | Seasonal assets | Open | Acceptance outstanding |
 | Celebration effects | Open | Acceptance outstanding |
 | Search | Implemented | AssetCatalog / CaptureActions / LibraryScreen |
@@ -597,7 +597,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Make the video brighter | Open | Acceptance outstanding |
 | Add animated title text | Open | Acceptance outstanding |
 | Generate subtitles | Partial | Manual timeline captions and SRT interchange |
-| Sync cuts to music | Open | Acceptance outstanding |
+| Sync cuts to music | Partial | On-device 20 ms audio energy windows; candidate markers and beat splits on selected source clip |
 | Create a 30-second social-media version | Open | Acceptance outstanding |
 | Improve the photo | Open | Acceptance outstanding |
 | Make this product photo look professional | Open | Acceptance outstanding |
@@ -609,11 +609,11 @@ This inventory preserves the individual product requests for acceptance tracking
 | Audio cleanup | Open | Acceptance outstanding |
 | Noise reduction | Open | Acceptance outstanding |
 | Voice enhancement | Open | Acceptance outstanding |
-| Silence detection | Open | Acceptance outstanding |
+| Silence detection | Partial | On-device 20 ms audio energy windows; candidate markers and beat splits on selected source clip |
 | Speaker detection where supported | Open | Acceptance outstanding |
 | Audio transcription | Partial | CaptionAssistant decodes selected audio to WAV. The hosted transcription route validates model timings and the Android client applies approved subtitles. Operator credential needed for inference. |
 | Subtitle translation | Open | Acceptance outstanding |
-| Beat detection | Open | Acceptance outstanding |
+| Beat detection | Partial | On-device 20 ms audio energy windows; candidate markers and beat splits on selected source clip |
 | Music matching | Open | Acceptance outstanding |
 | Sound-effect suggestions | Open | Acceptance outstanding |
 
@@ -756,8 +756,8 @@ This inventory preserves the individual product requests for acceptance tracking
 | Audio sample rate | Open | Acceptance outstanding |
 | Aspect ratio | Implemented | PhotoStudio / PhotoMedia / PhotoGradingPanel |
 | File size estimate | Partial | Custom bitrate estimates video payload before audio and container overhead |
-| Export destination | Open | Acceptance outstanding |
-| Filename | Open | Acceptance outstanding |
+| Export destination | Partial | Post-export system document picker for named copies |
+| Filename | Partial | Post-export system document picker for named copies |
 | Watermark setting | Open | Acceptance outstanding |
 | Metadata handling | Open | Acceptance outstanding |
 | Hardware/software encoder selection | Partial | VideoOutputPanel / StudioExportWorker |
@@ -767,7 +767,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Background export | Implemented | StudioExportWorker foreground WorkManager job |
 | Export queue | Implemented | ExportQueue and StudioExportWorker |
 | Retry after failure | Implemented | StudioExportWorker / ExportQueue / MotionGif |
-| Share after export | Open | Acceptance outstanding |
+| Share after export | Implemented | Android Sharesheet with a read-only grant for the finished media |
 | JPEG | Implemented | StudioExportWorker / ExportQueue / MotionGif |
 | PNG | Implemented | StudioExportWorker / ExportQueue / MotionGif |
 | WebP | Implemented | StudioExportWorker / ExportQueue / MotionGif |
@@ -794,15 +794,15 @@ This inventory preserves the individual product requests for acceptance tracking
 | Periodic autosave | Open | Acceptance outstanding |
 | Crash recovery | Implemented | StudioModel / Projects / CloudProjects |
 | Project version history | Implemented | StudioModel / Projects / CloudProjects |
-| Undo history persistence where practical | Open | Acceptance outstanding |
+| Undo history persistence where practical | Implemented | Recent local snapshots and saved undo/redo stacks, with head validation |
 | Recovery after app restart | Implemented | StudioModel / Projects / CloudProjects |
 | Recovery after unexpected shutdown | Open | Acceptance outstanding |
 | Media relinking | Open | Acceptance outstanding |
 | Local backup | Partial | Twelve recoverable revisions on this device |
-| Cloud backup | Partial | Cloud / AI gateway |
+| Cloud backup | Implemented | Sync can upload, list, restore and delete private 50 MiB project bundles with source media. |
 | Sync status | Implemented | StudioModel / Projects / CloudProjects |
 | Conflict detection | Implemented | StudioModel / Projects / CloudProjects |
-| Version comparison | Open | Acceptance outstanding |
+| Version comparison | Implemented | Compare local settings with the cloud copy or an older revision with the latest revision. |
 | Duplicate project | Implemented | StudioModel / Projects / CloudProjects |
 | Restore earlier version | Implemented | StudioModel / Projects / CloudProjects |
 
@@ -810,67 +810,67 @@ This inventory preserves the individual product requests for acceptance tracking
 
 | Requested capability | Status | Implementation area |
 | --- | --- | --- |
-| Authentication | Open | Acceptance outstanding |
-| Profiles | Open | Acceptance outstanding |
-| Project metadata | Open | Acceptance outstanding |
-| Project versions | Open | Acceptance outstanding |
-| Asset metadata | Open | Acceptance outstanding |
-| Cloud storage | Open | Acceptance outstanding |
-| AI job tracking | Open | Acceptance outstanding |
-| Usage accounting | Open | Acceptance outstanding |
-| Feature flags | Open | Acceptance outstanding |
-| Entitlements | Open | Acceptance outstanding |
-| Notifications | Open | Acceptance outstanding |
-| Support | Open | Acceptance outstanding |
-| Audit records | Open | Acceptance outstanding |
-| profiles | Open | Acceptance outstanding |
-| projects | Open | Acceptance outstanding |
-| project_versions | Open | Acceptance outstanding |
-| assets | Open | Acceptance outstanding |
-| media_files | Open | Acceptance outstanding |
-| exports | Open | Acceptance outstanding |
-| ai_jobs | Open | Acceptance outstanding |
-| ai_usage | Open | Acceptance outstanding |
-| ai_provider_config | Open | Acceptance outstanding |
-| entitlements | Open | Acceptance outstanding |
-| plans | Open | Acceptance outstanding |
-| subscriptions | Open | Acceptance outstanding |
-| feature_flags | Open | Acceptance outstanding |
-| templates | Open | Acceptance outstanding |
-| user_favorites | Open | Acceptance outstanding |
-| notifications | Open | Acceptance outstanding |
-| audit_events | Open | Acceptance outstanding |
+| Authentication | Implemented | Supabase Auth with confirmed email, password login, recovery and account deletion. Hosted login and mailbox evidence in TESTING.md. |
+| Profiles | Implemented | Auth signup provisions profiles. The signed-in dashboard reads display name and verified account details. |
+| Project metadata | Implemented | Owner-scoped projects persist document, title and kind. Hosted motion save and status were verified. |
+| Project versions | Implemented | Immutable project_versions, guarded save, history pagination and restore. Hosted stale writes returned 409. |
+| Asset metadata | Partial | media_files and project_assets enforce owner relationships. Source-media bundle transfers use Storage metadata. |
+| Cloud storage | Implemented | Six private buckets. The hosted private project ZIP test verified upload, owner download and deletion, plus cross-user denial. |
+| AI job tracking | Implemented | Idempotent nexora_video_jobs claims and image_runs attempt ledger. Fixture tests cover provider polling and fallback. |
+| Usage accounting | Implemented | Private quota reservations, image attempts and storage counters feed dashboard usage and operator totals. |
+| Feature flags | Implemented | Readable feature_flags and app_configuration contain the disabled payments flag and beta access policy. |
+| Entitlements | Implemented | Signup trigger provisions the free plan for each account. The 10,000-account fixture checks provisioning. |
+| Notifications | Partial | Owner-private notifications are created on support resolution and can be marked read in the web inbox. Device push delivery remains open. |
+| Support | Implemented | Android and web users submit and track private requests. Operators reply through the server-authorized web support inbox. |
+| Audit records | Partial | Service-only audit_logs records support creation and resolution. Comprehensive operator and asset change history remains open. |
+| profiles | Implemented | public.profiles is provisioned on signup and scoped by RLS. |
+| projects | Implemented | public.projects with owner RLS and project document persistence. |
+| project_versions | Implemented | public.project_versions with append-only snapshots and version-aware RPCs. |
+| assets | Partial | public.project_assets links owner media records to owner projects. Local asset browsing also reads Android library data. |
+| media_files | Implemented | public.media_files has account-scoped metadata, private bucket references and unique storage paths. |
+| exports | Partial | public.export_jobs defines a backend job model. Android background exports use local WorkManager jobs and MediaStore. |
+| ai_jobs | Implemented | public.ai_jobs exists; production generation routes use nexora_video_jobs and private image_runs ledgers. |
+| ai_usage | Implemented | public.ai_usage defines the daily account model. Live gateway enforces nexora_ai_quota and image_runs counters. |
+| ai_provider_config | Implemented | ai_provider_configs defines catalog metadata. The active gateway stores encrypted credentials in private global_providers and gates configuration by operator role. |
+| entitlements | Implemented | public.user_entitlements maps each registered user to the seeded free plan. |
+| plans | Implemented | subscription_plans stores a free plan and three unavailable INR plans. |
+| subscriptions | Partial | user_subscriptions defines account plan records. Checkout, recurring billing and paid activation are intentionally disabled. |
+| feature_flags | Implemented | public.feature_flags allows authenticated reads and server-only writes. Payments are seeded false. |
+| templates | Partial | public.templates and template_assets provide a licensed catalog schema. The shipped template picker uses a local catalog. |
+| user_favorites | Partial | Android asset favorites persist in the device preferences. Cross-device favorites storage remains open. |
+| notifications | Implemented | public.notifications supports per-owner reads and read_at updates. Support replies populate it. |
+| audit_events | Partial | Support lifecycle events populate the service-only audit_logs table. |
 
 ## 19. All Features Unlocked For Testing
 
 | Requested capability | Status | Implementation area |
 | --- | --- | --- |
-| Every user gets full professional access | Open | Acceptance outstanding |
-| All editor tools are enabled | Open | Acceptance outstanding |
-| No subscription paywalls | Open | Acceptance outstanding |
-| No payment gateway | Open | Acceptance outstanding |
-| No locked Pro buttons | Open | Acceptance outstanding |
-| No watermark restrictions | Open | Acceptance outstanding |
-| No artificial feature limitations | Open | Acceptance outstanding |
-| No subscription-required exports | Open | Acceptance outstanding |
-| ₹99/month | Open | Acceptance outstanding |
-| ₹199/6 months | Open | Acceptance outstanding |
-| ₹299/year | Open | Acceptance outstanding |
+| Every user gets full professional access | Partial | Seeded beta_access enables implemented professional editing for all accounts. Provider-backed features still require a configured provider. |
+| All editor tools are enabled | Partial | Available Android editors and exports have no subscription gate. Outstanding requested tools are tracked by feature area. |
+| No subscription paywalls | Implemented | The product has no checkout and grants the free entitlement on signup. |
+| No payment gateway | Implemented | Payments flag is disabled and no payment SDK is installed. |
+| No locked Pro buttons | Implemented | Shipped editor actions use media, permission and hardware prerequisites without a paid-plan check. |
+| No watermark restrictions | Implemented | Seeded beta_access sets export_watermark_required false. Photo, video and GIF exports use no mandatory watermark stage. |
+| No artificial feature limitations | Partial | No paid-tier gate applies. Cloud storage, media transfer, codec availability and AI request quotas are enforced. |
+| No subscription-required exports | Implemented | WorkManager gallery exports and direct editor exports run without subscription credentials. |
+| ₹99/month | Implemented | Inactive pro_monthly plan stores INR 99 for 30 days. |
+| ₹199/6 months | Implemented | Inactive pro_six_months plan stores INR 199 for 180 days. |
+| ₹299/year | Implemented | Inactive pro_yearly plan stores INR 299 for 365 days. |
 
 ## 20. Performance And Device Compatibility
 
 | Requested capability | Status | Implementation area |
 | --- | --- | --- |
 | Lazy media loading | Partial | Home and project rows use LazyColumn and asynchronous previews |
-| Thumbnail caching | Open | Acceptance outstanding |
+| Thumbnail caching | Implemented | DraftThumbnail LruCache and bounded video thumbnail cache |
 | Proxy workflows | Partial | VideoStudio / VideoMedia |
-| Memory-aware rendering | Open | Acceptance outstanding |
+| Memory-aware rendering | Partial | Photo preview and video proxy size selection considers Android thermal and memory state; thumbnail cache trims on memory callbacks |
 | GPU resource management | Partial | StudioShader and WipeTextureShift release programs on lifecycle teardown |
 | Background processing | Implemented | WorkManager snapshot export |
 | Export queue | Implemented | ExportQueue and StudioExportWorker |
 | Cancellation | Implemented | StudioExportWorker and ExportQueue |
-| Thermal awareness | Open | Acceptance outstanding |
-| Low-memory handling | Open | Acceptance outstanding |
+| Thermal awareness | Partial | Photo preview and video proxy size selection considers Android thermal and memory state; thumbnail cache trims on memory callbacks |
+| Low-memory handling | Partial | Photo preview and video proxy size selection considers Android thermal and memory state; thumbnail cache trims on memory callbacks |
 | Resolution adaptation | Partial | VideoStudio / VideoMedia |
 | Crash-safe temporary files | Open | Acceptance outstanding |
 | Efficient bitmap management | Open | Acceptance outstanding |
