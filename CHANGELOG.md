@@ -1,9 +1,5 @@
 # Changelog
 
-## 0.2.1
-
-- Point Android and web clients at the new pilot Supabase project and update the backend deployment instructions.
-
 ## 0.3.0
 
 - The photo and video viewers stay on screen while tools scroll. Landscape uses a side-by-side workspace.

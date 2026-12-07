@@ -6,7 +6,17 @@ import android.content.Context
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
-import androidx.media3.effect.PreviewingMultipleInputVideoGraph
+import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaItem
+import androidx.media3.effect.Presentation
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
+import java.io.File
+import java.security.MessageDigest
+import java.util.UUID
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
@@ -23,6 +33,7 @@ internal class PreviewMeter : TeeAudioProcessor.AudioBufferSink {
         private set
     @Volatile var peakRms = 0f
         private set
+    @Volatile var status: String? = null
     private var format = C.ENCODING_INVALID
 
     override fun flush(sampleRateHz: Int, channelCount: Int, encoding: Int) {
@@ -51,24 +62,106 @@ internal class PreviewMeter : TeeAudioProcessor.AudioBufferSink {
 
 internal fun previewPlayer(context: Context, project: Project, meter: PreviewMeter): Player {
     val sink = DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(TeeAudioProcessor(meter))).build()
-    // A single source can use its native track selector and audio-focus handling directly.
     val single = project.clips.singleOrNull()
-    if (single != null && project.overlay == null && project.audioTracks.isEmpty()) {
+    if ((single != null && project.audioTracks.isEmpty()) || project.overlay != null) {
         val renderers = object : DefaultRenderersFactory(context) {
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink = sink
         }
-        return ExoPlayer.Builder(context, renderers).build().apply {
+        val exo = ExoPlayer.Builder(context, renderers).build().apply {
             setSeekParameters(androidx.media3.exoplayer.SeekParameters.EXACT)
             setAudioAttributes(AudioAttributes.DEFAULT, true)
-            trackSelectionParameters = trackSelectionParameters.buildUpon()
+        }
+        if (project.overlay != null && project.clips.isNotEmpty()) return OverlayPreview(context, project, exo, meter)
+        if (single != null) {
+            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, single.mute).build()
-            setVideoEffects(single.videoEffects())
-            setMediaItem(single.mediaItem())
+            exo.setVideoEffects(single.videoEffects())
+            exo.setMediaItem(single.mediaItem())
+        }
+        return exo
+    }
+    return CompositionPlayer.Builder(context).setAudioSink(sink).build().apply {
+        if (project.clips.isNotEmpty()) setComposition(videoComposition(project.clips, project.audioTracks, project.overlay))
+    }
+}
+
+/** Multiple simultaneous video decoders can stall CompositionPlayer on low-end hardware.
+ * Render this layout once, then use one decoder for the composite and its original mix. */
+private class OverlayPreview(
+    private val context: Context,
+    private val project: Project,
+    private val exo: ExoPlayer,
+    private val meter: PreviewMeter,
+) : ForwardingPlayer(exo) {
+    private val directory = File(context.cacheDir, "overlay-previews").apply { mkdirs() }
+    private val output: File
+    private val working = File(directory, UUID.randomUUID().toString() + ".pending")
+    private var encoder: Transformer? = null
+    private var pendingSeek = 0L
+
+    init {
+        val identity = listOf(project.clips, project.audioTracks, project.overlay).toString()
+        val digest = MessageDigest.getInstance("SHA-256").digest(identity.encodeToByteArray())
+        val name = digest.joinToString("") { "%02x".format(it) }
+        output = File(directory, name + ".mp4")
+    }
+
+    override fun seekTo(positionMs: Long) {
+        pendingSeek = positionMs
+        if (exo.mediaItemCount != 0) exo.seekTo(positionMs)
+    }
+
+    override fun prepare() {
+        if (exo.mediaItemCount > 0) { exo.prepare(); return }
+        if (encoder != null) return
+        if (output.isFile && output.length() > 0) { openPreview(); return }
+        meter.status = "Preparing overlay preview…"
+        try {
+            val composition = videoComposition(project.clips, project.audioTracks, project.overlay).buildUpon()
+                .setEffects(Effects(emptyList(), listOf(Presentation.createForHeight(480)))).build()
+            encoder = timelineEncoder(context, project.clips).addListener(object : Transformer.Listener {
+                override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                    encoder = null
+                    if (working.renameTo(output) || output.isFile) {
+                        working.delete()
+                        openPreview()
+                    } else {
+                        working.delete()
+                        meter.status = "Could not save the overlay preview."
+                    }
+                }
+                override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+                    encoder = null
+                    working.delete()
+                    meter.status = "Overlay preview failed: " + (exportException.message ?: "Unsupported media")
+                }
+            }).build()
+            requireNotNull(encoder).start(composition, working.absolutePath)
+        } catch (exception: Exception) {
+            encoder?.cancel()
+            encoder = null
+            working.delete()
+            meter.status = exception.message ?: "Overlay preview failed"
         }
     }
-    return CompositionPlayer.Builder(context).setAudioSink(sink).apply {
-        if (project.overlay != null) setPreviewingVideoGraphFactory(PreviewingMultipleInputVideoGraph.Factory())
-    }.build().apply {
-        if (project.clips.isNotEmpty()) setComposition(videoComposition(project.clips, project.audioTracks, project.overlay))
+
+    private fun openPreview() {
+        meter.status = null
+        output.setLastModified(System.currentTimeMillis())
+        exo.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(output)), pendingSeek)
+        exo.prepare()
+        val entries = directory.listFiles().orEmpty().filter { it.extension == "mp4" }.sortedBy { it.lastModified() }
+        var bytes = entries.sumOf { it.length() }
+        for (entry in entries) {
+            if (bytes <= 128L * 1024 * 1024) break
+            val length = entry.length()
+            if (entry != output && entry.delete()) bytes -= length
+        }
+    }
+
+    override fun release() {
+        encoder?.cancel()
+        working.delete()
+        exo.release()
     }
 }

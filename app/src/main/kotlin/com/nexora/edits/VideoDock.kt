@@ -83,6 +83,7 @@ internal fun VideoTransport(player: Player, meter: PreviewMeter, clips: List<Cli
     var frameMessage by remember(player) { mutableStateOf<String?>(null) }
     DisposableEffect(player) { onDispose { stepJob?.cancel(); pendingSeek?.cancel() } }
     var position by remember(player) { mutableLongStateOf(0L) }
+    var previewStatus by remember(player) { mutableStateOf<String?>(null) }
     var playing by remember(player) { mutableStateOf(false) }
     var amplitude by remember(player) { mutableFloatStateOf(0f) }
     var scrub by remember(player) { mutableStateOf<Float?>(null) }
@@ -107,6 +108,7 @@ internal fun VideoTransport(player: Player, meter: PreviewMeter, clips: List<Cli
         while (true) {
             position = player.currentPosition.coerceAtLeast(0)
             playing = player.playWhenReady && player.playbackState != Player.STATE_ENDED
+            previewStatus = meter.status
             amplitude = if (playing) meter.rms else 0f
             delay(if (playing) 100L else 220L)
         }
@@ -160,6 +162,7 @@ internal fun VideoTransport(player: Player, meter: PreviewMeter, clips: List<Cli
             }
         }
     }
+    previewStatus?.let { Text(it, Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.labelSmall) }
     frameMessage?.let { message ->
         AlertDialog(onDismissRequest = { frameMessage = null }, text = { Text(message) },
             confirmButton = { TextButton({ frameMessage = null }) { Text("Done") } })
