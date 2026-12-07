@@ -109,6 +109,7 @@ internal fun PhotoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, c
                             OutlinedButton({ save(edit.copy(rotation = (edit.rotation + 90) % 360)) }) { Text("Rotate 90°") }
                             OutlinedButton({ save(edit.copy(flipped = !edit.flipped)) }) { Text("Flip horizontally") }
                         }
+                        PhotoCanvasPanel(edit.canvas,{edit=edit.copy(canvas=it)},{save(edit.copy(canvas=it))})
                         Text("Aspect ratio")
                         WrapActions {
                             mapOf("Original" to 0f, "Square" to 1f, "4:5" to .8f, "9:16" to 9f/16, "16:9" to 16f/9).forEach { (name, ratio) ->

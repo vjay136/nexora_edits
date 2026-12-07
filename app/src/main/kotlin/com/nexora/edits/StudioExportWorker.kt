@@ -64,6 +64,12 @@ internal suspend fun enqueueDraft(context: Context,project:Project,exportId:UUID
 class StudioExportWorker(context:Context,params:WorkerParameters):CoroutineWorker(context,params) {
     companion object { private val render=Mutex() }
 
+    private var lastPercent=-1
+    private fun updatePercent(percent:Int){
+        val bucket=percent.coerceIn(0,100)/5*5
+        if(bucket>lastPercent){lastPercent=bucket;setProgressAsync(workDataOf("percent" to bucket))}
+    }
+
     private fun exportNotification(title:String):ForegroundInfo {
         val channel="studio-render"
         val notifications=applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -105,11 +111,14 @@ class StudioExportWorker(context:Context,params:WorkerParameters):CoroutineWorke
                 }))
                 uri=destination
                 requireNotNull(resolver.openOutputStream(destination,"wt")).buffered().use {out->
+                    updatePercent(0)
                     when {
-                        doc.motion!=null -> writeProjectGif(applicationContext,doc.motion,15,true,out)
+                        doc.motion!=null -> writeProjectGif(applicationContext,doc.motion,15,true,out){updatePercent((it*95).toInt())}
                         doc.photo!=null -> {
-                            val source=decodePhoto(applicationContext,doc.photo,4096,export=true)
+                            val source=decodePhoto(applicationContext,doc.photo,4096,export=true,bytesPerPixelBudget=if(doc.adjustments.layers.any{it.mask.isNotEmpty() || it.clipToBelow})32 else 20)
+                            setProgress(workDataOf("phase" to "Applying photo edits"))
                             val bitmap=try {renderPhoto(source,doc.adjustments,applicationContext)} finally {source.recycle()}
+                            setProgress(workDataOf("phase" to "Writing PNG"))
                             try {check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out))}finally{bitmap.recycle()}
                         }
                         else -> {
@@ -136,12 +145,23 @@ class StudioExportWorker(context:Context,params:WorkerParameters):CoroutineWorke
 
     private suspend fun renderVideo(project:Project,file:File)=withContext(Dispatchers.Main.immediate) {
         suspendCancellableCoroutine<Unit> {cont->
+            val handler=android.os.Handler(android.os.Looper.getMainLooper())
+            var poll:Runnable?=null
             val engine=timelineEncoder(applicationContext,project.clips,project.videoOutput).addListener(object: Transformer.Listener {
-                override fun onCompleted(composition: Composition, exportResult: ExportResult){if(cont.isActive)cont.resume(Unit)}
-                override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException){if(cont.isActive)cont.resumeWithException(exportException)}
+                override fun onCompleted(composition: Composition, exportResult: ExportResult){poll?.let(handler::removeCallbacks);if(cont.isActive)cont.resume(Unit)}
+                override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException){poll?.let(handler::removeCallbacks);if(cont.isActive)cont.resumeWithException(exportException)}
             }).build()
-            cont.invokeOnCancellation {android.os.Handler(android.os.Looper.getMainLooper()).post {engine.cancel()}}
+            val holder=androidx.media3.transformer.ProgressHolder()
+            poll=object:Runnable {
+                override fun run(){
+                    if(!cont.isActive)return
+                    if(engine.getProgress(holder)==Transformer.PROGRESS_STATE_AVAILABLE)updatePercent(holder.progress*95/100)
+                    handler.postDelayed(this,500)
+                }
+            }
+            cont.invokeOnCancellation {handler.post {poll?.let(handler::removeCallbacks);engine.cancel()}}
             engine.start(videoComposition(project.clips,project.audioTracks,project.overlays,output=project.videoOutput),file.absolutePath)
+            handler.post(requireNotNull(poll))
         }
     }
 }

@@ -13,10 +13,12 @@ import kotlin.math.roundToInt
 
 internal fun AudioRack.encode()=JSONObject().put("bass",bassDb.toDouble()).put("treble",trebleDb.toDouble()).put("threshold",thresholdDb.toDouble())
     .put("ratio",ratio.toDouble()).put("echo",echoMs).put("mix",echoMix.toDouble()).put("ceiling",ceilingDb.toDouble())
+    .put("room",roomMix.toDouble()).put("gate",gateDb.toDouble()).put("pitch",pitchSemitones.toDouble())
 internal fun readRack(o:JSONObject?):AudioRack {
     if(o==null)return AudioRack()
     fun n(key:String,default:Double=0.0)=o.optDouble(key,default).toFloat()
-    return AudioRack(n("bass"),n("treble"),n("threshold"),n("ratio",1.0),o.optInt("echo"),n("mix"),n("ceiling"))
+    return AudioRack(n("bass"),n("treble"),n("threshold"),n("ratio",1.0),o.optInt("echo"),n("mix"),n("ceiling"),
+        n("room"),n("gate",-90.0),n("pitch"))
 }
 internal class RackProcessor(private val rack:AudioRack):BaseAudioProcessor(){
     private lateinit var strip:AudioChannelStrip
@@ -52,6 +54,12 @@ internal fun AudioRackPanel(value:AudioRack,save:(AudioRack)->Unit){
         LayerSlider("Compression ratio",value.ratio,1f..12f){save(value.copy(ratio=it))}
         LayerSlider("Echo delay (ms)",value.echoMs.toFloat(),0f..1000f){save(value.copy(echoMs=it.roundToInt()))}
         LayerSlider("Echo mix",value.echoMix,0f..0.8f){save(value.copy(echoMix=it))}
+        LayerSlider("Room reverb",value.roomMix,0f..0.8f){save(value.copy(roomMix=it))}
+        LayerSlider("Noise gate (dBFS)",value.gateDb,-90f..-18f){save(value.copy(gateDb=it))}
+        LayerSlider("Pitch (semitones)",value.pitchSemitones,-12f..12f){save(value.copy(pitchSemitones=it))}
+        TextButton({save(value.copy(bassDb=-3f,trebleDb=3f,thresholdDb=-12f,ratio=3f,gateDb=-48f,ceilingDb=-1f))}){
+            Text("Speech clarity preset")
+        }
         LayerSlider("Peak ceiling (dBFS)",value.ceilingDb,-18f..0f){save(value.copy(ceilingDb=it))}
         TextButton({save(AudioRack())},enabled=value!=AudioRack()){Text("Reset audio effects")}
     }

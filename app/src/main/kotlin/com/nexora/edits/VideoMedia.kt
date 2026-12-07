@@ -138,8 +138,11 @@ internal fun videoComposition(clips: List<Clip>, audioTracks: List<AudioTrack> =
         val audio = EditedMediaItem.Builder(media).setDurationUs(track.durationMs * 1000).setRemoveVideo(true)
             .setEffects(Effects(buildList {
                 add(gain)
+                if(track.rack.pitchSemitones!=0f)add(androidx.media3.common.audio.SonicAudioProcessor().apply {
+                    setPitch(Math.pow(2.0,track.rack.pitchSemitones/12.0).toFloat())
+                })
                 if(track.rack!=com.nexora.editing.AudioRack())add(RackProcessor(track.rack))
-                if(track.fadeInMs>0 || track.fadeOutMs>0) add(TrackEnvelope(end-track.startMs,track.fadeInMs,track.fadeOutMs))
+                if(track.fadeInMs>0 || track.fadeOutMs>0 || track.gainKeys.isNotEmpty()) add(TrackEnvelope(end-track.startMs,track.fadeInMs,track.fadeOutMs,track.startMs,track.gainKeys))
             }, emptyList())).build()
         val sequence=EditedMediaItemSequence.Builder()
         if(track.offsetMs>0)sequence.addGap(track.offsetMs*1000)

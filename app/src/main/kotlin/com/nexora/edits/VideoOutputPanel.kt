@@ -23,6 +23,13 @@ internal fun VideoOutputPanel(value: VideoOutput, duration: Long, cancel: () -> 
     AlertDialog(onDismissRequest = cancel, title = { Text("Video export") }, text = {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("MP4 · AAC audio · ${"%.2f".format(duration / 1000.0)} s")
+            Text("Quality preset")
+            WrapActions {
+                listOf(Triple("Small",480,1200),Triple("Balanced",720,3500),Triple("High detail",1080,8000)).forEach { (label,height,kbps)->
+                    FilterChip(draft.height==height && rate==kbps,{draft=draft.copy(height=height,fpsLimit=30);custom=kbps.toString()},
+                        {Text(label)},enabled=ranges.any {it.contains(kbps*1000)})
+                }
+            }
             Text("Video codec")
             VideoActions { encoders.forEach { (name, mime) ->
                 FilterChip(draft.mime == mime, { draft = draft.copy(mime = mime) }, { Text(name) })

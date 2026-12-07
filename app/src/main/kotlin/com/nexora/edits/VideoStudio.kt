@@ -512,6 +512,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                 if (tool == "Audio") {
                     if (clip != null) {
                         Text("Clip ${index + 1} audio")
+                        key(index,clip.source){ClipAudioActions(project,index,{latestProject},commit,report)}
                         if (clip.hasAudio) VideoValueSlider("Source gain", clip.style.gain, 0f..2f) { replace(clip.copy(style = clip.style.copy(gain = it))) }
                         if (clip.hasAudio) FilterChip(clip.mute, { replace(clip.copy(mute = !clip.mute)) }, { Text("Mute audio") })
                         else Text("This source has no audio track.")
@@ -540,6 +541,7 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                         Text("Start from  ${"%.2f".format(start / 1000f)} s")
                         Slider(start, { start = it }, valueRange = 0f..maxOf(1f, (track.endMs - 1).toFloat()),
                             onValueChangeFinished = { updateTrack(track.copy(startMs = start.toLong().coerceIn(0, track.endMs - 1))) })
+                        TrackAutomation(track,{player.currentPosition},::updateTrack,report)
                         AudioRackPanel(track.rack){updateTrack(track.copy(rack=it))}
                         AudioTimingControls(track, clips.sumOf {it.lengthMs}, ::updateTrack)
                         TextButton({
@@ -553,6 +555,12 @@ internal fun VideoStudio(project: Project, canUndo: Boolean, canRedo: Boolean, m
                                 commit(project.copy(audioTracks=updated))
                             }
                         },enabled=tracks.size<4){Text("Split audio at playhead")}
+                        val nextTrack=tracks.getOrNull(trackIndex+1)
+                        val joined=nextTrack?.let {mergeAudioSlices(track,it)}
+                        if(joined!=null)TextButton(onClick={
+                            val updated=tracks.toMutableList().apply{set(trackIndex,joined);removeAt(trackIndex+1)}
+                            commit(project.copy(audioTracks=updated))
+                        }){Text("Merge adjacent audio slices")}
                         TextButton({ commit(project.copy(audioTracks = tracks.toMutableList().apply { removeAt(trackIndex) })) }) {
                             Text("Remove audio track ${trackIndex + 1}")
                         }

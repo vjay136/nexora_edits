@@ -99,7 +99,7 @@ internal class PreviewMeter : TeeAudioProcessor.AudioBufferSink {
 internal fun previewPlayer(context: Context, project: Project, meter: PreviewMeter): Player {
     val sink = DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(TeeAudioProcessor(meter))).build()
     val single = project.clips.singleOrNull()
-    val renderPreview = project.audioTracks.any {it.rack!=com.nexora.editing.AudioRack() || it.offsetMs>0 || it.fadeInMs>0 || it.fadeOutMs>0} || project.overlays.any { it.visible } || project.clips.any {
+    val renderPreview = project.audioTracks.any {it.rack!=com.nexora.editing.AudioRack() || it.gainKeys.isNotEmpty() || it.offsetMs>0 || it.fadeInMs>0 || it.fadeOutMs>0} || project.overlays.any { it.visible } || project.clips.any {
         it.imageMime != null || it.style.entrance.kind != com.nexora.editing.CutTransition.NONE || it.style.exit.kind != com.nexora.editing.CutTransition.NONE ||
             it.style.motion.isNotEmpty() || it.style.speedPoints.isNotEmpty() || it.style.speed != 1f || it.style.gain != 1f
     }

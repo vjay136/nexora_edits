@@ -20,8 +20,11 @@ internal data class AudioTrack(
     val muted: Boolean = false, val solo: Boolean = false, val pan: Float = 0f,
     val endMs: Long = durationMs, val offsetMs: Long = 0L, val fadeInMs: Long=0L, val fadeOutMs: Long=0L,
     val rack: com.nexora.editing.AudioRack=com.nexora.editing.AudioRack(),
+    val gainKeys:List<AudioGainKey> = emptyList(),
 ) {
     init { require(durationMs > 0 && startMs in 0 until durationMs && volume in 0f..1f && pan in -1f..1f && endMs in (startMs+1)..durationMs && offsetMs>=0 && fadeInMs>=0 && fadeOutMs>=0) }
+    init {require(gainKeys.size<=64 && gainKeys.all {it.sourceMs in 0..durationMs && it.gain in 0f..2f} &&
+        gainKeys.zipWithNext().all{(a,b)->a.sourceMs<b.sourceMs})}
 }
 
 internal data class VideoOverlay(
@@ -131,6 +134,7 @@ internal class Projects(context: Context) {
                 .put("lutId",edit.lutId).put("lutName",edit.lutName).put("lutStrength",edit.lutStrength.toDouble())
                 .put("retouch", encodeRetouch(edit.retouch))
                 .put("raster", encodeRaster(edit.raster))
+                .put("canvas", JSONArray(listOf(edit.canvas.vertical.toDouble(),edit.canvas.horizontal.toDouble(),edit.canvas.ratio.toDouble(),edit.canvas.border.toDouble(),edit.canvas.color)))
                 .put("layers", JSONArray(edit.layers.map { layer ->
                     JSONObject().put("type", layer.type).put("text", layer.text).put("source", layer.source)
                         .put("x", layer.x.toDouble()).put("y", layer.y.toDouble()).put("scale", layer.scale.toDouble())
@@ -148,6 +152,7 @@ internal class Projects(context: Context) {
                 JSONObject().put("source", track.source).put("title", track.title)
                     .put("duration", track.durationMs).put("volume", track.volume.toDouble()).put("start", track.startMs)
                     .put("rack",track.rack.encode()).put("end",track.endMs).put("offset",track.offsetMs).put("fadeIn",track.fadeInMs).put("fadeOut",track.fadeOutMs)
+                    .put("gainKeys",JSONArray(track.gainKeys.map {JSONArray(listOf(it.sourceMs,it.gain.toDouble()))}))
                     .put("muted",track.muted).put("solo",track.solo).put("pan",track.pan.toDouble())
             }))
             .put("clips", JSONArray(project.clips.map { it.documentClip() }))
@@ -246,6 +251,7 @@ internal class Projects(context: Context) {
                 edit.optString("lutId"), edit.optString("lutName"), edit.optDouble("lutStrength",1.0).toFloat().coerceIn(0f,1f),
                 decodeRetouch(edit.optJSONArray("retouch")),
                 decodeRaster(edit.optJSONObject("raster")),
+                edit.optJSONArray("canvas")?.let {a-> com.nexora.editing.PhotoCanvas(a.getDouble(0).toFloat(),a.getDouble(1).toFloat(),a.getDouble(2).toFloat(),a.getDouble(3).toFloat(),a.getInt(4))} ?: com.nexora.editing.PhotoCanvas(),
             ),
             overlays = json.optJSONArray("overlays")?.let { layers ->
                 require(layers.length() <= 4)
@@ -255,7 +261,9 @@ internal class Projects(context: Context) {
                 List(tracks.length()) { index ->
                     val track = tracks.getJSONObject(index)
                     AudioTrack(track.getString("source"), track.getString("title"), track.getLong("duration"),
-                        track.getDouble("volume").toFloat(), track.getLong("start"),track.optBoolean("muted"),track.optBoolean("solo"),track.optDouble("pan",0.0).toFloat(),track.optLong("end",track.getLong("duration")), track.optLong("offset"),track.optLong("fadeIn"),track.optLong("fadeOut"),readRack(track.optJSONObject("rack")))
+                        track.getDouble("volume").toFloat(), track.getLong("start"),track.optBoolean("muted"),track.optBoolean("solo"),track.optDouble("pan",0.0).toFloat(),track.optLong("end",track.getLong("duration")), track.optLong("offset"),track.optLong("fadeIn"),track.optLong("fadeOut"),readRack(track.optJSONObject("rack")),
+                        track.optJSONArray("gainKeys")?.let {keys->require(keys.length()<=64);List(keys.length()){k->
+                            val point=keys.getJSONArray(k);AudioGainKey(point.getLong(0),point.getDouble(1).toFloat())}}.orEmpty())
                 }
             }.orEmpty(),
             clips = List(clips.length()) { readDocumentClip(clips.getJSONObject(it)) },

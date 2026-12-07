@@ -15,6 +15,23 @@ import org.junit.runner.RunWith
 class StudioTest {
     @get:Rule val studio = createAndroidComposeRule<MainActivity>()
 
+    @Test fun perspectiveAndMatteChangeGeometryAndKeepEditsAcrossReopen() {
+        val source=Bitmap.createBitmap(120,80,Bitmap.Config.ARGB_8888)
+        source.eraseColor(Color.RED)
+        val frame=com.nexora.editing.PhotoCanvas(vertical=.2f,horizontal=.1f,ratio=1f,border=.1f,color=Color.BLUE)
+        val points=floatArrayOf(24f,8f,96f,0f,120f,80f,0f,72f)
+        correctPerspective(120,80,frame).mapPoints(points)
+        assertArrayEquals(floatArrayOf(0f,0f,120f,0f,120f,80f,0f,80f),points,.01f)
+        val proj=Project(title="Matte",adjustments=PhotoEdit(canvas=frame))
+        val context=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val store=Projects(context)
+        val restored=store.decodeLocal(store.document(proj))
+        assertEquals(frame,restored.adjustments.canvas)
+        val output=renderPhoto(source,restored.adjustments)
+        try {assertEquals(120,output.height);assertEquals(Color.BLUE,output.getPixel(3,3));assertEquals(Color.RED,output.getPixel(60,60))}
+        finally {source.recycle();output.recycle()}
+    }
+
     @Test fun pressureReducesPreviewResolutionWithoutChangingExportSettings() {
         val baseline=previewBudget(false,false,android.os.PowerManager.THERMAL_STATUS_NONE)
         val low=previewBudget(false,true,android.os.PowerManager.THERMAL_STATUS_NONE)

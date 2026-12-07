@@ -116,6 +116,9 @@ class PhotoControlsTest {
             ui.runOnIdle { assertEquals(com.nexora.editing.BrushMode.Restore,project.value.adjustments.retouch.last().mode) }
             click("Undo")
             ui.runOnIdle { assertEquals(com.nexora.editing.BrushMode.Erase,project.value.adjustments.retouch.last().mode) }
+            click("Red-eye")
+            brushCanvas.performTouchInput {click(center)}
+            ui.runOnIdle {assertEquals(com.nexora.editing.BrushMode.RedEye,project.value.adjustments.retouch.last().mode)}
             click("Transform")
             click("Rotate 90°")
             ui.runOnIdle { assertEquals(90, project.value.adjustments.rotation) }

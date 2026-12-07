@@ -82,7 +82,7 @@ internal fun renderRetouch(source: Bitmap, strokes: List<RetouchStroke>): Bitmap
             maskCanvas
         } else canvas
         var sample: Bitmap? = null
-        if (s.mode.samplesSource || s.mode == BrushMode.Desaturate || s.mode == BrushMode.Blur) {
+        if (s.mode.samplesSource || s.mode == BrushMode.Desaturate || s.mode == BrushMode.Blur || s.mode.portrait) {
             val anchor = if(s.mode.samplesSource) s.anchor ?: continue else head
             val dx = (anchor.x-head.x)*w
             val dy = (anchor.y-head.y)*h
@@ -93,7 +93,13 @@ internal fun renderRetouch(source: Bitmap, strokes: List<RetouchStroke>): Bitmap
             val bottom = ceil(s.points.maxOf { it.y }*h + dy+margin).toInt().coerceIn(top+1,result.height)
             // Freeze the sampled pixels before painting so overlapping clone paths cannot feed back.
             val captured = Bitmap.createBitmap(result, left, top, right-left, bottom-top)
-            sample = if (s.mode == BrushMode.Blur) {
+            sample = if (s.mode.portrait) {
+                val corrected=portraitRegion(captured,s.mode,s.strength,max(1,(radius*.2f).roundToInt()))
+                if(captured!==result) captured.recycle()
+                paint.alpha=255
+                paint.blendMode=BlendMode.SRC
+                corrected
+            } else if (s.mode == BrushMode.Blur) {
                 val softened=blurPhotoRegion(captured,max(1,(radius*.3f).roundToInt()))
                 if(captured!==result) captured.recycle()
                 softened

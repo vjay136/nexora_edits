@@ -89,9 +89,10 @@ internal fun renderPhoto(source: Bitmap, edit: PhotoEdit, context: Context? = nu
         0f, 0f, 0f, 1f, 0f,
     )))
     val canvas = Canvas(output)
-    canvas.drawBitmap(transformed, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        colorFilter = ColorMatrixColorFilter(color)
-    })
+    val fill=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {colorFilter=ColorMatrixColorFilter(color)}
+    if(edit.canvas.horizontal!=0f || edit.canvas.vertical!=0f)
+        canvas.drawBitmap(transformed,correctPerspective(transformed.width,transformed.height,edit.canvas),fill)
+    else canvas.drawBitmap(transformed,0f,0f,fill)
     if (transformed !== source) transformed.recycle()
     val lut = if (edit.lutId.isNotBlank() && edit.lutStrength > 0f) PhotoLut.load(requireNotNull(context),edit.lutId) else null
     if (edit.grade != PhotoGrade() || lut != null) {
@@ -128,8 +129,10 @@ internal fun renderPhoto(source: Bitmap, edit: PhotoEdit, context: Context? = nu
         }
         canvas.drawText(edit.caption, output.width / 2f, output.height * .9f, paint)
     }
-    drawPhotoLayers(canvas, edit.layers, context)
-    return output
+    val framed=applyPhotoCanvas(output,edit.canvas)
+    if(framed!==output) output.recycle()
+    drawPhotoLayers(Canvas(framed),edit.layers,context)
+    return framed
 }
 
 internal enum class PhotoFormat(val label: String, val extension: String, val mime: String) {
@@ -143,7 +146,9 @@ internal fun exportPhoto(context: Context, project: Project, png: Boolean, maxEd
 internal fun exportPhoto(context: Context, project: Project, format: PhotoFormat, maxEdge: Int, quality: Int): Uri {
     require(maxEdge in 16..8192 && quality in 1..100)
     val complexLayers=project.adjustments.layers.any {it.mask.isNotEmpty() || it.clipToBelow}
-    val photo = decodePhoto(context, requireNotNull(project.photo), maxEdge, export = true, bytesPerPixelBudget=if(complexLayers) 32 else 20)
+    val neighborhoodBrush=project.adjustments.retouch.any {it.mode.portrait || it.mode==com.nexora.editing.BrushMode.Blur}
+    val photo = decodePhoto(context, requireNotNull(project.photo), maxEdge, export = true,
+        bytesPerPixelBudget=if(complexLayers || neighborhoodBrush) 32 else 20)
     val result = try { renderPhoto(photo, project.adjustments, context) } finally { photo.recycle() }
     try {
         val codec = when (format) {

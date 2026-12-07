@@ -29,6 +29,10 @@ data class PhotoLayer(
 data class LayerMaskStroke(val stroke: RetouchStroke,val x:Float,val y:Float,val scale:Float,
     val rotationDegrees:Float,val aspect:Float)
 
+data class PhotoCanvas(val vertical:Float=0f,val horizontal:Float=0f,val ratio:Float=0f,val border:Float=0f,val color:Int=-1) {
+    init {require(vertical in -.35f.. .35f && horizontal in -.35f.. .35f && (ratio==0f || ratio in .1f..10f) && border in 0f.. .35f)}
+}
+
 data class PhotoEdit(
     val brightness: Float = 0f,
     val contrast: Float = 1f,
@@ -48,11 +52,13 @@ data class PhotoEdit(
     val lutStrength: Float = 1f,
     val retouch: List<RetouchStroke> = emptyList(),
     val raster: PhotoRaster = PhotoRaster(),
+    val canvas:PhotoCanvas=PhotoCanvas(),
 )
 
 enum class BrushMode {
-    Clone, Heal, Dodge, Burn, Desaturate, Blur, Erase, Restore;
+    Clone, Heal, Dodge, Burn, Desaturate, Blur, Erase, Restore, RedEye, Whiten, SmoothSkin, EyeDetail;
     val samplesSource get() = this == Clone || this == Heal
+    val portrait get() = this==RedEye || this==Whiten || this==SmoothSkin || this==EyeDetail
 }
 data class BrushPoint(val x: Float, val y: Float)
 data class RetouchStroke(val mode: BrushMode, val radius: Float, val strength: Float,

@@ -42,7 +42,13 @@ internal fun RetouchPanel(brush: BrushSettings, undo: ()->Unit, redo: ()->Unit, 
         (if(maskLayer==null) BrushMode.entries else listOf(BrushMode.Erase,BrushMode.Restore)).forEach { mode -> FilterChip(brush.mode==mode, {
             brush.mode=mode
             brush.picking=mode.samplesSource && brush.anchor==null
-        }, {Text(mode.name)}) }
+        }, {Text(when(mode) {
+            BrushMode.RedEye -> "Red-eye"
+            BrushMode.Whiten -> "Teeth whitening"
+            BrushMode.SmoothSkin -> "Skin smoothing"
+            BrushMode.EyeDetail -> "Eye detail"
+            else -> mode.name
+        })}) }
     }
     if (maskLayer==null && (brush.mode == BrushMode.Erase || brush.mode == BrushMode.Restore)) {
         Text("Erase hides the source. Restore reveals it. Export PNG or WebP to keep transparency.")

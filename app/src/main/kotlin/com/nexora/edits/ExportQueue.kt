@@ -26,6 +26,7 @@ internal fun ExportQueue(model:StudioModel,modifier:Modifier,report:(String)->Un
     LaunchedEffect(jobs) { retryable = pruneExportSnapshots(ctx,jobs) }
     var adding by remember{mutableStateOf(false)}
     var selected by remember{mutableStateOf(setOf<String>())}
+    var output by remember {mutableStateOf<Uri?>(null)}
     var submitting by remember{mutableStateOf(false)}
     LazyColumn(modifier.padding(horizontal=18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         item {Heading("Export queue","Queue a saved version for background rendering. Output goes to your Nexora Edits gallery album.")}
@@ -34,21 +35,21 @@ internal fun ExportQueue(model:StudioModel,modifier:Modifier,report:(String)->Un
         items(jobs,key={it.id}) {job->
             val title=job.tags.find {it.startsWith("title=")}?.removePrefix("title=") ?: "Export"
             val label=when(job.state){
-                WorkInfo.State.ENQUEUED->"Queued";WorkInfo.State.RUNNING->"Rendering";WorkInfo.State.SUCCEEDED->"Saved"
+                WorkInfo.State.ENQUEUED->"Queued";WorkInfo.State.RUNNING->job.progress.getString("phase") ?: job.progress.getInt("percent",-1).takeIf{it>=0}?.let{"Rendering · $it%"} ?: "Rendering";WorkInfo.State.SUCCEEDED->"Saved"
                 WorkInfo.State.FAILED->job.outputData.getString("error") ?: "Failed"
                 WorkInfo.State.BLOCKED->"Waiting";WorkInfo.State.CANCELLED->"Cancelled"
             }
             ListItem(headlineContent={Text(title)},supportingContent={Text(label)},trailingContent={
                 if(!job.state.isFinished) TextButton({manager.cancelWorkById(job.id)}){Text("Cancel")}
                 else if(job.state==WorkInfo.State.SUCCEEDED)TextButton({
-                    runCatching {ctx.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(job.outputData.getString("uri"))).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))}
-                        .onFailure{report("No viewer available")}
+                    job.outputData.getString("uri")?.let {output=Uri.parse(it)}
                 }){Text("Open")} else if(job.id in retryable) TextButton({
                     scope.launch {runCatching {retryQueued(ctx,job)}.onFailure {report(it.message ?: "Retry failed")}}
                 }){Text("Retry")}
             })
         }
     }
+    output?.let {ExportActions(it,ctx.contentResolver.getType(it) ?: "application/octet-stream",{output=null},report)}
     if(adding)AlertDialog(onDismissRequest={if(!submitting)adding=false},title={Text("Queue saved projects")},text={
         Column {
             Text("Photo · PNG up to 4096 px. Animation · 15 fps GIF. Video · saved export profile.")

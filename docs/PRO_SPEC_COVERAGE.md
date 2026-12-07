@@ -509,11 +509,11 @@ This inventory preserves the individual product requests for acceptance tracking
 | Clone stamp | Implemented | Source-coordinate donor sampling in PhotoRetouch |
 | Spot removal | Partial | Manual sampled healing and clone brushes |
 | Blemish correction | Partial | Manual sampled texture and color-matched healing |
-| Red-eye removal | Open | Acceptance outstanding |
-| Skin smoothing | Open | Acceptance outstanding |
-| Teeth whitening | Open | Acceptance outstanding |
-| Eye enhancement | Open | Acceptance outstanding |
-| Portrait enhancement | Open | Acceptance outstanding |
+| Red-eye removal | Implemented | Manual brush reduces red-dominant pupils while retaining other channel values |
+| Skin smoothing | Implemented | Selective edge-preserving softening of warm-toned pixels within a painted stroke |
+| Teeth whitening | Implemented | Brush brightens and neutralizes light enamel-range colors |
+| Eye enhancement | Implemented | Local iris detail and chroma enhancement with catchlight and pupil guards |
+| Portrait enhancement | Partial | Four manual portrait brushes; automatic facial landmark targeting is outstanding |
 | Selective blur | Implemented | Paintable two-pass spatial blur in PhotoRetouch |
 | Background blur | Open | Acceptance outstanding |
 | Object removal | Open | Acceptance outstanding |
@@ -576,7 +576,7 @@ This inventory preserves the individual product requests for acceptance tracking
 | Colourisation | Open | Acceptance outstanding |
 | Upscaling | Open | Acceptance outstanding |
 | Denoising | Open | Acceptance outstanding |
-| Portrait enhancement | Open | Acceptance outstanding |
+| Portrait enhancement | Partial | Four manual portrait brushes; automatic facial landmark targeting is outstanding |
 | Product-background generation | Open | Acceptance outstanding |
 | Style transformation | Open | Acceptance outstanding |
 | Smart cropping | Open | Acceptance outstanding |

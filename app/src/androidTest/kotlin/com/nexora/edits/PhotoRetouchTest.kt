@@ -30,6 +30,28 @@ class PhotoRetouchTest {
         } finally {source.recycle();softened.recycle()}
     }
 
+    @Test fun portraitBrushesRenderInsideTheirStrokesAndSurviveSerialization() {
+        val samples=listOf(
+            Triple(BrushMode.RedEye,Color.rgb(225,28,38),Color.rgb(225,28,38)),
+            Triple(BrushMode.Whiten,Color.rgb(192,183,143),Color.rgb(192,183,143)),
+            Triple(BrushMode.SmoothSkin,Color.rgb(130,89,68),Color.rgb(150,102,74)),
+            Triple(BrushMode.EyeDetail,Color.rgb(58,84,80),Color.rgb(65,104,94)))
+        for((mode,background,target) in samples) {
+            val input=Bitmap.createBitmap(120,80,Bitmap.Config.ARGB_8888)
+            input.eraseColor(background)
+            input.setPixel(60,40,target)
+            val strokes=listOf(restore.copy(mode=mode,radius=.16f,strength=1f))
+            val restored=decodeRetouch(encodeRetouch(strokes))
+            assertEquals(strokes,restored)
+            val output=renderPhoto(input,PhotoEdit(retouch=restored))
+            try {
+                assertNotEquals(mode.name,target,output.getPixel(60,40))
+                assertEquals(background,output.getPixel(3,3))
+                assertEquals(target,input.getPixel(60,40))
+            } finally {input.recycle();output.recycle()}
+        }
+    }
+
     @Test fun healTransfersLocalDonorTextureIntoDestinationColor() {
         val source=Bitmap.createBitmap(120,80,Bitmap.Config.ARGB_8888)
         val skin=Color.rgb(155,104,84)
