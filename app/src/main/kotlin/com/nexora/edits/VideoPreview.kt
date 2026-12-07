@@ -35,6 +35,13 @@ internal class PreviewMeter : TeeAudioProcessor.AudioBufferSink {
     @Volatile var displayedFrameUs: Long = -1
         private set
 
+    @Volatile var lastStep = "not requested"
+        private set
+    fun traceStep(message: String) {
+        lastStep = message
+        android.util.Log.d("NexoraTransport", message)
+    }
+
     @Volatile private var expectedStartUs = 0L
 
     fun observeFrames(player: ExoPlayer, sourceStartMs: Long) {

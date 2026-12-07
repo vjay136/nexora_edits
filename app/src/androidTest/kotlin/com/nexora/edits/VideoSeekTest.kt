@@ -49,7 +49,7 @@ class VideoSeekTest {
                     ui.waitUntil(timeout, condition)
                 } catch (error: androidx.compose.ui.test.ComposeTimeoutException) {
                     val position = ui.runOnIdle { player.currentPosition }
-                    throw AssertionError("$label: player=$position ms, displayed=${meter.displayedFrameUs} us", error)
+                    throw AssertionError("$label: player=$position ms, displayed=${meter.displayedFrameUs} us, ${meter.lastStep}", error)
                 }
             }
             ui.runOnIdle { player.prepare() }

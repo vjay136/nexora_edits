@@ -112,37 +112,20 @@ internal fun VideoTransport(player: Player, meter: PreviewMeter, clips: List<Cli
     val duration = clips.sumOf { it.lengthMs }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var stepJob by remember(player) { mutableStateOf<Job?>(null) }
+    val navigator = remember(player) { FrameNavigator(player, meter) }
     var pendingSeek by remember(player) { mutableStateOf<Job?>(null) }
     var lastSeek by remember(player) { mutableLongStateOf(0L) }
     var resumeAfterScrub by remember(player) { mutableStateOf(false) }
     var frameMessage by remember(player) { mutableStateOf<String?>(null) }
-    DisposableEffect(player) { onDispose { stepJob?.cancel(); pendingSeek?.cancel() } }
+    DisposableEffect(player) { onDispose { navigator.release(); pendingSeek?.cancel() } }
     var position by remember(player) { mutableLongStateOf(0L) }
     var previewStatus by remember(player) { mutableStateOf<String?>(null) }
     var playing by remember(player) { mutableStateOf(false) }
     var amplitude by remember(player) { mutableFloatStateOf(0f) }
     var scrub by remember(player) { mutableStateOf<Float?>(null) }
     fun step(forward: Boolean) {
-        player.pause()
-        val currentMs = player.currentPosition
-        val displayedUs = meter.displayedFrameUs
-        val origin = if (displayedUs >= 0 && kotlin.math.abs(displayedUs / 1000 - currentMs) <= 250L) {
-            displayedUs / 1000
-        } else currentMs
-        stepJob?.cancel()
-        stepJob = scope.launch {
-            try {
-                val target = withContext(Dispatchers.IO) { adjacentFrame(context, clips, origin, forward) }
-                if (target != null) {
-                    player.seekTo(target)
-                    position = target
-                }
-            } catch (error: Exception) {
-                if (error is kotlinx.coroutines.CancellationException) throw error
-                frameMessage = "Frame stepping is unavailable for this source."
-            }
-        }
+        pendingSeek?.cancel()
+        navigator.step(context, clips, forward) { frameMessage = "Frame stepping is unavailable for this source." }
     }
     LaunchedEffect(player) {
         while (true) {

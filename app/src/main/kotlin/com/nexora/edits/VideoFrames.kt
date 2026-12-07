@@ -56,3 +56,44 @@ internal fun adjacentFrame(context: Context, clips: List<Clip>, positionMs: Long
     }
     return null
 }
+
+
+/** Resolves presentation times on a media worker and delivers the seek on the player looper. */
+internal class FrameNavigator(private val player: androidx.media3.common.Player, private val meter: PreviewMeter) {
+    private val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val handler = android.os.Handler(player.applicationLooper)
+    private var generation = 0
+    private var pending: java.util.concurrent.Future<*>? = null
+
+    fun step(context: Context, clips: List<Clip>, forward: Boolean, onFailure: () -> Unit) {
+        player.pause()
+        val current = player.currentPosition
+        val frameUs = meter.displayedFrameUs
+        val origin = if (frameUs >= 0 && kotlin.math.abs(frameUs / 1000 - current) <= 250) frameUs / 1000 else current
+        val token = ++generation
+        meter.traceStep("requested origin=$origin forward=$forward")
+        pending?.cancel(false)
+        pending = executor.submit {
+            try {
+                val target = adjacentFrame(context, clips, origin, forward)
+                meter.traceStep("resolved origin=$origin target=$target")
+                handler.post {
+                    if (token == generation && target != null) {
+                        player.seekTo(target)
+                        meter.traceStep("dispatched target=$target player=${player.currentPosition}")
+                    }
+                }
+            } catch (error: Exception) {
+                meter.traceStep("failed origin=$origin error=${error.javaClass.simpleName}: ${error.message}")
+                handler.post { if (token == generation) onFailure() }
+            }
+        }
+    }
+
+    fun release() {
+        generation++
+        pending?.cancel(false)
+        executor.shutdownNow()
+        handler.removeCallbacksAndMessages(null)
+    }
+}

@@ -48,12 +48,25 @@ class VideoControlsTest {
                 ui.onNode(hasText(label) and hasClickAction()).assertIsEnabled()
                     .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             }
+            click("Play")
+            captureStudioScreen("video-workspace") { bitmap ->
+                var colored = 0
+                for (x in bitmap.width / 5 until bitmap.width * 4 / 5 step 15) {
+                    for (y in bitmap.height / 10 until bitmap.height / 4 step 15) {
+                        val pixel = bitmap.getPixel(x, y)
+                        val r = android.graphics.Color.red(pixel)
+                        val g = android.graphics.Color.green(pixel)
+                        val b = android.graphics.Color.blue(pixel)
+                        if (maxOf(r, g, b) - minOf(r, g, b) > 75) colored++
+                    }
+                }
+                colored > 18
+            }
             click("Add clips")
             ui.runOnIdle { assertTrue(mediaPickerOpened) }
             click("Duplicate")
             ui.runOnIdle { assertEquals(2, state.value.clips.size) }
             click("Clip 2")
-            captureStudioScreen("video-workspace")
             click("Audio")
             click("Mute audio")
             click("Color")
